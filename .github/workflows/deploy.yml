@@ -11,12 +11,8 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: push-main
-  cancel-in-progress: true
-
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
 
     steps:
@@ -97,6 +93,28 @@ jobs:
           find build -type f -name "*.js" | while read file; do
             terser "$file" -c -m -o "$file"
           done
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-build
+          path: build/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-main
+      cancel-in-progress: false
+
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site-build
+          path: build/
 
       - name: Deploy to main branch
         uses: peaceiris/actions-gh-pages@v4
