@@ -1,7 +1,7 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 let cleanup = null;
 
-const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.5.2/components/editor.js";
+const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.5.3/components/editor.js";
 const EDITOR2_PROMISE_KEY = Symbol.for("UsefulTools.JSONFormatter.Editor2");
 
 const loadEditor2 = async () => {
