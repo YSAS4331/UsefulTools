@@ -1,7 +1,10 @@
 {
   "base-converter": {
     "id": "13f578d1-04c6-4d3c-a12b-550612f58cc4",
-    "genre": "converter",
+    "genres": [
+      "converter",
+      "developer"
+    ],
     "title": "進数・基数変換ツール",
     "description": "2進数・8進数・10進数・16進数など、様々な進数同士を簡単に変換できます。",
     "url": "/tools/base-converter/",
@@ -23,7 +26,9 @@
   },
   "character-counter": {
     "id": "b3fbbf7e-c19a-4fb4-bf5e-fba6c2a3d870",
-    "genre": "text",
+    "genres": [
+      "text"
+    ],
     "title": "文字数カウンター",
     "description": "文章の文字数・単語数・行数・バイト数などをリアルタイムで確認できます。",
     "url": "/tools/character-counter/",
@@ -43,7 +48,9 @@
   },
   "media-player": {
     "id": "4e47d96e-bce6-445c-aee0-97d602a93c77",
-    "genre": "media",
+    "genres": [
+      "media"
+    ],
     "title": "メディアプレイヤー",
     "description": "パソコンやスマホにある音声・動画ファイルをアップロードして、Web上で再生できます。バックグラウンド再生に対応しています。",
     "url": "/tools/media-player/",
@@ -63,7 +70,10 @@
   },
   "json-formatter": {
     "id": "c21f59d3-8a4e-4c8f-bc8d-6b8c1f27e6a1",
-    "genre": "developer",
+    "genres": [
+      "developer",
+      "text"
+    ],
     "title": "JSON 整形ツール",
     "description": "JSONを見やすく整形・圧縮し、構文エラーも確認できます。",
     "url": "/tools/json-formatter/",
