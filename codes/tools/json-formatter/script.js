@@ -1,7 +1,7 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 let cleanup = null;
 
-const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.5.3/components/editor.js";
+const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.5.4/components/editor.js";
 const EDITOR2_PROMISE_KEY = Symbol.for("UsefulTools.JSONFormatter.Editor2");
 
 const loadEditor2 = async () => {
@@ -61,17 +61,23 @@ const init = async () => {
   const {signal} = controller;
 
   let indent = 2;
+  let showSyntaxError = true;
   let settingsDB = null;
   let unsubscribeSettings = null;
   try {
     const getDatabase = window.spaRouter?.commonStorage?.get("getDatabase");
     if (getDatabase) {
       settingsDB = await getDatabase();
-      const saved = await settingsDB.store("settings").get("codingIndent");
+      const [saved, savedSyntax] = await Promise.all([
+        settingsDB.store("settings").get("codingIndent"),
+        settingsDB.store("settings").get("codingShowSyntaxError")
+      ]);
       if (saved?.value === "tab") indent = "\t";
       else if (["2", "4"].includes(String(saved?.value))) indent = Number(saved.value);
-      const applyEditorIndent = () => {
+      showSyntaxError = savedSyntax?.value !== false;
+      const applyEditorSettings = () => {
         const editorSettings = {
+          showSyntaxError,
           indent: {
             tabSize: indent === "\t" ? 4 : indent,
             insertSpaces: indent !== "\t"
@@ -80,15 +86,19 @@ const init = async () => {
         input.editorSettings = editorSettings;
         output.editorSettings = editorSettings;
       };
-      const syncIndent = async () => {
-        const current = await settingsDB.store("settings").get("codingIndent");
+      const syncSettings = async () => {
+        const [current, currentSyntax] = await Promise.all([
+          settingsDB.store("settings").get("codingIndent"),
+          settingsDB.store("settings").get("codingShowSyntaxError")
+        ]);
         indent = current?.value === "tab" ? "\t" :
           ["2", "4"].includes(String(current?.value)) ? Number(current.value) : 2;
-        applyEditorIndent();
+        showSyntaxError = currentSyntax?.value !== false;
+        applyEditorSettings();
       };
-      applyEditorIndent();
+      applyEditorSettings();
       unsubscribeSettings = settingsDB.on("change", event => {
-        if (event.stores?.includes("settings") && root.isConnected) syncIndent();
+        if (event.stores?.includes("settings") && root.isConnected) syncSettings();
       });
     }
   } catch (error) {
