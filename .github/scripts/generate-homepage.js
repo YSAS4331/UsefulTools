@@ -55,8 +55,8 @@ const directories = fs.readdirSync(TOOLS_DIR, { withFileTypes: true })
   .map((entry) => entry.name);
 
 const tools = directories
-  .filter((slug) => metadata[slug])
-  .map((slug) => ({ slug, ...metadata[slug] }));
+  .filter((slug) => metadata.tools?.[slug])
+  .map((slug) => ({ slug, ...metadata.tools[slug] }));
 
 const pageviews = new Map(
   (analytics.pages || []).map((page) => [page.path, Number(page.pageviews) || 0]),
