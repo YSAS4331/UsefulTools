@@ -109,6 +109,7 @@ class UISettings extends HTMLElement {
       </style>
       <nav class="tabs" role="tablist" aria-label="設定カテゴリ">
         <button class="tab" id="appearance-tab" type="button" role="tab" aria-selected="true" aria-controls="appearance-panel">見た目</button>
+        <button class="tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-panel">コーディング</button>
         <button class="tab" id="data-tab" type="button" role="tab" aria-selected="false" aria-controls="data-panel">データ管理</button>
       </nav>
       <section class="tab-panel" id="appearance-panel" role="tabpanel" aria-labelledby="appearance-tab">
@@ -136,6 +137,21 @@ class UISettings extends HTMLElement {
             <p>アクセントカラーを変更します。</p>
           </div>
         </ui-collapse>
+        </div>
+      </section>
+      <section class="tab-panel" id="coding-panel" role="tabpanel" aria-labelledby="coding-tab" hidden>
+        <div class="coding-settings" style="display:grid; gap:0.65em;">
+          <ui-collapse label="インデント" group="coding">
+            <div class="setting">
+              <label for="coding-indent" class="section-heading"><strong>インデント形式</strong></label>
+              <select id="coding-indent" name="coding-indent">
+                <option value="2">スペース 2 個</option>
+                <option value="4">スペース 4 個</option>
+                <option value="tab">タブ</option>
+              </select>
+              <p>コードやJSONを整形するときに使用するインデントを設定します。</p>
+            </div>
+          </ui-collapse>
         </div>
       </section>
       <section class="tab-panel" id="data-panel" role="tabpanel" aria-labelledby="data-tab" hidden>
@@ -190,12 +206,17 @@ class UISettings extends HTMLElement {
     this.historyCount = this.shadowRoot.querySelector("#history-count");
     this.favoriteCount = this.shadowRoot.querySelector("#favorite-count");
     this.backupStatus = this.shadowRoot.querySelector("#backup-status");
+    this.codingIndent = this.shadowRoot.querySelector("#coding-indent");
 
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
-      tab.addEventListener("click", () => this.selectTab(tab.id === "data-tab" ? "data" : "appearance"));
+      tab.addEventListener("click", () => this.selectTab(
+        tab.id === "data-tab" ? "data" :
+        tab.id === "coding-tab" ? "coding" : "appearance"
+      ));
     });
     this.themeSelect.addEventListener("change", () => this.saveTheme());
     this.accentSelect.addEventListener("change", () => this.saveAccentColor());
+    this.codingIndent.addEventListener("change", () => this.saveCodingIndent());
     this.shadowRoot.querySelector("#clear-history").addEventListener("click", () => this.clearHistory());
     this.shadowRoot.querySelector("#clear-favorites").addEventListener("click", () => this.clearFavorites());
     this.shadowRoot.querySelector("#export-data").addEventListener("click", () => this.exportData());
@@ -216,6 +237,7 @@ class UISettings extends HTMLElement {
       this.shadowRoot.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
     }
     if (name === "data") this.loadData();
+    if (name === "coding") this.loadTheme();
   }
 
   async getDB() {
@@ -230,6 +252,9 @@ class UISettings extends HTMLElement {
       const db = await this.getDB();
       const record = await db.store("settings").get("theme");
       const accent = await db.store("settings").get("accentColor");
+      const codingIndent = await db.store("settings").get("codingIndent");
+      this.codingIndent.value = ["2", "4", "tab"].includes(codingIndent?.value) ? codingIndent.value : "2";
+      this.codingIndent.disabled = false;
       this.themeSelect.querySelectorAll('input').forEach((input) => {
         input.checked = input.value === (record?.value || "system");
         input.disabled = false;
@@ -243,6 +268,8 @@ class UISettings extends HTMLElement {
         if (!event.stores?.includes("settings") || !this.isConnected) return;
         const saved = await db.store("settings").get("theme");
         const savedAccent = await db.store("settings").get("accentColor");
+        const savedIndent = await db.store("settings").get("codingIndent");
+        this.codingIndent.value = ["2", "4", "tab"].includes(savedIndent?.value) ? savedIndent.value : "2";
         this.themeSelect.querySelectorAll('input').forEach((input) => {
           input.checked = input.value === (saved?.value || "system");
         });
@@ -252,6 +279,19 @@ class UISettings extends HTMLElement {
       });
     } catch (error) {
       console.error("[settings] 設定の読み込みに失敗しました。", error);
+    }
+  }
+
+  async saveCodingIndent() {
+    this.codingIndent.disabled = true;
+    try {
+      const db = await this.getDB();
+      const value = this.codingIndent.value;
+      await db.store("settings").put({ key: "codingIndent", value });
+    } catch (error) {
+      console.error("[settings] インデント設定の保存に失敗しました。", error);
+    } finally {
+      this.codingIndent.disabled = false;
     }
   }
 
