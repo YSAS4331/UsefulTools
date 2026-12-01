@@ -86,7 +86,7 @@ class ToolSearch extends HTMLElement {
       const registry = await toolsPromise;
       if (!this.isConnected) return;
 
-      this.registry = Object.entries(registry || {}).map(([key, tool]) => ({
+      this.registry = Object.entries(registry?.tools || {}).map(([key, tool]) => ({
         key,
         ...tool
       }));
