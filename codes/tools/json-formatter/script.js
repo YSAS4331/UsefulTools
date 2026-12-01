@@ -60,6 +60,31 @@ const init = async () => {
   const controller = new AbortController();
   const {signal} = controller;
 
+  let indent = 2;
+  let settingsDB = null;
+  let unsubscribeSettings = null;
+  try {
+    const getDatabase = window.spaRouter?.commonStorage?.get("getDatabase");
+    if (getDatabase) {
+      settingsDB = await getDatabase();
+      const saved = await settingsDB.store("settings").get("codingIndent");
+      if (saved?.value === "tab") indent = "\t";
+      else if (["2", "4"].includes(String(saved?.value))) indent = Number(saved.value);
+      const syncIndent = async () => {
+        const current = await settingsDB.store("settings").get("codingIndent");
+        indent = current?.value === "tab" ? "\t" :
+          ["2", "4"].includes(String(current?.value)) ? Number(current.value) : 2;
+        input.setAttribute("tab", indent === "\t" ? "4" : String(indent));
+      };
+      input.setAttribute("tab", indent === "\t" ? "4" : String(indent));
+      unsubscribeSettings = settingsDB.on("change", event => {
+        if (event.stores?.includes("settings") && root.isConnected) syncIndent();
+      });
+    }
+  } catch (error) {
+    console.warn("[json-formatter] インデント設定を読み込めませんでした。", error);
+  }
+
   const transform = compact => {
     const source = input.value.trim();
     if (!source) {
@@ -72,7 +97,7 @@ const init = async () => {
     try {
       let value = JSON.parse(source);
       if (sortSwitch.checked) value = sortObjectKeys(value);
-      output.value = JSON.stringify(value, null, compact ? 0 : 2);
+      output.value = JSON.stringify(value, null, compact ? 0 : indent);
       output.refresh();
       status.textContent = compact ? "JSONを圧縮しました。" : "JSONを整形しました。";
       status.classList.remove("is-error");
@@ -96,7 +121,11 @@ const init = async () => {
     }
   }, {signal});
 
-  cleanup = () => controller.abort();
+  cleanup = () => {
+    controller.abort();
+    unsubscribeSettings?.();
+    unsubscribeSettings = null;
+  };
 };
 
 const unmount = () => {
