@@ -641,7 +641,7 @@ class Side extends HTMLElement {
       if (token !== this.genresInitToken || !this.isConnected) return;
 
       const tools = registry?.tools || {};
-      const genreLabels = registry?.genres || {};
+      const genreConfigs = registry?.genres || {};
       const genres = new Map();
       Object.entries(tools).forEach(([key, tool]) => {
         if (!Array.isArray(tool.genres)) return;
@@ -656,7 +656,9 @@ class Side extends HTMLElement {
       const fragment = document.createDocumentFragment();
 
       genres.forEach((tools, genre) => {
-        const label = genreLabels[genre] || genre;
+        const genreConfig = genreConfigs[genre] || {};
+        const label = genreConfig.label || genre;
+        const genreIcon = genreConfig.icon || 'folder';
         const section = document.createElement('section');
         section.className = 'sidebar-section';
         section.setAttribute('aria-label', label);
@@ -670,7 +672,7 @@ class Side extends HTMLElement {
         labelIcon.slot = 'label';
         labelIcon.className = 'label-icon';
         const iconElement = document.createElement('i');
-        iconElement.setAttribute('data-lucide', 'folder');
+        iconElement.setAttribute('data-lucide', genreIcon);
         iconElement.setAttribute('aria-hidden', 'true');
         labelIcon.append(iconElement);
 
