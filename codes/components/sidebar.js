@@ -719,8 +719,14 @@ class Side extends HTMLElement {
         fragment.append(section);
       });
 
+      this.genresEl.querySelectorAll('ui-collapse').forEach((collapse) => {
+        collapse.removeEventListener('mouseenter', this.handleCollapseEnter);
+        collapse.removeEventListener('mouseleave', this.handleCollapseLeave);
+        collapse.removeEventListener('click', this.handleCollapsedIconClick, true);
+        this.collapses = this.collapses.filter((item) => item !== collapse);
+      });
       this.genresEl.replaceChildren(fragment);
-      this.querySelectorAll('#genres ui-collapse').forEach((collapse) => this.registerCollapse(collapse));
+      this.genresEl.querySelectorAll('ui-collapse').forEach((collapse) => this.registerCollapse(collapse));
 
       const createIcons = storage.get('createIcons');
       const icons = storage.get('lucideIcons');
