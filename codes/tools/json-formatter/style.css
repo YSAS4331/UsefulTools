@@ -11,22 +11,6 @@
   flex-wrap:wrap;
   gap:.8rem 1.25rem;
 }
-.indent-setting,.sort-setting {
-  display:flex;
-  align-items:center;
-  gap:.5rem;
-  color:var(--text-secondary);
-  font-size:.85rem;
-}
-.indent-setting select {
-  min-height:2.25rem;
-  padding:.35rem .55rem;
-  border:1px solid var(--border-color);
-  border-radius:var(--radius);
-  background:var(--bg);
-  color:var(--text-primary);
-}
-.sort-setting input { accent-color:var(--accent-strong); }
 .json-panels {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -45,23 +29,6 @@
   font-size:.9rem;
   font-weight:650;
 }
-.subtle-action {
-  display:inline-flex!important;
-  align-items:center;
-  gap:.35rem!important;
-  padding:.4rem .55rem!important;
-  border:0!important;
-  box-shadow:none!important;
-  background:transparent!important;
-  color:var(--text-tertiary)!important;
-  font-size:.8rem!important;
-}
-.subtle-action:hover:not(:disabled) {
-  background:var(--bg-hover)!important;
-  color:var(--accent-strong)!important;
-}
-.subtle-action:disabled { opacity:.35; cursor:default; }
-.subtle-action i { width:1rem; height:1rem; }
 .json-panel com-editor {
   display:block;
   width:100%;
@@ -78,6 +45,12 @@
   align-items:center;
   flex-wrap:wrap;
   gap:.55rem;
+}
+#tool.json-formatter button:not(.nostyle) {
+  transition-property:background-color,border-color,color;
+}
+#tool.json-formatter button:not(.nostyle):active {
+  transform:none;
 }
 .formatter-actions button {
   min-height:2.55rem;
@@ -109,7 +82,4 @@
   .json-panel com-editor { height:300px; }
   .formatter-actions { align-items:stretch; }
   #json-status { flex-basis:100%; }
-}
-@media(prefers-reduced-motion:reduce) {
-  .subtle-action { transition:none; }
 }
