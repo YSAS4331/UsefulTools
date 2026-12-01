@@ -38,28 +38,19 @@
 
         <div id="tool" class="json-formatter">
           <div class="formatter-toolbar">
-            <label class="indent-setting" for="indent-size">インデント
-              <select id="indent-size">
-                <option value="2" selected>スペース 2</option>
-                <option value="4">スペース 4</option>
-                <option value="tab">タブ</option>
-              </select>
-            </label>
-            <label class="sort-setting"><input id="sort-keys" type="checkbox">キーをアルファベット順にする</label>
+            <ui-switch id="sort-keys">キーをアルファベット順にする</ui-switch>
           </div>
 
           <div class="json-panels">
             <section class="json-panel">
               <div class="panel-heading">
                 <label for="json-input">入力 JSON</label>
-                <button type="button" id="clear-json" class="subtle-action"><i data-lucide="trash"></i>クリア</button>
               </div>
               <com-editor id="json-input" lang="json" tab="2" placeholder='{"name":"UsefulTools","active":true}'></com-editor>
             </section>
             <section class="json-panel">
               <div class="panel-heading">
                 <label for="json-output">結果</label>
-                <button type="button" id="copy-json" class="subtle-action" disabled><i data-lucide="copy"></i>コピー</button>
               </div>
               <com-editor id="json-output" lang="json" tab="2" readonly placeholder="整形結果がここに表示されます。"></com-editor>
             </section>
@@ -81,7 +72,7 @@
           </section>
           <section>
             <h2><i data-lucide="lightbulb"></i>使い方</h2>
-            <p>左側にJSONを貼り付け、「整形する」または「圧縮する」を押してください。インデント幅やキーの並び順も指定できます。結果は右側からコピーできます。</p>
+            <p>左側にJSONを貼り付け、「整形する」または「圧縮する」を押してください。必要に応じてキーの並び順を切り替えられます。</p>
           </section>
         </footer>
       </article>
