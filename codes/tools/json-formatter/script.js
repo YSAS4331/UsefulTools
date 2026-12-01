@@ -1,6 +1,26 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 let cleanup = null;
 
+const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.5.1/components/editor.js";
+const EDITOR2_PROMISE_KEY = Symbol.for("UsefulTools.JSONFormatter.Editor2");
+
+const loadEditor2 = async () => {
+  if (customElements.get("com-editor")) return;
+
+  let promise = window[EDITOR2_PROMISE_KEY];
+  if (!promise) {
+    promise = import(EDITOR2_URL)
+      .then(() => customElements.whenDefined("com-editor"))
+      .catch(error => {
+        delete window[EDITOR2_PROMISE_KEY];
+        throw error;
+      });
+    window[EDITOR2_PROMISE_KEY] = promise;
+  }
+
+  await promise;
+};
+
 const sortObjectKeys = value => {
   if (Array.isArray(value)) return value.map(sortObjectKeys);
   if (value && typeof value === "object") {
@@ -17,7 +37,17 @@ const init = async () => {
   const root = $("#tool.json-formatter");
   if (!root) return;
 
-  await customElements.whenDefined("com-editor");
+  try {
+    await loadEditor2();
+  } catch (error) {
+    const status = $("#json-status", root);
+    if (status) {
+      status.textContent = "Editor2の読み込みに失敗しました: " + error.message;
+      status.classList.add("is-error");
+    }
+    console.error("[json-formatter] Editor2の読み込みに失敗しました。", error);
+    return;
+  }
   if (!root.isConnected) return;
 
   const input = $("#json-input", root);
