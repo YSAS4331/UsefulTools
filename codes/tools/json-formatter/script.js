@@ -56,6 +56,19 @@ const init = async () => {
   const formatButton = $("#format-json", root);
   const minifyButton = $("#minify-json", root);
   const sortSwitch = $("#sort-keys", root);
+
+  // Editor2 keeps its actual textarea inside Shadow DOM.
+  // Give each native field a stable identity and accessible name.
+  Object.assign(input.textarea, {
+    id: "json-input-field",
+    name: "json-input",
+    ariaLabel: "入力 JSON"
+  });
+  Object.assign(output.textarea, {
+    id: "json-output-field",
+    name: "json-output",
+    ariaLabel: "結果 JSON"
+  });
   const controller = new AbortController();
   const {signal} = controller;
 
