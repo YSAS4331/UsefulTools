@@ -232,7 +232,12 @@ class UISettings extends HTMLElement {
   selectTab(name) {
     this.activeTab = name;
     for (const tab of this.shadowRoot.querySelectorAll('[role="tab"]')) {
-      const active = tab.id === (name === "data" ? "data-tab" : "appearance-tab");
+      const activeTabId = {
+        appearance: "appearance-tab",
+        coding: "coding-tab",
+        data: "data-tab"
+      }[name] || "appearance-tab";
+      const active = tab.id === activeTabId;
       tab.setAttribute("aria-selected", String(active));
       this.shadowRoot.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
     }
