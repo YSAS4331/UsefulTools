@@ -223,7 +223,7 @@ class Side extends HTMLElement {
     };
     this.sidebarAside.addEventListener('click', this.handleRailClick);
 
-    this.collapses = [...this.querySelectorAll('ui-collapse')];
+    this.collapses = [];
     this.handleCollapseEnter = (event) => this.showFlyout(event.currentTarget);
     this.handleCollapseLeave = () => this.scheduleFlyoutClose();
     this.handleCollapsedIconClick = (event) => {
@@ -232,11 +232,7 @@ class Side extends HTMLElement {
         event.stopPropagation();
       }
     };
-    this.collapses.forEach((collapse) => {
-      collapse.addEventListener('mouseenter', this.handleCollapseEnter);
-      collapse.addEventListener('mouseleave', this.handleCollapseLeave);
-      collapse.addEventListener('click', this.handleCollapsedIconClick, true);
-    });
+    this.querySelectorAll('ui-collapse').forEach((collapse) => this.registerCollapse(collapse));
     this.favoriteInitToken = 0;
     this.historyInitToken = 0;
     this.favoriteUnsubscribe = null;
@@ -252,6 +248,7 @@ class Side extends HTMLElement {
       if (type === 'setup-ok') {
         this.setupFavorites();
         this.setupHistory();
+        this.setupGenres();
       } else if (type === 'after') {
         const path = event.detail?.to || location.pathname;
         this.updateActiveLinks(path);
@@ -266,6 +263,7 @@ class Side extends HTMLElement {
         this.setupHistory();
       } else if (event.detail?.key === 'toolsPromise') {
         this.setupHistory();
+        this.setupGenres();
       }
     };
     this.addEventListener('click', this.handleActiveLinkClick);
@@ -274,6 +272,7 @@ class Side extends HTMLElement {
     this.updateActiveLinks(location.pathname);
     this.setupFavorites();
     this.setupHistory();
+    this.setupGenres();
 
     this.mediaQuery = window.matchMedia('(max-width: 600px)');
     this.sidebarStateObserver = new MutationObserver(() => {
@@ -302,6 +301,14 @@ class Side extends HTMLElement {
     window.addEventListener('touchmove', this.handleTouchMove, { passive: false });
     window.addEventListener('touchend', this.handleTouchEnd, { passive: true });
     window.addEventListener('touchcancel', this.handleTouchEnd, { passive: true });
+  }
+
+  registerCollapse(collapse) {
+    if (this.collapses.includes(collapse)) return;
+    this.collapses.push(collapse);
+    collapse.addEventListener('mouseenter', this.handleCollapseEnter);
+    collapse.addEventListener('mouseleave', this.handleCollapseLeave);
+    collapse.addEventListener('click', this.handleCollapsedIconClick, true);
   }
 
   showFlyout(collapse) {
@@ -622,7 +629,110 @@ class Side extends HTMLElement {
   }
 
   async setupGenres() {
-    
+    const storage = window.spaRouter?.commonStorage;
+    const toolsPromise = storage?.get('toolsPromise');
+    if (!storage || !toolsPromise || !this.genresEl) return;
+
+    const token = (this.genresInitToken || 0) + 1;
+    this.genresInitToken = token;
+
+    const labels = {
+      converter: '変換',
+      developer: '開発',
+      text: 'テキスト',
+      media: 'メディア'
+    };
+
+    try {
+      const registry = await toolsPromise;
+      if (token !== this.genresInitToken || !this.isConnected) return;
+
+      const genres = new Map();
+      Object.entries(registry || {}).forEach(([key, tool]) => {
+        if (!Array.isArray(tool.genres)) return;
+
+        tool.genres.forEach((genre) => {
+          if (typeof genre !== 'string' || !genre.trim()) return;
+          if (!genres.has(genre)) genres.set(genre, []);
+          genres.get(genre).push({ key, ...tool });
+        });
+      });
+
+      const fragment = document.createDocumentFragment();
+
+      genres.forEach((tools, genre) => {
+        const label = labels[genre] || genre;
+        const section = document.createElement('section');
+        section.className = 'sidebar-section';
+        section.setAttribute('aria-label', label);
+
+        const collapse = document.createElement('ui-collapse');
+        collapse.setAttribute('label', label);
+        collapse.setAttribute('duration', '240ms');
+        collapse.setAttribute('easing', 'ease');
+
+        const labelIcon = document.createElement('span');
+        labelIcon.slot = 'label';
+        labelIcon.className = 'label-icon';
+        const iconElement = document.createElement('i');
+        iconElement.setAttribute('data-lucide', 'folder');
+        iconElement.setAttribute('aria-hidden', 'true');
+        labelIcon.append(iconElement);
+
+        const labelText = document.createElement('span');
+        labelText.slot = 'label';
+        labelText.className = 'label-text';
+        labelText.textContent = label;
+
+        const list = document.createElement('nav');
+        list.className = 'sidebar-section-list';
+        list.setAttribute('aria-label', label);
+
+        tools.forEach((tool) => {
+          const link = document.createElement('a');
+          link.href = tool.url;
+
+          const icon = document.createElement('span');
+          icon.className = 'sidebar-item-icon';
+          icon.setAttribute('aria-hidden', 'true');
+
+          if (typeof tool.icon === 'string' && tool.icon.trim()) {
+            const iconElement = document.createElement('i');
+            const match = tool.icon.trim().match(/^<i[ ]+data-lucide=["']([^"']+)["'][ ]*><\/i>$/);
+            iconElement.setAttribute('data-lucide', match ? match[1] : tool.icon.trim());
+            icon.append(iconElement);
+          } else {
+            icon.hidden = true;
+          }
+
+          const title = document.createElement('span');
+          title.className = 'sidebar-item-title';
+          title.textContent = tool.title || tool.key || '名称未設定';
+
+          link.title = tool.description || title.textContent;
+          link.append(icon, title);
+          list.append(link);
+        });
+
+        collapse.append(labelIcon, labelText, list);
+        section.append(collapse);
+        fragment.append(section);
+      });
+
+      this.genresEl.replaceChildren(fragment);
+      this.querySelectorAll('#genres ui-collapse').forEach((collapse) => this.registerCollapse(collapse));
+
+      const createIcons = storage.get('createIcons');
+      const icons = storage.get('lucideIcons');
+      if (createIcons && icons) createIcons({ icons, root: this.genresEl });
+
+      this.updateActiveLinks();
+    } catch (error) {
+      if (token === this.genresInitToken && this.isConnected) {
+        this.genresEl.textContent = 'ジャンルを読み込めませんでした';
+      }
+      console.error('[sidebar] ジャンル一覧の初期化に失敗しました。', error);
+    }
   }
 
   onTouchStart(e) {
@@ -723,6 +833,7 @@ class Side extends HTMLElement {
     this.sidebarStateObserver?.disconnect();
     this.favoriteInitToken++;
     this.historyInitToken++;
+    this.genresInitToken = (this.genresInitToken || 0) + 1;
     this.favoriteUnsubscribe?.();
     this.historyUnsubscribe?.();
     this.favoriteUnsubscribe = null;
