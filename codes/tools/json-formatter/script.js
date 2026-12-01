@@ -55,7 +55,7 @@ const init = async () => {
   const status = $("#json-status", root);
   const formatButton = $("#format-json", root);
   const minifyButton = $("#minify-json", root);
-  const copyButton = $("#copy-json", root);
+  const sortSwitch = $("#sort-keys", root);
   const controller = new AbortController();
   const {signal} = controller;
 
@@ -63,7 +63,6 @@ const init = async () => {
     const source = input.value.trim();
     if (!source) {
       output.value = "";
-      copyButton.disabled = true;
       status.textContent = "JSONを入力してください。";
       status.classList.remove("is-error", "is-success");
       return;
@@ -71,19 +70,15 @@ const init = async () => {
 
     try {
       let value = JSON.parse(source);
-      if ($("#sort-keys", root).checked) value = sortObjectKeys(value);
-      const indentValue = $("#indent-size", root).value;
-      const indent = indentValue === "tab" ? "\t" : Number(indentValue);
-      output.value = JSON.stringify(value, null, compact ? 0 : indent);
+      if (sortSwitch.checked) value = sortObjectKeys(value);
+      output.value = JSON.stringify(value, null, compact ? 0 : 2);
       output.refresh();
-      copyButton.disabled = false;
       status.textContent = compact ? "JSONを圧縮しました。" : "JSONを整形しました。";
       status.classList.remove("is-error");
       status.classList.add("is-success");
     } catch (error) {
       output.value = "";
       output.refresh();
-      copyButton.disabled = true;
       status.textContent = "JSONの構文エラー: " + error.message;
       status.classList.add("is-error");
       status.classList.remove("is-success");
@@ -92,28 +87,6 @@ const init = async () => {
 
   formatButton.addEventListener("click", () => transform(false), {signal});
   minifyButton.addEventListener("click", () => transform(true), {signal});
-  $("#clear-json", root).addEventListener("click", () => {
-    input.value = "";
-    output.value = "";
-    output.refresh();
-    copyButton.disabled = true;
-    status.textContent = "JSONを入力してください。";
-    status.classList.remove("is-error", "is-success");
-    input.focus();
-  }, {signal});
-
-  copyButton.addEventListener("click", async () => {
-    if (!output.value) return;
-    try {
-      await navigator.clipboard.writeText(output.value);
-      status.textContent = "結果をコピーしました。";
-      status.classList.remove("is-error");
-      status.classList.add("is-success");
-    } catch {
-      output.select();
-      status.textContent = "結果を選択しました。コピーしてください。";
-    }
-  }, {signal});
 
   input.addEventListener("keydown", event => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
