@@ -163,7 +163,7 @@ class ToolSearch extends HTMLElement {
     panel.innerHTML = `
       <label class="search-field">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
-        <input type="search" autocomplete="off" placeholder="ツール名や機能で検索..." aria-label="ツール名や機能で検索">
+        <input id="tool-search-input" name="tool-search" type="search" autocomplete="off" placeholder="ツール名や機能で検索..." aria-label="ツール名や機能で検索">
       </label>
       <p class="search-status" role="status" aria-live="polite">ツール名・説明・キーワードで検索できます。</p>
       <div class="search-results"></div>
