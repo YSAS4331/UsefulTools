@@ -70,7 +70,7 @@ const init = async () => {
     const getDatabase = window.spaRouter?.commonStorage?.get("getDatabase");
     if (getDatabase) {
       settingsDB = await getDatabase();
-      const [saved, savedSyntax] = await Promise.all([
+      const [saved, savedSyntax, savedTheme] = await Promise.all([
         settingsDB.store("settings").get("codingIndent"),
         settingsDB.store("settings").get("codingShowSyntaxError"),
         settingsDB.store("settings").get("codingTheme")
