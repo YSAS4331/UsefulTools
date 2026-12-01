@@ -24,7 +24,7 @@
   justify-content:space-between;
   min-height:2rem;
 }
-.panel-heading > label {
+.panel-heading > .panel-title {
   color:var(--text-primary);
   font-size:.9rem;
   font-weight:650;
