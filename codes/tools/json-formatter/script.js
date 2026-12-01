@@ -70,13 +70,23 @@ const init = async () => {
       const saved = await settingsDB.store("settings").get("codingIndent");
       if (saved?.value === "tab") indent = "\t";
       else if (["2", "4"].includes(String(saved?.value))) indent = Number(saved.value);
+      const applyEditorIndent = () => {
+        const editorSettings = {
+          indent: {
+            tabSize: indent === "\t" ? 4 : indent,
+            insertSpaces: indent !== "\t"
+          }
+        };
+        input.editorSettings = editorSettings;
+        output.editorSettings = editorSettings;
+      };
       const syncIndent = async () => {
         const current = await settingsDB.store("settings").get("codingIndent");
         indent = current?.value === "tab" ? "\t" :
           ["2", "4"].includes(String(current?.value)) ? Number(current.value) : 2;
-        input.setAttribute("tab", indent === "\t" ? "4" : String(indent));
+        applyEditorIndent();
       };
-      input.setAttribute("tab", indent === "\t" ? "4" : String(indent));
+      applyEditorIndent();
       unsubscribeSettings = settingsDB.on("change", event => {
         if (event.stores?.includes("settings") && root.isConnected) syncIndent();
       });
