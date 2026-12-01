@@ -83,3 +83,39 @@
   .formatter-actions { align-items:stretch; }
   #json-status { flex-basis:100%; }
 }
+
+/* Fullscreen: let both Editor2 instances consume the available viewport. */
+#tool.fullscreen-active.json-formatter {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:100dvh;
+  min-height:0;
+  gap:.75rem;
+  padding:1rem;
+  overflow:hidden;
+}
+#tool.fullscreen-active.json-formatter .formatter-toolbar,
+#tool.fullscreen-active.json-formatter .formatter-actions {
+  flex:0 0 auto;
+}
+#tool.fullscreen-active.json-formatter .json-panels {
+  flex:1 1 auto;
+  min-height:0;
+}
+#tool.fullscreen-active.json-formatter .json-panel {
+  min-height:0;
+}
+#tool.fullscreen-active.json-formatter .json-panel com-editor {
+  flex:1 1 auto;
+  height:auto;
+  min-height:0;
+}
+@media(max-width:700px) {
+  #tool.fullscreen-active.json-formatter .json-panels {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:repeat(2,minmax(0,1fr));
+  }
+}
+
