@@ -15,11 +15,9 @@ class Side extends HTMLElement {
   background: var(--bg-2);
   border-right: 1px solid var(--border-color);
 }
-
 .sidebar-search {
   padding: 0 16px 16px;
 }
-
 .sidebar-flyout {
   position: fixed;
   z-index: 1100;
@@ -197,6 +195,9 @@ class Side extends HTMLElement {
         </nav>
       </ui-collapse>
     </section>
+
+    <hr>
+    <div id="genres"></div>
   </div>
 
   <footer>
@@ -209,6 +210,8 @@ class Side extends HTMLElement {
 
     this.favoriteList = this.querySelector('.sidebar-favorite-list');
     this.historyList = this.querySelector('.sidebar-history-list');
+
+    this.genresEl = this.querySelector('#genres');
 
     this.sidebarAside = this.querySelector('.sidebar');
     this.flyout = null;
@@ -534,7 +537,6 @@ class Side extends HTMLElement {
     }
   }
 
-
   async setupHistory() {
     const storage = window.spaRouter?.commonStorage;
     if (!storage || !this.historyList || this.historyUnsubscribe || this.historyInitializing) return;
@@ -617,6 +619,10 @@ class Side extends HTMLElement {
     } catch (error) {
       console.error('[sidebar] 履歴の保存に失敗しました。', error);
     }
+  }
+
+  async setupGenres() {
+    
   }
 
   onTouchStart(e) {
