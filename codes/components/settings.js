@@ -141,14 +141,20 @@ class UISettings extends HTMLElement {
       </section>
       <section class="tab-panel" id="coding-panel" role="tabpanel" aria-labelledby="coding-tab" hidden>
         <div class="coding-settings" style="display:grid; gap:0.65em;">
+          <ui-collapse label="表示" group="coding">
+            <div class="setting">
+              <div class="section-heading"><strong>構文エラー</strong><ui-switch id="coding-show-syntax-error" checked>赤線を表示</ui-switch></div>
+              <p>エディタ上で構文エラーを赤い波線で表示します。</p>
+            </div>
+          </ui-collapse>
           <ui-collapse label="インデント" group="coding">
             <div class="setting">
-              <label for="coding-indent" class="section-heading"><strong>インデント形式</strong></label>
-              <select id="coding-indent" name="coding-indent">
-                <option value="2">スペース 2 個</option>
-                <option value="4">スペース 4 個</option>
-                <option value="tab">タブ</option>
-              </select>
+              <strong>インデント形式</strong>
+              <div class="choices" id="coding-indent" role="radiogroup" aria-label="インデント形式">
+                <label class="choice"><input type="radio" name="coding-indent" value="2">スペース 2 個</label>
+                <label class="choice"><input type="radio" name="coding-indent" value="4">スペース 4 個</label>
+                <label class="choice"><input type="radio" name="coding-indent" value="tab">タブ</label>
+              </div>
               <p>コードやJSONを整形するときに使用するインデントを設定します。</p>
             </div>
           </ui-collapse>
@@ -207,6 +213,7 @@ class UISettings extends HTMLElement {
     this.favoriteCount = this.shadowRoot.querySelector("#favorite-count");
     this.backupStatus = this.shadowRoot.querySelector("#backup-status");
     this.codingIndent = this.shadowRoot.querySelector("#coding-indent");
+    this.codingShowSyntaxError = this.shadowRoot.querySelector("#coding-show-syntax-error");
 
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
       tab.addEventListener("click", () => this.selectTab(
@@ -216,7 +223,8 @@ class UISettings extends HTMLElement {
     });
     this.themeSelect.addEventListener("change", () => this.saveTheme());
     this.accentSelect.addEventListener("change", () => this.saveAccentColor());
-    this.codingIndent.addEventListener("change", () => this.saveCodingIndent());
+    this.codingIndent.addEventListener("change", () => this.saveCodingSettings());
+    this.codingShowSyntaxError.addEventListener("change", () => this.saveCodingSettings());
     this.shadowRoot.querySelector("#clear-history").addEventListener("click", () => this.clearHistory());
     this.shadowRoot.querySelector("#clear-favorites").addEventListener("click", () => this.clearFavorites());
     this.shadowRoot.querySelector("#export-data").addEventListener("click", () => this.exportData());
@@ -258,8 +266,14 @@ class UISettings extends HTMLElement {
       const record = await db.store("settings").get("theme");
       const accent = await db.store("settings").get("accentColor");
       const codingIndent = await db.store("settings").get("codingIndent");
-      this.codingIndent.value = ["2", "4", "tab"].includes(codingIndent?.value) ? codingIndent.value : "2";
-      this.codingIndent.disabled = false;
+      const codingShowSyntaxError = await db.store("settings").get("codingShowSyntaxError");
+      const indentValue = ["2", "4", "tab"].includes(codingIndent?.value) ? codingIndent.value : "2";
+      this.codingIndent.querySelectorAll('input').forEach(input => {
+        input.checked = input.value === indentValue;
+        input.disabled = false;
+      });
+      this.codingShowSyntaxError.checked = codingShowSyntaxError?.value !== false;
+      this.codingShowSyntaxError.disabled = false;
       this.themeSelect.querySelectorAll('input').forEach((input) => {
         input.checked = input.value === (record?.value || "system");
         input.disabled = false;
@@ -274,7 +288,12 @@ class UISettings extends HTMLElement {
         const saved = await db.store("settings").get("theme");
         const savedAccent = await db.store("settings").get("accentColor");
         const savedIndent = await db.store("settings").get("codingIndent");
-        this.codingIndent.value = ["2", "4", "tab"].includes(savedIndent?.value) ? savedIndent.value : "2";
+        const savedShowSyntaxError = await db.store("settings").get("codingShowSyntaxError");
+        const indentValue = ["2", "4", "tab"].includes(savedIndent?.value) ? savedIndent.value : "2";
+        this.codingIndent.querySelectorAll('input').forEach(input => {
+          input.checked = input.value === indentValue;
+        });
+        this.codingShowSyntaxError.checked = savedShowSyntaxError?.value !== false;
         this.themeSelect.querySelectorAll('input').forEach((input) => {
           input.checked = input.value === (saved?.value || "system");
         });
@@ -287,16 +306,23 @@ class UISettings extends HTMLElement {
     }
   }
 
-  async saveCodingIndent() {
-    this.codingIndent.disabled = true;
+  async saveCodingSettings() {
+    const controls = [
+      ...this.codingIndent.querySelectorAll("input"),
+      this.codingShowSyntaxError
+    ];
+    controls.forEach(control => control.disabled = true);
     try {
       const db = await this.getDB();
-      const value = this.codingIndent.value;
-      await db.store("settings").put({ key: "codingIndent", value });
+      const indent = this.codingIndent.querySelector('input:checked')?.value || "2";
+      await Promise.all([
+        db.store("settings").put({ key: "codingIndent", value: indent }),
+        db.store("settings").put({ key: "codingShowSyntaxError", value: this.codingShowSyntaxError.checked })
+      ]);
     } catch (error) {
-      console.error("[settings] インデント設定の保存に失敗しました。", error);
+      console.error("[settings] コーディング設定の保存に失敗しました。", error);
     } finally {
-      this.codingIndent.disabled = false;
+      controls.forEach(control => control.disabled = false);
     }
   }
 
