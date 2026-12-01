@@ -94,9 +94,21 @@
     }
   },
   "genres": {
-    "converter": "変換",
-    "developer": "開発",
-    "text": "テキスト",
-    "media": "メディア"
+    "converter": {
+      "label": "変換",
+      "icon": "repeat"
+    },
+    "developer": {
+      "label": "開発",
+      "icon": "code"
+    },
+    "text": {
+      "label": "テキスト",
+      "icon": "file-text"
+    },
+    "media": {
+      "label": "メディア",
+      "icon": "play"
+    }
   }
 }
