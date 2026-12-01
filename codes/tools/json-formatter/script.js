@@ -12,10 +12,13 @@ const sortObjectKeys = value => {
   return value;
 };
 
-const init = () => {
+const init = async () => {
   cleanup?.();
   const root = $("#tool.json-formatter");
   if (!root) return;
+
+  await customElements.whenDefined("com-editor");
+  if (!root.isConnected) return;
 
   const input = $("#json-input", root);
   const output = $("#json-output", root);
@@ -42,12 +45,14 @@ const init = () => {
       const indentValue = $("#indent-size", root).value;
       const indent = indentValue === "tab" ? "\t" : Number(indentValue);
       output.value = JSON.stringify(value, null, compact ? 0 : indent);
+      output.refresh();
       copyButton.disabled = false;
       status.textContent = compact ? "JSONを圧縮しました。" : "JSONを整形しました。";
       status.classList.remove("is-error");
       status.classList.add("is-success");
     } catch (error) {
       output.value = "";
+      output.refresh();
       copyButton.disabled = true;
       status.textContent = "JSONの構文エラー: " + error.message;
       status.classList.add("is-error");
@@ -60,6 +65,7 @@ const init = () => {
   $("#clear-json", root).addEventListener("click", () => {
     input.value = "";
     output.value = "";
+    output.refresh();
     copyButton.disabled = true;
     status.textContent = "JSONを入力してください。";
     status.classList.remove("is-error", "is-success");
@@ -74,7 +80,6 @@ const init = () => {
       status.classList.remove("is-error");
       status.classList.add("is-success");
     } catch {
-      output.focus();
       output.select();
       status.textContent = "結果を選択しました。コピーしてください。";
     }
