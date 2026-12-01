@@ -97,6 +97,10 @@ jobs:
             terser "$file" -c -m -o "$file"
           done
 
+          find build -type f -name "*.json" | while read file; do
+            node -e 'const fs = require("node:fs"); const file = process.argv[1]; fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, "utf8"))));' "$file"
+          done
+
       - name: Publish build to Cloudflare branch (main)
         uses: peaceiris/actions-gh-pages@v4
         with:
