@@ -71,7 +71,7 @@ const normalizePath = (path) => path.replace(/\/+$/, "") || "/";
 const findCurrentTool = (registry) => {
   const currentPath = normalizePath(location.pathname);
 
-  for (const [key, tool] of Object.entries(registry)) {
+  for (const [key, tool] of Object.entries(registry?.tools || registry)) {
     if (normalizePath(new URL(tool.url, location.origin).pathname) === currentPath) {
       return { key, ...tool };
     }
