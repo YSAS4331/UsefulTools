@@ -57,5 +57,24 @@
       "background playback",
       "media playback"
     ]
+  },
+  "json-formatter": {
+    "id": "c21f59d3-8a4e-4c8f-bc8d-6b8c1f27e6a1",
+    "title": "JSON 整形ツール",
+    "description": "JSONを見やすく整形・圧縮し、構文エラーも確認できます。",
+    "url": "/tools/json-formatter/",
+    "icon": "file-text",
+    "keywords": [
+      "JSON",
+      "JSON formatter",
+      "JSON beautifier",
+      "JSON minify",
+      "JSON prettify",
+      "整形",
+      "圧縮",
+      "構文チェック",
+      "parse",
+      "stringify"
+    ]
   }
 }
