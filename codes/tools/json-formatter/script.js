@@ -62,22 +62,27 @@ const init = async () => {
 
   let indent = 2;
   let showSyntaxError = true;
+  let codingTheme = "auto";
   let settingsDB = null;
   let unsubscribeSettings = null;
+  let themeObserver = null;
   try {
     const getDatabase = window.spaRouter?.commonStorage?.get("getDatabase");
     if (getDatabase) {
       settingsDB = await getDatabase();
       const [saved, savedSyntax] = await Promise.all([
         settingsDB.store("settings").get("codingIndent"),
-        settingsDB.store("settings").get("codingShowSyntaxError")
+        settingsDB.store("settings").get("codingShowSyntaxError"),
+        settingsDB.store("settings").get("codingTheme")
       ]);
       if (saved?.value === "tab") indent = "\t";
       else if (["2", "4"].includes(String(saved?.value))) indent = Number(saved.value);
       showSyntaxError = savedSyntax?.value !== false;
+      codingTheme = ["auto", "light", "dark", "dracula", "nord"].includes(savedTheme?.value) ? savedTheme.value : "auto";
       const applyEditorSettings = () => {
         const editorSettings = {
           showSyntaxError,
+          theme: codingTheme === "auto" ? (document.documentElement.classList.contains("dark") ? "dark" : "light") : codingTheme,
           indent: {
             tabSize: indent === "\t" ? 4 : indent,
             insertSpaces: indent !== "\t"
@@ -87,16 +92,22 @@ const init = async () => {
         output.editorSettings = editorSettings;
       };
       const syncSettings = async () => {
-        const [current, currentSyntax] = await Promise.all([
+        const [current, currentSyntax, currentTheme] = await Promise.all([
           settingsDB.store("settings").get("codingIndent"),
-          settingsDB.store("settings").get("codingShowSyntaxError")
+          settingsDB.store("settings").get("codingShowSyntaxError"),
+          settingsDB.store("settings").get("codingTheme")
         ]);
         indent = current?.value === "tab" ? "\t" :
           ["2", "4"].includes(String(current?.value)) ? Number(current.value) : 2;
         showSyntaxError = currentSyntax?.value !== false;
+        codingTheme = ["auto", "light", "dark", "dracula", "nord"].includes(currentTheme?.value) ? currentTheme.value : "auto";
         applyEditorSettings();
       };
       applyEditorSettings();
+      themeObserver = new MutationObserver(() => {
+        if (codingTheme === "auto" && root.isConnected) applyEditorSettings();
+      });
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       unsubscribeSettings = settingsDB.on("change", event => {
         if (event.stores?.includes("settings") && root.isConnected) syncSettings();
       });
@@ -145,6 +156,8 @@ const init = async () => {
     controller.abort();
     unsubscribeSettings?.();
     unsubscribeSettings = null;
+    themeObserver?.disconnect();
+    themeObserver = null;
   };
 };
 
