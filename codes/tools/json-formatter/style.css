@@ -62,26 +62,17 @@
 }
 .subtle-action:disabled { opacity:.35; cursor:default; }
 .subtle-action i { width:1rem; height:1rem; }
-.json-panel textarea {
-  box-sizing:border-box;
+.json-panel com-editor {
+  display:block;
   width:100%;
+  height:clamp(300px,45vh,560px);
   min-width:0;
-  min-height:clamp(300px,45vh,560px);
-  resize:vertical;
-  padding:.9rem;
+  overflow:hidden;
   border:1px solid var(--border-color);
   border-radius:var(--radius);
-  outline:none;
   background:var(--bg);
-  color:var(--text-primary);
-  font: .88rem/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;
-  tab-size:2;
-  white-space:pre;
-  overflow:auto;
 }
-.json-panel textarea:focus { border-color:var(--accent-border-strong); }
-.json-panel textarea::placeholder { color:var(--text-tertiary); }
-.json-panel textarea[readonly] { background:var(--bg-2); }
+#json-output { background:var(--bg-2); }
 .formatter-actions {
   display:flex;
   align-items:center;
@@ -115,7 +106,7 @@
 @media(max-width:700px) {
   #tool.json-formatter { padding:.85rem; }
   .json-panels { grid-template-columns:minmax(0,1fr); }
-  .json-panel textarea { min-height:260px; }
+  .json-panel com-editor { height:300px; }
   .formatter-actions { align-items:stretch; }
   #json-status { flex-basis:100%; }
 }
