@@ -395,7 +395,7 @@ class Side extends HTMLElement {
 
   createSectionRenderer({ list, store, registry, emptyClass, emptyText, timestampKey }) {
     const nodes = new Map();
-    const metadataById = new Map(Object.values(registry || {}).map((tool) => [String(tool.id), tool]));
+    const metadataById = new Map(Object.values(registry?.tools || registry || {}).map((tool) => [String(tool.id), tool]));
     let emptyMessage = list.querySelector('.' + emptyClass);
 
     return async (path = location.pathname) => {
@@ -604,7 +604,7 @@ class Side extends HTMLElement {
         suppliedDb ? Promise.resolve(suppliedDb) : storage.get('getDatabase')()
       ]);
       const pathname = new URL(path, location.origin).pathname.replace(/\/+$/, '') || '/';
-      const tool = Object.entries(registry || {}).map(([key, item]) => ({ key, ...item }))
+      const tool = Object.entries(registry?.tools || registry || {}).map(([key, item]) => ({ key, ...item }))
         .find((item) => (new URL(item.url, location.origin).pathname.replace(/\/+$/, '') || '/') === pathname);
       if (!tool) return;
 
@@ -636,19 +636,14 @@ class Side extends HTMLElement {
     const token = (this.genresInitToken || 0) + 1;
     this.genresInitToken = token;
 
-    const labels = {
-      converter: '変換',
-      developer: '開発',
-      text: 'テキスト',
-      media: 'メディア'
-    };
-
     try {
       const registry = await toolsPromise;
       if (token !== this.genresInitToken || !this.isConnected) return;
 
+      const tools = registry?.tools || {};
+      const genreLabels = registry?.genres || {};
       const genres = new Map();
-      Object.entries(registry || {}).forEach(([key, tool]) => {
+      Object.entries(tools).forEach(([key, tool]) => {
         if (!Array.isArray(tool.genres)) return;
 
         tool.genres.forEach((genre) => {
@@ -661,7 +656,7 @@ class Side extends HTMLElement {
       const fragment = document.createDocumentFragment();
 
       genres.forEach((tools, genre) => {
-        const label = labels[genre] || genre;
+        const label = genreLabels[genre] || genre;
         const section = document.createElement('section');
         section.className = 'sidebar-section';
         section.setAttribute('aria-label', label);
