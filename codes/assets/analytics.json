@@ -1,31 +1,31 @@
 {
-  "generated_at": "2026-12-01T05:47:11.562843+00:00",
+  "generated_at": "2026-12-02T13:06:58.344882+00:00",
   "period": {
-    "start": "2026-11-25",
-    "end": "2026-12-01",
+    "start": "2026-11-26",
+    "end": "2026-12-02",
     "days": 7
   },
   "host": "ysas4331.pages.dev",
   "summary": {
-    "pageviews": 281,
-    "visits": 133,
+    "pageviews": 336,
+    "visits": 155,
     "sample_interval": 1
   },
   "pages": [
     {
       "path": "/",
-      "pageviews": 172,
-      "visits": 100
-    },
-    {
-      "path": "/tools/media-player/",
-      "pageviews": 38,
-      "visits": 4
+      "pageviews": 203,
+      "visits": 116
     },
     {
       "path": "/tools/json-formatter/",
-      "pageviews": 26,
-      "visits": 19
+      "pageviews": 45,
+      "visits": 25
+    },
+    {
+      "path": "/tools/media-player/",
+      "pageviews": 41,
+      "visits": 4
     },
     {
       "path": "/tools/character-counter/",
@@ -34,12 +34,12 @@
     },
     {
       "path": "/tools/base-converter/",
-      "pageviews": 13,
+      "pageviews": 14,
       "visits": 3
     },
     {
       "path": "/sitemap/",
-      "pageviews": 11,
+      "pageviews": 12,
       "visits": 2
     },
     {
@@ -76,8 +76,13 @@
     },
     {
       "date": "2026-12-01",
-      "pageviews": 38,
-      "visits": 25
+      "pageviews": 73,
+      "visits": 38
+    },
+    {
+      "date": "2026-12-02",
+      "pageviews": 20,
+      "visits": 9
     }
   ]
 }
