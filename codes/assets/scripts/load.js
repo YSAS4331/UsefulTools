@@ -6,28 +6,81 @@ import "/components/settings.js";
 import { Modals } from "/managers/modals.js";
 import "/components/sidebar.js";
 import "/components/header.js";
-import {
-  createIcons, Menu, Settings, Star, Folders, Blocks, Info, Hash, Share2,
-  Heart, HeartPlus, HeartMinus, BookOpen, Lightbulb, AudioLines, FileText, Maximize2, Minimize2, Upload,
-  Trash, Music2, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat1, Volume2, Plus,
-  Copy, X, Check,
-  ChevronDown, ChevronUp, ArrowLeft, FileAudio, ImagePlus, History
-} from "https://cdn.jsdelivr.net/npm/lucide@1.25.0/+esm";
+import { createIcons as renderLucideIcons } from "https://cdn.jsdelivr.net/npm/lucide@1.25.0/+esm";
 import { LibDB, LibDBError } from "https://cdn.jsdelivr.net/gh/YSAS4331/LibDB@main/libdb.min.js";
 
 const modals = new Modals();
 
-const icons = {
-  Menu, Settings, Star, Folders, Blocks, Info, Hash, Share2,
-  Heart, HeartPlus, HeartMinus, BookOpen, Lightbulb, AudioLines, FileText, Maximize2, Minimize2, Upload,
-  Trash, Music2, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat1, Volume2, Plus,
-  Copy, X, Check,
-  ChevronDown, ChevronUp, ArrowLeft, FileAudio, ImagePlus, History
+const icons = Object.create(null);
+const iconPromises = new Map();
+const failedIcons = new Set();
+const iconModuleBase = "https://cdn.jsdelivr.net/npm/lucide@1.25.0/dist/esm/icons";
+
+const toIconKey = (name) => name
+  .split("-")
+  .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+  .join("");
+
+const loadIcon = (name) => {
+  const key = toIconKey(name);
+  if (icons[key]) return Promise.resolve(icons[key]);
+  if (failedIcons.has(name)) return Promise.reject(new Error(`Lucide icon "${name}" could not be loaded.`));
+
+  if (!iconPromises.has(name)) {
+    const promise = import(`${iconModuleBase}/${name}.js`)
+      .then((module) => {
+        const icon = module.default;
+        if (!Array.isArray(icon)) {
+          throw new TypeError(`Invalid Lucide icon module: ${name}`);
+        }
+        icons[key] = icon;
+        return icon;
+      })
+      .catch((error) => {
+        failedIcons.add(name);
+        throw error;
+      });
+    iconPromises.set(name, promise);
+  }
+
+  return iconPromises.get(name);
 };
 
-const setupIcons = (root = document.body) => {
-  createIcons({ icons, root });
+const createIcons = async ({
+  icons: providedIcons,
+  root = document.body,
+  ...options
+} = {}) => {
+  if (providedIcons && providedIcons !== icons) {
+    Object.assign(icons, providedIcons);
+  }
+
+  const elements = [
+    ...(root?.matches?.("[data-lucide], [icon-name]") ? [root] : []),
+    ...(root?.querySelectorAll?.("[data-lucide], [icon-name]") || [])
+  ];
+  const names = [...new Set(elements
+    .map((element) => element.getAttribute("data-lucide") || element.getAttribute("icon-name"))
+    .filter((name) => name && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))
+    .filter((name) => !icons[toIconKey(name)]))];
+
+  await Promise.all(names.map(async (name) => {
+    try {
+      await loadIcon(name);
+    } catch (error) {
+      console.warn(`[icons] "${name}" の読み込みに失敗しました。folder にフォールバックします。`, error);
+      try {
+        icons[toIconKey(name)] = await loadIcon("folder");
+      } catch (fallbackError) {
+        console.error("[icons] フォールバックアイコンの読み込みにも失敗しました。", fallbackError);
+      }
+    }
+  }));
+
+  renderLucideIcons({ ...options, icons, root });
 };
+
+const setupIcons = (root = document.body) => createIcons({ root });
 
 const setupCommonStorage = () => {
   const cs = window.spaRouter?.commonStorage;
@@ -129,7 +182,6 @@ const setupCommonStorage = () => {
     }
     window.dispatchEvent(new Event("app:ready"));
   });
-
 
   toolsPromise.catch((error) => {
     console.error("[tools] ツール一覧の読み込みに失敗しました。", error);
