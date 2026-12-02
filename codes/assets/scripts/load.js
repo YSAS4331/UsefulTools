@@ -6,7 +6,6 @@ import "/components/settings.js";
 import { Modals } from "/managers/modals.js";
 import "/components/sidebar.js";
 import "/components/header.js";
-import { createIcons as renderLucideIcons } from "https://cdn.jsdelivr.net/npm/lucide@1.25.0/+esm";
 import { LibDB, LibDBError } from "https://cdn.jsdelivr.net/gh/YSAS4331/LibDB@main/libdb.min.js";
 
 const modals = new Modals();
@@ -14,24 +13,37 @@ const modals = new Modals();
 const icons = Object.create(null);
 const iconPromises = new Map();
 const failedIcons = new Set();
-const iconModuleBase = "https://cdn.jsdelivr.net/npm/lucide@1.25.0/dist/esm/icons";
+const lucideModuleUrl = "https://cdn.jsdelivr.net/npm/lucide@1.25.0/+esm";
+let lucideModulePromise;
 
 const toIconKey = (name) => name
   .split("-")
   .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
   .join("");
 
+const loadLucideModule = () => {
+  if (!lucideModulePromise) {
+    lucideModulePromise = import(lucideModuleUrl).catch((error) => {
+      lucideModulePromise = null;
+      throw error;
+    });
+  }
+  return lucideModulePromise;
+};
+
 const loadIcon = (name) => {
   const key = toIconKey(name);
   if (icons[key]) return Promise.resolve(icons[key]);
-  if (failedIcons.has(name)) return Promise.reject(new Error(`Lucide icon "${name}" could not be loaded.`));
+  if (failedIcons.has(name)) {
+    return Promise.reject(new Error(`Lucide icon "${name}" could not be loaded.`));
+  }
 
   if (!iconPromises.has(name)) {
-    const promise = import(`${iconModuleBase}/${name}.js`)
+    const promise = loadLucideModule()
       .then((module) => {
-        const icon = module.default;
+        const icon = module[key];
         if (!Array.isArray(icon)) {
-          throw new TypeError(`Invalid Lucide icon module: ${name}`);
+          throw new TypeError(`Lucide icon export not found: ${name}`);
         }
         icons[key] = icon;
         return icon;
@@ -77,7 +89,10 @@ const createIcons = async ({
     }
   }));
 
-  renderLucideIcons({ ...options, icons, root });
+  if (!Object.keys(icons).length) return;
+
+  const module = await loadLucideModule();
+  module.createIcons({ ...options, icons, root });
 };
 
 const setupIcons = (root = document.body) => createIcons({ root });
