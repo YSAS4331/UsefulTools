@@ -77,6 +77,13 @@ class Side extends HTMLElement {
   padding: 4px 16px;
 }
 
+.sidebar-sections > hr {
+  height: 1px;
+  margin: 12px 16px 16px;
+  border: 0;
+  background: var(--border-color);
+}
+
 .sidebar-section-list {
   display: grid;
   gap: .2rem;
@@ -153,6 +160,7 @@ class Side extends HTMLElement {
 
 .sidebar footer {
   margin-top: auto;
+  padding-top: 20px;
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
