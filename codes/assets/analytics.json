@@ -1,25 +1,25 @@
 {
-  "generated_at": "2026-12-02T13:06:58.344882+00:00",
+  "generated_at": "2026-12-03T17:18:29.836421+00:00",
   "period": {
-    "start": "2026-11-26",
-    "end": "2026-12-02",
+    "start": "2026-11-27",
+    "end": "2026-12-03",
     "days": 7
   },
   "host": "ysas4331.pages.dev",
   "summary": {
-    "pageviews": 336,
-    "visits": 155,
+    "pageviews": 343,
+    "visits": 159,
     "sample_interval": 1
   },
   "pages": [
     {
       "path": "/",
-      "pageviews": 203,
-      "visits": 116
+      "pageviews": 208,
+      "visits": 120
     },
     {
       "path": "/tools/json-formatter/",
-      "pageviews": 45,
+      "pageviews": 47,
       "visits": 25
     },
     {
@@ -81,8 +81,13 @@
     },
     {
       "date": "2026-12-02",
-      "pageviews": 20,
-      "visits": 9
+      "pageviews": 21,
+      "visits": 10
+    },
+    {
+      "date": "2026-12-03",
+      "pageviews": 6,
+      "visits": 3
     }
   ]
 }
