@@ -9,7 +9,7 @@ let cleanup = null;
 const DEFAULT_FILES = {
   "index.html": {
     lang: "html",
-    content: "<main class=\\"app\\">\\n  <h1>Hello, Playground!</h1>\\n  <p>HTML・CSS・JavaScriptを自由に追加して試してみよう。</p>\\n</main>"
+    content: "<main class=\"app\">\n  <h1>Hello, Playground!</h1>\n  <p>HTML・CSS・JavaScriptを自由に追加して試してみよう。</p>\n</main>"
   }
 };
 
