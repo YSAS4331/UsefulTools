@@ -23,10 +23,6 @@ const DEFAULT_FILES = {
     lang: "javascript",
     content: "export function greet(name) {\n  return `Hello, ${name}!`;\n}"
   },
-  "importmap.json": {
-    lang: "json",
-    content: "{\n  \"imports\": {}\n}"
-  }
 };
 
 const pathNormalize = (value, from = "") => {
@@ -67,7 +63,7 @@ const collectImportNodes = (value, output = [], visited = new Set()) => {
   return output;
 };
 
-const createProjectRuntime = async (files, parserTools, externalMap) => {
+const createProjectRuntime = async (files, parserTools) => {
   const { JavaScriptLexer, JavaScriptParser } = parserTools;
   const modules = Object.entries(files).filter(([name]) => /\.(?:m?js)$/i.test(name));
   const imports = Object.create(null);
@@ -111,10 +107,7 @@ const createProjectRuntime = async (files, parserTools, externalMap) => {
   for (const [alias, target] of Object.entries(imports)) {
     importMap.imports[alias] = toDataUrl(moduleContents.get(target), "text/javascript");
   }
-  for (const [specifier, url] of Object.entries(externalMap.imports ?? {})) {
-    if (specifier.startsWith("__playground__/")) continue;
-    if (typeof url === "string" && url.trim()) importMap.imports[specifier] = url;
-  }
+
   return { importMap, parseErrors };
 };
 
@@ -214,22 +207,13 @@ const init = async () => {
     activeName.textContent = name;
     renderTabs();
   };
-  const getExternalMap = () => {
-    const source = files.get("importmap.json")?.content ?? "{\"imports\":{}}";
-    const value = JSON.parse(source);
-    if (!value || typeof value !== "object" || !value.imports || typeof value.imports !== "object" || Array.isArray(value.imports)) {
-      throw new Error("importmap.json は { \"imports\": {} } の形式にしてください。");
-    }
-    return value;
-  };
   const run = async () => {
     saveCurrent();
     const id = ++runId;
     consoleOutput.replaceChildren();
     setStatus("依存関係を解析しています…");
     try {
-      const externalMap = getExternalMap();
-      const runtime = await createProjectRuntime(Object.fromEntries(files), parserTools, externalMap);
+      const runtime = await createProjectRuntime(Object.fromEntries(files), parserTools);
       if (runtime.parseErrors.length) {
         runtime.parseErrors.forEach(message => log("error", [message]));
         setStatus("Import解析に問題があります", true);
