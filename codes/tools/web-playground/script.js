@@ -154,9 +154,15 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
     return result.ast;
   };
 
-  const getClassMembers = classNode => {
+  const getClassMembers = (classNode, classMap, visited = new Set()) => {
+    if (!classNode || visited.has(classNode)) return [];
+    visited.add(classNode);
     const members = new Map();
-    const body = classNode?.body?.body ?? [];
+    if (classNode.superClass?.type === "Identifier") {
+      const parent = classMap.get(classNode.superClass.name);
+      for (const member of getClassMembers(parent, classMap, visited)) members.set(member.label, member);
+    }
+    const body = classNode.body?.body ?? [];
     for (const member of body) {
       const name = member.key?.name ?? member.key?.value;
       if (!name || member.static || member.kind === "constructor") continue;
@@ -262,7 +268,7 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
         if (!classNode) return [];
 
         const prefix = access[2] ?? "";
-        const items = getClassMembers(classNode).filter(item =>
+        const items = getClassMembers(classNode, exportedClasses).filter(item =>
           item.label.toLowerCase().startsWith(prefix.toLowerCase())
         );
         if (!items.length) return [];
