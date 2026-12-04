@@ -67,7 +67,7 @@ const createProjectRuntime = async (files, parserTools, entries = []) => {
     const source = file.content ?? "";
     const tokens = JavaScriptLexer.tokenize(source);
     const parsed = JavaScriptParser.parse(tokens, source, { sourceType: "module" });
-    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => \`\${name}: \${item.message}\`));
+    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => `${name}: ${item.message}`));
     const nodes = collectImportNodes(parsed.ast);
     const replacements = [];
     for (const node of nodes) {
@@ -75,14 +75,14 @@ const createProjectRuntime = async (files, parserTools, entries = []) => {
       if (typeof raw !== "string" || (!raw.startsWith("./") && !raw.startsWith("../"))) continue;
       const target = pathNormalize(raw, name);
       if (!files[target]) {
-        parseErrors.push(\`\${name}: module not found: \${raw}\`);
+        parseErrors.push(`${name}: module not found: ${raw}`);
         continue;
       }
       if (!/\.(?:m?js)$/i.test(target)) {
-        parseErrors.push(\`\${name}: JavaScript module以外はimportできません: \${raw}\`);
+        parseErrors.push(`${name}: JavaScript module以外はimportできません: ${raw}`);
         continue;
       }
-      const alias = \`__playground__/\${target}\`;
+      const alias = `__playground__/${target}`;
       imports[alias] = target;
       pending.push(target);
       replacements.push({ start: node.start, end: node.end, value: JSON.stringify(alias) });
@@ -94,7 +94,7 @@ const createProjectRuntime = async (files, parserTools, entries = []) => {
     moduleContents.set(name, transformed);
   }
   for (const name of visited) {
-    if (moduleContents.has(name)) imports[\`__playground__/\${name}\`] = name;
+    if (moduleContents.has(name)) imports[`__playground__/${name}`] = name;
   }
   const importMap = { imports: {} };
   for (const [alias, target] of Object.entries(imports)) {
