@@ -54,7 +54,7 @@
 .editor-status { min-height:2em; padding:.35em .7em; border-top:1px solid var(--border-color); background:var(--bg-2); color:var(--text-tertiary); font-size:.72em; }
 .pane-heading { min-height:2.8em; padding:.35em .75em; border-bottom:1px solid var(--border-color); background:var(--bg-2); color:var(--text-secondary); font-size:.8em; font-weight:650; }
 .pane-heading > span,.console-heading > span { display:flex; align-items:center; gap:.5em; }
-#playground-preview { display:block; flex:1 1 auto; width:100%; min-height:360px; border:0; background:var(--bg); }
+#playground-preview { display:block; flex:1 1 auto; width:100%; min-height:360px; border:0; background:#fff; }
 .console-pane { display:flex; flex-direction:column; max-height:180px; min-height:100px; border-top:1px solid var(--border-color); background:var(--bg); }
 .console-heading { min-height:2.4em; padding:.25em .7em; color:var(--text-secondary); font-size:.75em; font-weight:650; }
 .console-heading button { min-height:1.8em; font-size:inherit; }
