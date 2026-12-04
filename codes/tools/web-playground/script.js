@@ -3,6 +3,7 @@ const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.37/compone
 const LEXER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.37/lexers/javascript.js";
 const PARSER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.37/parsers/javascript.js";
 const LOAD_KEY = Symbol.for("UsefulTools.WebPlayground.Editor2");
+const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
 let cleanup = null;
 
 const DEFAULT_FILES = {
@@ -11,7 +12,7 @@ const DEFAULT_FILES = {
     content: "<main class=\"app\">\n  <h1>Hello, Playground!</h1>\n  <p>複数ファイルのESMを試してみよう。</p>\n  <button id=\"hello\">Click me</button>\n</main>"
   },
   "style.css": {
-    lang: "css",
+    lang: "plain",
     content: "body {\n  margin: 0;\n  padding: 2rem;\n  font-family: system-ui, sans-serif;\n  color: #222;\n}\n\n.app { max-width: 42rem; margin: auto; }\nbutton { padding: .6rem 1rem; cursor: pointer; }"
   },
   "main.js": {
@@ -116,6 +117,7 @@ const createProjectRuntime = async (files, parserTools, externalMap) => {
     moduleContents.set(name, transformed);
   }
 
+  for (const [name] of modules) imports[`__playground__/${name}`] = name;
   const importMap = { imports: {} };
   for (const [alias, target] of Object.entries(imports)) {
     importMap.imports[alias] = toDataUrl(moduleContents.get(target), "text/javascript");
@@ -133,7 +135,24 @@ const init = async () => {
   if (!root) return;
   const controller = new AbortController();
   const { signal } = controller;
-  const files = new Map(Object.entries(DEFAULT_FILES).map(([name, file]) => [name, { ...file }]));
+  let initialFiles = DEFAULT_FILES;
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      const valid = Object.entries(saved).filter(([name, file]) =>
+        /^[\\w.-]+$/.test(name) && file && typeof file.content === "string" &&
+        typeof file.lang === "string"
+      );
+      if (valid.length) initialFiles = Object.fromEntries(valid);
+    }
+  } catch (error) {
+    console.warn("[web-playground] 保存データを読み込めませんでした。", error);
+  }
+  const files = new Map(Object.entries(initialFiles).map(([name, file]) => [name, { ...file }]));
+  const persist = () => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(files))); }
+    catch (error) { console.warn("[web-playground] 自動保存に失敗しました。", error); }
+  };
   const host = $("#editor-host", root);
   const tabs = $("#file-tabs", root);
   const status = $("#project-status", root);
@@ -178,6 +197,7 @@ const init = async () => {
   const saveCurrent = () => {
     if (!editor || !files.has(activeFile)) return;
     files.get(activeFile).content = editor.value;
+    persist();
     dirty = true;
     statusMessage.textContent = "未実行の変更あり";
   };
@@ -192,6 +212,7 @@ const init = async () => {
     next.value = file.content;
     next.addEventListener("input", () => {
       files.get(activeFile).content = next.value;
+      persist();
       dirty = true;
       statusMessage.textContent = "未実行の変更あり";
     }, { signal });
@@ -220,6 +241,7 @@ const init = async () => {
         runtime.parseErrors.forEach(message => log("error", [message]));
         setStatus("Import解析に問題があります", true);
       }
+      if (!files.has("main.js")) throw new Error("エントリーポイント main.js がありません。");
       const html = files.get("index.html")?.content ?? "";
       const css = files.get("style.css")?.content ?? "";
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
@@ -282,6 +304,7 @@ const init = async () => {
       const extension = name.split(".").pop().toLowerCase();
       const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
+      persist();
       switchFile(name);
     }
   }, { signal });
