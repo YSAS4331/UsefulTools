@@ -9,19 +9,7 @@ let cleanup = null;
 const DEFAULT_FILES = {
   "index.html": {
     lang: "html",
-    content: "<main class=\"app\">\n  <h1>Hello, Playground!</h1>\n  <p>複数ファイルのESMを試してみよう。</p>\n  <button id=\"hello\">Click me</button>\n</main>"
-  },
-  "style.css": {
-    lang: "plain",
-    content: "body {\n  margin: 0;\n  padding: 2rem;\n  font-family: system-ui, sans-serif;\n  color: #222;\n}\n\n.app { max-width: 42rem; margin: auto; }\nbutton { padding: .6rem 1rem; cursor: pointer; }"
-  },
-  "main.js": {
-    lang: "javascript",
-    content: "import { greet } from \"./utils.js\";\n\ndocument.querySelector(\"#hello\").addEventListener(\"click\", () => {\n  console.log(greet(\"UsefulTools\"));\n});"
-  },
-  "utils.js": {
-    lang: "javascript",
-    content: "export function greet(name) {\n  return `Hello, ${name}!`;\n}"
+    content: "<main class=\\"app\\">\\n  <h1>Hello, Playground!</h1>\\n  <p>HTML・CSS・JavaScriptを自由に追加して試してみよう。</p>\\n</main>"
   }
 };
 
@@ -218,12 +206,12 @@ const init = async () => {
         runtime.parseErrors.forEach(message => log("error", [message]));
         setStatus("Import解析に問題があります", true);
       }
-      if (!files.has("main.js")) throw new Error("エントリーポイント main.js がありません。");
       const html = files.get("index.html")?.content ?? "";
       const css = files.get("style.css")?.content ?? "";
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
-      const entry = "__playground__/main.js";
-      const boot = `<script type="importmap">${importMapText}</script><script type="module">import ${JSON.stringify(entry)};</script>`;
+      const boot = files.has("main.js")
+        ? `<script type="importmap">${importMapText}</script><script type="module">import "__playground__/main.js";</script>`
+        : "";
       const bridge = `<script>
         const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: ${id}, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
