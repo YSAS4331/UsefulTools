@@ -311,6 +311,7 @@ const init = async () => {
   const consoleOutput = $("#console-output", root);
   let activeFile = "index.html";
   let editor = null;
+  const editorInstances = new Map();
   let editorCleanup = null;
   let parserTools = null;
   let runId = 0;
@@ -357,17 +358,23 @@ const init = async () => {
     editorCleanup = null;
     activeFile = name;
     const file = files.get(name);
-    const next = document.createElement("com-editor");
-    next.setAttribute("lang", file.lang);
-    next.setAttribute("tab", "2");
-    next.setAttribute("aria-label", name);
-    next.value = file.content;
-    next.addEventListener("input", () => {
-      files.get(activeFile).content = next.value;
-      persist();
-      dirty = true;
-      statusMessage.textContent = "未実行の変更あり";
-    }, { signal });
+    let next = editorInstances.get(name);
+    if (!next) {
+      next = document.createElement("com-editor");
+      next.setAttribute("lang", file.lang);
+      next.setAttribute("tab", "2");
+      next.setAttribute("aria-label", name);
+      next.value = file.content;
+      next.addEventListener("input", () => {
+        files.get(name).content = next.value;
+        persist();
+        dirty = true;
+        statusMessage.textContent = "未実行の変更あり";
+      }, { signal });
+      editorInstances.set(name, next);
+    } else {
+      next.setAttribute("aria-label", name);
+    }
     host.replaceChildren(next);
     editor = next;
     const html = files.get("index.html")?.content ?? "";
