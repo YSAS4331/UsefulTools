@@ -147,63 +147,55 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
   const parseFile = (name, source, sourceType = "module") => {
     const key = sourceType + "\\0" + source;
     const cached = parsedCache.get(name);
-    if (cached?.key === key) return cached.ast;
+    if (cached?.key === key) return cached.result;
     const tokens = parserTools.JavaScriptLexer.tokenize(source);
-    const result = parserTools.JavaScriptParser.parse(tokens, source, { sourceType });
-    parsedCache.set(name, { key, ast: result.ast });
-    return result.ast;
+    const parsed = parserTools.JavaScriptParser.parse(tokens, source, { sourceType });
+    const analysis = parserTools.ScopeAnalyzer.analyze(parsed.ast, source);
+    const result = { ...parsed, ...analysis };
+    parsedCache.set(name, { key, result });
+    return result;
   };
 
-  const getClassMembers = (classNode, classMap, visited = new Set()) => {
-    if (!classNode || visited.has(classNode)) return [];
-    visited.add(classNode);
+  const getClassMembers = (className, memberIndex, visited = new Set()) => {
+    if (!className || visited.has(className)) return [];
+    visited.add(className);
+    const classes = new Map((memberIndex?.classes ?? []).map(item => [item.name, item]));
+    const shape = classes.get(className);
+    if (!shape) return [];
     const members = new Map();
-    if (classNode.superClass?.type === "Identifier") {
-      const parent = classMap.get(classNode.superClass.name);
-      for (const member of getClassMembers(parent, classMap, visited)) members.set(member.label, member);
-    }
-    const body = classNode.body?.body ?? [];
-    for (const member of body) {
-      const name = member.key?.name ?? member.key?.value;
-      if (!name || member.static || member.kind === "constructor") continue;
-      if (member.type === "MethodDefinition") {
-        members.set(name, {
-          label: name,
-          insertText: name,
-          kind: "function",
-          detail: "Instance method"
-        });
-      } else if (member.type === "PropertyDefinition") {
-        members.set(name, {
-          label: name,
-          insertText: name,
-          kind: "property",
-          detail: "Instance property"
-        });
+    if (shape.superClass) {
+      for (const member of getClassMembers(shape.superClass, memberIndex, visited)) {
+        members.set(member.label, member);
       }
     }
-
-    for (const constructor of body.filter(member =>
-      member.type === "MethodDefinition" && member.kind === "constructor"
-    )) {
-      const assignments = collectAstNodes(constructor.body, node =>
-        node.type === "AssignmentExpression" &&
-        node.left?.type === "MemberExpression" &&
-        node.left.object?.type === "ThisExpression" &&
-        !node.left.computed &&
-        node.left.property?.type === "Identifier"
-      );
-      for (const assignment of assignments) {
-        const name = assignment.left.property.name;
-        members.set(name, {
-          label: name,
-          insertText: name,
-          kind: "property",
-          detail: "Instance property"
-        });
-      }
+    for (const name of shape.instance ?? []) {
+      const isFunction = (shape.instanceFunctions ?? []).includes(name);
+      members.set(name, {
+        label: name, insertText: name,
+        kind: isFunction ? "function" : "property",
+        detail: isFunction ? "Instance method" : "Instance property"
+      });
+    }
+    for (const name of shape.instanceFields ?? []) {
+      const isFunction = (shape.instanceFunctions ?? []).includes(name);
+      members.set(name, {
+        label: name, insertText: name,
+        kind: isFunction ? "function" : "property",
+        detail: "Instance property"
+      });
     }
     return [...members.values()];
+  };
+
+  const getObjectMembers = (name, memberIndex) => {
+    const shape = memberIndex?.objects?.[name];
+    if (!shape) return [];
+    return shape.map(member => ({
+      label: member.name,
+      insertText: member.name,
+      kind: member.kind === "function" ? "function" : "property",
+      detail: member.kind === "function" ? "Object method" : "Object property"
+    }));
   };
 
   return editor.completions.add({
@@ -211,13 +203,13 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
     priority: 100,
 
     provide(context) {
-      const { source, position, ast, symbols, analysis, memberIndex } = context;
+      const { source, position, ast, symbols } = context;
       const before = source.slice(0, position);
-      const access = before.match(/([$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
+      const access = before.match(/([$A-Z_a-z][$\\w]*)\\s*(?:\\?\\.|\\.)\\s*([$A-Z_a-z][$\\w]*)?$/);
       if (!access) return [];
 
       try {
-        const currentAst = ast ?? parseFile(activeName, source, editor.sourceType);
+        const currentAst = ast ?? parseFile(activeName, source, editor.sourceType).ast;
         const imports = new Map();
         for (const declaration of currentAst?.body ?? []) {
           if (declaration.type !== "ImportDeclaration" || typeof declaration.source?.value !== "string") continue;
@@ -235,33 +227,46 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
           }
         }
 
-        const instance = (symbols ?? []).find(symbol =>
-          symbol.name === access[1] &&
-          symbol.initializer?.type === "NewExpression" &&
-          symbol.initializer.callee?.type === "Identifier"
-        );
-        if (!instance) return [];
-
-        const importedClass = imports.get(instance.initializer.callee.name);
-        if (!importedClass || importedClass.imported === "*") return [];
-        const targetFile = files.get(importedClass.target);
+        const importedBinding = imports.get(access[1]);
+        if (!importedBinding || importedBinding.imported === "*") return [];
+        const targetFile = files.get(importedBinding.target);
         if (!targetFile) return [];
-        const targetAst = parseFile(importedClass.target, targetFile.content, "module");
-        const exportedClasses = new Map();
-        for (const statement of targetAst?.body ?? []) {
+
+        const target = parseFile(importedBinding.target, targetFile.content, "module");
+        const exported = new Map();
+        for (const statement of target.ast?.body ?? []) {
           if (statement.type !== "ExportNamedDeclaration") continue;
           const declaration = statement.declaration;
           if (declaration?.type === "ClassDeclaration" && declaration.id?.name) {
-            exportedClasses.set(declaration.id.name, declaration);
+            exported.set(declaration.id.name, declaration.id.name);
+          } else if (declaration?.type === "VariableDeclaration") {
+            for (const item of declaration.declarations ?? []) {
+              if (item.id?.type === "Identifier") exported.set(item.id.name, item.id.name);
+            }
           }
         }
-        const classNode = exportedClasses.get(importedClass.imported);
-        if (!classNode) return [];
+
+        const exportedName = importedBinding.imported;
+        const bindingName = exported.get(exportedName);
+        if (!bindingName) return [];
+
+        const importedSymbol = target.symbols.find(symbol =>
+          symbol.name === bindingName && symbol.scope === "global"
+        );
+        if (!importedSymbol) return [];
+
+        const currentSymbol = (symbols ?? []).find(symbol => symbol.name === access[1]);
+        const isInstance = currentSymbol?.initializer?.type === "NewExpression";
+        const className = isInstance
+          ? currentSymbol.initializer.callee?.name
+          : importedSymbol.kind === "class" ? bindingName : null;
+
+        let items = className
+          ? getClassMembers(className, target.memberIndex)
+          : getObjectMembers(bindingName, target.memberIndex);
 
         const prefix = access[2] ?? "";
-        const items = getClassMembers(classNode, exportedClasses).filter(item =>
-          item.label.toLowerCase().startsWith(prefix.toLowerCase())
-        );
+        items = items.filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase()));
         if (!items.length) return [];
         return {
           items,
