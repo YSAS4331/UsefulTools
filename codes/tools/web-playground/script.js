@@ -240,18 +240,9 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
           symbol.initializer?.type === "NewExpression" &&
           symbol.initializer.callee?.type === "Identifier"
         );
-        const variable = instance?.declaration?.type === "VariableDeclarator"
-          ? instance.declaration
-          : collectAstNodes(currentAst, node =>
-              node.type === "VariableDeclarator" &&
-              node.id?.type === "Identifier" &&
-              node.id.name === access[1] &&
-              node.init?.type === "NewExpression" &&
-              node.init.callee?.type === "Identifier"
-            )[0];
-        if (!variable) return [];
+        if (!instance) return [];
 
-        const importedClass = imports.get(variable.init.callee.name);
+        const importedClass = imports.get(instance.initializer.callee.name);
         if (!importedClass || importedClass.imported === "*") return [];
         const targetFile = files.get(importedClass.target);
         if (!targetFile) return [];
