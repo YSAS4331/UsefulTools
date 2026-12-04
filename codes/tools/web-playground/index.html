@@ -64,18 +64,17 @@
               </div>
             </section>
           </div>
-          <div class="playground-footer"><span id="project-status" role="status">準備完了</span><span>ES Modules · Import Maps · iframe</span></div>
+          <div class="playground-footer"><span id="project-status" role="status">準備完了</span><span>ES Modules · iframe</span></div>
         </div>
         <footer class="tool-details">
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
             <p>複数のHTML・CSS・JavaScriptファイルを編集し、ブラウザ標準のES Modulesとして実行できます。ローカルファイル間のImportはEditor2のJavaScript ASTから検出し、実行用Import Mapを生成します。</p>
-            <p>外部ライブラリのspecifierは自動変換しません。外部依存を使う場合は importmap.json に解決先を明示してください。</p>
             <p>コードはプレビュー用iframe内で実行されます。実験用のコードを入力し、信頼できないコードを実行する場合は注意してください。</p>
           </section>
           <section>
             <h2><i data-lucide="lightbulb"></i>使い方</h2>
-            <p>タブからファイルを切り替え、ファイル追加でJavaScriptモジュールなどを増やせます。main.jsがエントリーポイントです。実行すると各ファイルのImportを解析してプレビューを更新します。</p>
+            <p>タブからファイルを切り替え、ファイル追加でJavaScriptモジュールなどを増やせます。main.jsがエントリーポイントです。実行すると各ファイルのImportを解析し、ローカルモジュール用のImport Mapを自動生成してプレビューを更新します。</p>
           </section>
         </footer>
       </article>
