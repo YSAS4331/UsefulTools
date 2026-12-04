@@ -220,9 +220,8 @@ const init = async () => {
       try { return pathNormalize(entry.raw, "index.html") === name; }
       catch { return false; }
     });
-    editorCleanup = await initEditors([next], {
-      editorSettings: { sourceType: moduleEntry ? "module" : "script" }
-    });
+    editorCleanup = await initEditors([next]);
+    next.sourceType = moduleEntry ? "module" : "script";
     activeName.textContent = name;
     renderTabs();
   };
