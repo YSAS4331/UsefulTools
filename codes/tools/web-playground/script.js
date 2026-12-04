@@ -224,7 +224,7 @@ const init = async () => {
         addEventListener("error", event => send("error", [event.message]));
         addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
       <\/script>`;
-      const injected = `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>${bridge}${boot}`;
+      const injected = `<style>html,body{background-color:#fff;color:#000;}\n${css.replace(/<\/style/gi, "<\\/style")}</style>${bridge}${boot}`;
       const headTag = /<head(?:\\s[^>]*)?>/i;
       const documentText = headTag.test(html)
         ? html.replace(headTag, match => match + injected)
