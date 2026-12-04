@@ -1,8 +1,8 @@
 import { initEditors, loadEditor2 } from "/assets/scripts/editor2.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const LEXER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.38/lexers/javascript.js";
-const PARSER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.38/parsers/javascript.js";
+const LEXER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@8148c0ecf1ae4e6ecfce7424394ee1f92c72164b/lexers/javascript.js";
+const PARSER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@8148c0ecf1ae4e6ecfce7424394ee1f92c72164b/parsers/javascript.js";
 const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
 let cleanup = null;
 
