@@ -469,13 +469,18 @@ const init = async () => {
   };
 
   try {
-    const [, lexerModule, parserModule] = await Promise.all([
+    const [, lexerModule, parserModule, analyzerModule] = await Promise.all([
       loadEditor2(),
       import(LEXER_URL),
-      import(PARSER_URL)
+      import(PARSER_URL),
+      import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@3ea40c4f4c3ba6b7d3866ee450ec1c6d476ec787/analyzers/scope-analyzer.js")
     ]);
     if (!root.isConnected) return;
-    parserTools = { JavaScriptLexer: lexerModule.JavaScriptLexer, JavaScriptParser: parserModule.JavaScriptParser };
+    parserTools = {
+      JavaScriptLexer: lexerModule.JavaScriptLexer,
+      JavaScriptParser: parserModule.JavaScriptParser,
+      ScopeAnalyzer: analyzerModule.ScopeAnalyzer
+    };
     await switchFile(activeFile);
   } catch (error) {
     host.textContent = "Editor2の読み込みに失敗しました: " + error.message;
