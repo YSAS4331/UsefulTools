@@ -81,6 +81,7 @@ const createProjectRuntime = async (files, parserTools) => {
       }
       const alias = `__playground__/${target}`;
       imports[alias] = target;
+      pending.push(target);
       replacements.push({ start: node.start, end: node.end, value: JSON.stringify(alias) });
     }
     let transformed = source;
@@ -90,13 +91,34 @@ const createProjectRuntime = async (files, parserTools) => {
     moduleContents.set(name, transformed);
   }
 
-  for (const [name] of modules) imports[`__playground__/${name}`] = name;
+  for (const name of visited) {
+    if (moduleContents.has(name)) imports[`__playground__/${name}`] = name;
+  }
   const importMap = { imports: {} };
   for (const [alias, target] of Object.entries(imports)) {
     importMap.imports[alias] = toDataUrl(moduleContents.get(target), "text/javascript");
   }
 
   return { importMap, parseErrors };
+};
+
+const readScriptEntries = html => {
+  const entries = [];
+  const pattern = /<script\\b([^>]*)>(?:[\\s\\S]*?<\\/script\\s*>|)/gi;
+  for (const match of html.matchAll(pattern)) {
+    const attributes = match[1];
+    const src = attributes.match(/\\bsrc\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    if (!src) continue;
+    const type = attributes.match(/\\btype\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    entries.push({
+      raw: src[1] ?? src[2] ?? src[3],
+      module: (type?.[1] ?? type?.[2] ?? type?.[3] ?? "").toLowerCase() === "module",
+      start: match.index,
+      end: match.index + match[0].length,
+      tag: match[0]
+    });
+  }
+  return entries;
 };
 
 const init = async () => {
@@ -191,7 +213,16 @@ const init = async () => {
     }, { signal });
     host.replaceChildren(next);
     editor = next;
-    editorCleanup = await initEditors([next]);
+    const html = files.get("index.html")?.content ?? "";
+    const scriptEntries = readScriptEntries(html);
+    const moduleEntry = scriptEntries.find(entry => {
+      if (!entry.module) return false;
+      try { return pathNormalize(entry.raw, "index.html") === name; }
+      catch { return false; }
+    });
+    editorCleanup = await initEditors([next], {
+      editorSettings: { sourceType: moduleEntry ? "module" : "script" }
+    });
     activeName.textContent = name;
     renderTabs();
   };
@@ -201,17 +232,41 @@ const init = async () => {
     consoleOutput.replaceChildren();
     setStatus("依存関係を解析しています…");
     try {
-      const runtime = await createProjectRuntime(Object.fromEntries(files), parserTools);
+      const html = files.get("index.html")?.content ?? "";
+      const scriptEntries = readScriptEntries(html);
+      const moduleEntries = [];
+      const replacements = [];
+      for (const entry of scriptEntries) {
+        let target;
+        try { target = pathNormalize(entry.raw, "index.html"); }
+        catch { continue; }
+        const file = files.get(target);
+        if (!file || !/\\.(?:m?js)$/i.test(target)) continue;
+        if (entry.module) {
+          moduleEntries.push(target);
+          replacements.push({
+            start: entry.start,
+            end: entry.end,
+            value: `<script type="module">import ${JSON.stringify(`__playground__/${target}`)};</script>`
+          });
+        } else {
+          const safeSource = (file.content ?? "").replace(/<\\/script/gi, "<\\\\/script");
+          replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
+        }
+      }
+      const runtime = await createProjectRuntime(Object.fromEntries(files), parserTools, moduleEntries);
       if (runtime.parseErrors.length) {
         runtime.parseErrors.forEach(message => log("error", [message]));
         setStatus("Import解析に問題があります", true);
       }
-      const html = files.get("index.html")?.content ?? "";
+      let outputHtml = html;
+      for (const item of replacements.sort((a, b) => b.start - a.start)) {
+        outputHtml = outputHtml.slice(0, item.start) + item.value + outputHtml.slice(item.end);
+      }
       const css = files.get("style.css")?.content ?? "";
+      const hasModules = moduleEntries.length > 0;
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
-      const boot = files.has("main.js")
-        ? `<script type="importmap">${importMapText}</script><script type="module">import "__playground__/main.js";</script>`
-        : "";
+      const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
       const bridge = `<script>
         const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: ${id}, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
@@ -226,9 +281,9 @@ const init = async () => {
       <\/script>`;
       const injected = `<style>html,body{background-color:#fff;color:#000;}\n${css.replace(/<\/style/gi, "<\\/style")}</style>${bridge}${boot}`;
       const headTag = /<head(?:\\s[^>]*)?>/i;
-      const documentText = headTag.test(html)
-        ? html.replace(headTag, match => match + injected)
-        : injected + html;
+      const documentText = headTag.test(outputHtml)
+        ? outputHtml.replace(headTag, match => match + injected)
+        : injected + outputHtml;
       frame.srcdoc = documentText;
       if (!runtime.parseErrors.length) setStatus("実行しました");
       dirty = false;
