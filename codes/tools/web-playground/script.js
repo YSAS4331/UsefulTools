@@ -260,8 +260,9 @@ const init = async () => {
         addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
       <\/script>`;
       const injected = `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>${bridge}${boot}`;
-      const documentText = /<\/head\s*>/i.test(html)
-        ? html.replace(/<\/head\s*>/i, injected + "</head>")
+      const headTag = /<head(?:\\s[^>]*)?>/i;
+      const documentText = headTag.test(html)
+        ? html.replace(headTag, match => match + injected)
         : injected + html;
       frame.srcdoc = documentText;
       if (!runtime.parseErrors.length) setStatus("実行しました");
