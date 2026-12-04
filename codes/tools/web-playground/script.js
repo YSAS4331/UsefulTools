@@ -205,7 +205,7 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
     provide(context) {
       const { source, position, ast, symbols } = context;
       const before = source.slice(0, position);
-      const access = before.match(/([$A-Z_a-z][$\\w]*)\\s*(?:\\?\\.|\\.)\\s*([$A-Z_a-z][$\\w]*)?$/);
+      const access = before.match(/([$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
       if (!access) return [];
 
       try {
@@ -257,9 +257,9 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
 
         const currentSymbol = (symbols ?? []).find(symbol => symbol.name === access[1]);
         const isInstance = currentSymbol?.initializer?.type === "NewExpression";
-        const className = isInstance
-          ? currentSymbol.initializer.callee?.name
-          : importedSymbol.kind === "class" ? bindingName : null;
+        const className = isInstance || importedSymbol.kind === "class"
+          ? bindingName
+          : null;
 
         let items = className
           ? getClassMembers(className, target.memberIndex)
