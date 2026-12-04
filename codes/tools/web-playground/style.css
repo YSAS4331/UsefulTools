@@ -49,19 +49,19 @@
 .file-tab[aria-selected="true"] { border-bottom-color:var(--accent); color:var(--text-primary); background:var(--bg); }
 .file-tab .dirty { width:.35em; height:.35em; border-radius:50%; background:var(--accent); }
 .editor-host { position:relative; flex:1 1 auto; min-height:0; background:var(--bg); }
-.editor-host com-editor { display:block; width:100%; height:100%; min-height:520px; --one-bg:var(--bg); --one-fg:var(--text-primary); --one-keyword:var(--accent-strong); --one-string:#6a9b63; --one-comment:var(--text-tertiary); --one-border:var(--border-color); }
+.editor-host com-editor { display:block; width:100%; height:100%; min-height:520px;  }
 .editor-loading { padding:1em; color:var(--text-tertiary); font-size:.85em; }
 .editor-status { min-height:2em; padding:.35em .7em; border-top:1px solid var(--border-color); background:var(--bg-2); color:var(--text-tertiary); font-size:.72em; }
 .pane-heading { min-height:2.8em; padding:.35em .75em; border-bottom:1px solid var(--border-color); background:var(--bg-2); color:var(--text-secondary); font-size:.8em; font-weight:650; }
 .pane-heading > span,.console-heading > span { display:flex; align-items:center; gap:.5em; }
-#playground-preview { display:block; flex:1 1 auto; width:100%; min-height:360px; border:0; background:white; }
+#playground-preview { display:block; flex:1 1 auto; width:100%; min-height:360px; border:0; background:var(--bg); }
 .console-pane { display:flex; flex-direction:column; max-height:180px; min-height:100px; border-top:1px solid var(--border-color); background:var(--bg); }
 .console-heading { min-height:2.4em; padding:.25em .7em; color:var(--text-secondary); font-size:.75em; font-weight:650; }
 .console-heading button { min-height:1.8em; font-size:inherit; }
 #console-output { overflow:auto; padding:.35em .7em .65em; color:var(--text-secondary); font: .75em/1.55 ui-monospace,SFMono-Regular,Consolas,monospace; }
 .console-line { padding:.12em 0; white-space:pre-wrap; overflow-wrap:anywhere; }
 .console-line.error { color:var(--danger,#d34b4b); }
-.console-line.warn { color:#b58a35; }
+.console-line.warn { color:var(--accent-strong); }
 .console-empty { color:var(--text-tertiary); }
 .playground-footer { min-height:2.35em; padding:.35em .8em; border-top:1px solid var(--border-color); color:var(--text-tertiary); font-size:.7em; }
 @media(max-width:760px) {
