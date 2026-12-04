@@ -8,7 +8,7 @@ const TOOLS_DIR = path.join(ROOT, "tools");
 const TOOLS_FILE = path.join(ROOT, "assets/tools.json");
 const ANALYTICS_FILE = path.join(ROOT, "assets/analytics.json");
 const INDEX_FILE = path.join(ROOT, "index.html");
-const POPULAR_LIMIT = 3;
+const POPULAR_LIMIT = 10;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
