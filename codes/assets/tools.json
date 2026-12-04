@@ -91,6 +91,28 @@
         "parse",
         "stringify"
       ]
+    },
+    "web-playground": {
+      "id": "d73a3c8e-5f4b-4c5a-9f1d-2e7b6c8a9014",
+      "genres": [
+        "developer"
+      ],
+      "title": "Web Playground",
+      "description": "HTML・CSS・JavaScriptを複数ファイルで編集し、Import Mapを使ったES Modulesとしてブラウザ上で実行できます。",
+      "url": "/tools/web-playground/",
+      "icon": "code",
+      "keywords": [
+        "HTML playground",
+        "CSS playground",
+        "JavaScript playground",
+        "ESM",
+        "ES Modules",
+        "Import Map",
+        "iframe",
+        "web development",
+        "実験環境",
+        "コード実行"
+      ]
     }
   },
   "genres": {
