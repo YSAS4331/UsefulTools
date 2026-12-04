@@ -207,7 +207,7 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
     provide(context) {
       const { source, position, ast, symbols, analysis, memberIndex } = context;
       const before = source.slice(0, position);
-      const access = before.match(/([$A-Z_a-z][$\\w]*)\\s*(?:\\?\\.|\\.)\\s*([$A-Z_a-z][$\\w]*)?$/);
+      const access = before.match(/([$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
       if (!access) return [];
 
       try {
