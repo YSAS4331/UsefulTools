@@ -1,8 +1,8 @@
+import { initEditors, loadEditor2 } from "/assets/scripts/editor2.js";
+
 const $ = (selector, root = document) => root.querySelector(selector);
-const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.37/components/editor.js";
 const LEXER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.37/lexers/javascript.js";
 const PARSER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.37/parsers/javascript.js";
-const LOAD_KEY = Symbol.for("UsefulTools.WebPlayground.Editor2");
 const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
 let cleanup = null;
 
@@ -27,17 +27,6 @@ const DEFAULT_FILES = {
     lang: "json",
     content: "{\n  \"imports\": {}\n}"
   }
-};
-
-const loadEditor2 = async () => {
-  if (customElements.get("com-editor")) return;
-  let promise = window[LOAD_KEY];
-  if (!promise) {
-    promise = import(EDITOR2_URL).then(() => customElements.whenDefined("com-editor"))
-      .catch(error => { delete window[LOAD_KEY]; throw error; });
-    window[LOAD_KEY] = promise;
-  }
-  await promise;
 };
 
 const pathNormalize = (value, from = "") => {
@@ -162,6 +151,7 @@ const init = async () => {
   const consoleOutput = $("#console-output", root);
   let activeFile = "index.html";
   let editor = null;
+  let editorCleanup = null;
   let parserTools = null;
   let runId = 0;
   let dirty = false;
@@ -190,7 +180,7 @@ const init = async () => {
       button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", String(name === activeFile));
       button.textContent = name;
-      button.addEventListener("click", () => switchFile(name), { signal });
+      button.addEventListener("click", () => { switchFile(name); }, { signal });
       tabs.append(button);
     }
   };
@@ -201,8 +191,10 @@ const init = async () => {
     dirty = true;
     statusMessage.textContent = "未実行の変更あり";
   };
-  const switchFile = name => {
+  const switchFile = async name => {
     saveCurrent();
+    editorCleanup?.();
+    editorCleanup = null;
     activeFile = name;
     const file = files.get(name);
     const next = document.createElement("com-editor");
@@ -218,6 +210,7 @@ const init = async () => {
     }, { signal });
     host.replaceChildren(next);
     editor = next;
+    editorCleanup = await initEditors([next]);
     activeName.textContent = name;
     renderTabs();
   };
@@ -282,7 +275,7 @@ const init = async () => {
     ]);
     if (!root.isConnected) return;
     parserTools = { JavaScriptLexer: lexerModule.JavaScriptLexer, JavaScriptParser: parserModule.JavaScriptParser };
-    switchFile(activeFile);
+    await switchFile(activeFile);
   } catch (error) {
     host.textContent = "Editor2の読み込みに失敗しました: " + error.message;
     setStatus("Editor2を読み込めませんでした", true);
@@ -318,6 +311,8 @@ const init = async () => {
 
   cleanup = () => {
     controller.abort();
+    editorCleanup?.();
+    editorCleanup = null;
     frame.srcdoc = "";
     editor = null;
   };
