@@ -121,6 +121,142 @@ const readScriptEntries = html => {
   return entries;
 };
 
+
+const collectAstNodes = (root, predicate) => {
+  const output = [];
+  const visited = new Set();
+  const visit = value => {
+    if (!value || typeof value !== "object" || visited.has(value)) return;
+    visited.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (typeof value.type === "string" && predicate(value)) output.push(value);
+    for (const [key, child] of Object.entries(value)) {
+      if (["parent", "scope", "analysis"].includes(key)) continue;
+      if (child && typeof child === "object") visit(child);
+    }
+  };
+  visit(root);
+  return output;
+};
+
+const createDependencyCompletion = (editor, activeName, files, parserTools) => {
+  const original = editor.getCompletions.bind(editor);
+  const parsedCache = new Map();
+  const parseFile = (name, source, sourceType = "module") => {
+    const key = sourceType + "\0" + source;
+    const cached = parsedCache.get(name);
+    if (cached?.key === key) return cached.ast;
+    const tokens = parserTools.JavaScriptLexer.tokenize(source);
+    const result = parserTools.JavaScriptParser.parse(tokens, source, { sourceType });
+    parsedCache.set(name, { key, ast: result.ast });
+    return result.ast;
+  };
+  const getClassMembers = classNode => {
+    const body = classNode?.body?.body ?? [];
+    const members = new Map();
+    for (const member of body) {
+      const key = member.key?.name ?? member.key?.value;
+      if (!key || member.static || member.kind === "constructor") continue;
+      if (member.type === "MethodDefinition") {
+        members.set(key, { label: key, insertText: key, kind: "method", detail: "Instance method" });
+      } else if (member.type === "PropertyDefinition") {
+        members.set(key, { label: key, insertText: key, kind: "property", detail: "Instance property" });
+      }
+    }
+    for (const constructor of body.filter(member => member.type === "MethodDefinition" && member.kind === "constructor")) {
+      const assignments = collectAstNodes(constructor.body, node =>
+        node.type === "AssignmentExpression" &&
+        node.left?.type === "MemberExpression" &&
+        node.left.object?.type === "ThisExpression" &&
+        !node.left.computed &&
+        node.left.property?.type === "Identifier"
+      );
+      for (const assignment of assignments) {
+        const name = assignment.left.property.name;
+        members.set(name, { label: name, insertText: name, kind: "property", detail: "Instance property" });
+      }
+    }
+    return [...members.values()];
+  };
+
+  editor.getCompletions = async options => {
+    const base = await original(options);
+    const source = editor.value;
+    const position = Number.isInteger(options?.position) ? options.position : editor.selectionStart;
+    const before = source.slice(0, position);
+    const access = before.match(/([$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
+    if (!access) return base;
+
+    try {
+      const ast = parseFile(activeName, source, editor.sourceType);
+      const imports = new Map();
+      for (const declaration of ast?.body ?? []) {
+        if (declaration.type !== "ImportDeclaration" || typeof declaration.source?.value !== "string") continue;
+        const raw = declaration.source.value;
+        if (!raw.startsWith("./") && !raw.startsWith("../")) continue;
+        let target;
+        try { target = pathNormalize(raw, activeName); } catch { continue; }
+        for (const specifier of declaration.specifiers ?? []) {
+          const local = specifier.local?.name;
+          if (!local) continue;
+          const imported = specifier.type === "ImportDefaultSpecifier" ? "default" :
+            specifier.type === "ImportNamespaceSpecifier" ? "*" :
+            specifier.imported?.name ?? specifier.imported?.value;
+          imports.set(local, { target, imported });
+        }
+      }
+
+      const importedClass = imports.get(access[1]);
+      if (!importedClass || importedClass.imported === "*") return base;
+      const targetFile = files.get(importedClass.target);
+      if (!targetFile) return base;
+      const targetAst = parseFile(importedClass.target, targetFile.content, "module");
+      const exportedClasses = new Map();
+      for (const statement of targetAst?.body ?? []) {
+        if (statement.type !== "ExportNamedDeclaration") continue;
+        const declaration = statement.declaration;
+        if (declaration?.type === "ClassDeclaration" && declaration.id?.name) {
+          exportedClasses.set(declaration.id.name, declaration);
+        }
+      }
+      const classNode = exportedClasses.get(importedClass.imported);
+      if (!classNode) return base;
+
+      const variables = collectAstNodes(ast, node =>
+        node.type === "VariableDeclarator" &&
+        node.id?.type === "Identifier" &&
+        node.init?.type === "NewExpression" &&
+        node.init.callee?.type === "Identifier"
+      );
+      const isInstance = variables.some(variable =>
+        variable.id.name === access[1] &&
+        variable.init.callee.name === importedClass.imported
+      );
+      if (!isInstance) return base;
+
+      const members = getClassMembers(classNode);
+      const prefix = access[2] ?? "";
+      const items = members.filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase()));
+      if (!items.length) return base;
+      return {
+        ...base,
+        items: [...items, ...(base.items ?? []).filter(item => !items.some(member => member.label === item.label))],
+        prefix,
+        from: position - prefix.length,
+        to: position,
+        shouldShow: true
+      };
+    } catch (error) {
+      console.warn("[web-playground] 依存関係の補完解析に失敗しました。", error);
+      return base;
+    }
+  };
+  return () => { editor.getCompletions = original; };
+};
+
 const init = async () => {
   cleanup?.();
   const root = $("#tool.web-playground");
@@ -222,6 +358,12 @@ const init = async () => {
     });
     editorCleanup = await initEditors([next]);
     next.sourceType = moduleEntry ? "module" : "script";
+    const cleanupDependencyCompletion = createDependencyCompletion(next, name, files, parserTools);
+    const previousCleanup = editorCleanup;
+    editorCleanup = () => {
+      cleanupDependencyCompletion();
+      previousCleanup?.();
+    };
     activeName.textContent = name;
     renderTabs();
   };
