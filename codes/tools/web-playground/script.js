@@ -22,7 +22,7 @@ const DEFAULT_FILES = {
   "utils.js": {
     lang: "javascript",
     content: "export function greet(name) {\n  return `Hello, ${name}!`;\n}"
-  },
+  }
 };
 
 const pathNormalize = (value, from = "") => {
@@ -122,7 +122,7 @@ const init = async () => {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (saved && typeof saved === "object" && !Array.isArray(saved)) {
       const valid = Object.entries(saved).filter(([name, file]) =>
-        /^[\\w.-]+$/.test(name) && file && typeof file.content === "string" &&
+        name !== "importmap.json" && /^[\\w.-]+$/.test(name) && file && typeof file.content === "string" &&
         typeof file.lang === "string"
       );
       if (valid.length) initialFiles = Object.fromEntries(valid);
