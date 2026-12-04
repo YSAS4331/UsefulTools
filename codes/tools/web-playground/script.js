@@ -51,35 +51,38 @@ const collectImportNodes = (value, output = [], visited = new Set()) => {
   return output;
 };
 
-const createProjectRuntime = async (files, parserTools) => {
+const createProjectRuntime = async (files, parserTools, entries = []) => {
   const { JavaScriptLexer, JavaScriptParser } = parserTools;
-  const modules = Object.entries(files).filter(([name]) => /\.(?:m?js)$/i.test(name));
   const imports = Object.create(null);
   const moduleContents = new Map();
   const parseErrors = [];
-
-  for (const [name, file] of modules) {
+  const pending = [...entries];
+  const visited = new Set();
+  while (pending.length) {
+    const name = pending.shift();
+    if (visited.has(name)) continue;
+    visited.add(name);
+    const file = files[name];
+    if (!file || !/\.(?:m?js)$/i.test(name)) continue;
     const source = file.content ?? "";
     const tokens = JavaScriptLexer.tokenize(source);
     const parsed = JavaScriptParser.parse(tokens, source, { sourceType: "module" });
-    if (parsed.diagnostics?.length) {
-      parseErrors.push(...parsed.diagnostics.map(item => `${name}: ${item.message}`));
-    }
+    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => \`\${name}: \${item.message}\`));
     const nodes = collectImportNodes(parsed.ast);
     const replacements = [];
     for (const node of nodes) {
       const raw = node.value;
-      if (typeof raw !== "string" || !raw.startsWith("./") && !raw.startsWith("../")) continue;
+      if (typeof raw !== "string" || (!raw.startsWith("./") && !raw.startsWith("../"))) continue;
       const target = pathNormalize(raw, name);
       if (!files[target]) {
-        parseErrors.push(`${name}: module not found: ${raw}`);
+        parseErrors.push(\`\${name}: module not found: \${raw}\`);
         continue;
       }
       if (!/\.(?:m?js)$/i.test(target)) {
-        parseErrors.push(`${name}: JavaScript module以外はimportできません: ${raw}`);
+        parseErrors.push(\`\${name}: JavaScript module以外はimportできません: \${raw}\`);
         continue;
       }
-      const alias = `__playground__/${target}`;
+      const alias = \`__playground__/\${target}\`;
       imports[alias] = target;
       pending.push(target);
       replacements.push({ start: node.start, end: node.end, value: JSON.stringify(alias) });
@@ -90,32 +93,29 @@ const createProjectRuntime = async (files, parserTools) => {
     }
     moduleContents.set(name, transformed);
   }
-
   for (const name of visited) {
-    if (moduleContents.has(name)) imports[`__playground__/${name}`] = name;
+    if (moduleContents.has(name)) imports[\`__playground__/\${name}\`] = name;
   }
   const importMap = { imports: {} };
   for (const [alias, target] of Object.entries(imports)) {
     importMap.imports[alias] = toDataUrl(moduleContents.get(target), "text/javascript");
   }
-
   return { importMap, parseErrors };
 };
 
 const readScriptEntries = html => {
   const entries = [];
-  const pattern = /<script\\b([^>]*)>(?:[\\s\\S]*?<\\/script\\s*>|)/gi;
+  const pattern = /<script\b([^>]*)>(?:[\s\S]*?<\/script\s*>|)/gi;
   for (const match of html.matchAll(pattern)) {
     const attributes = match[1];
-    const src = attributes.match(/\\bsrc\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    const src = attributes.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
     if (!src) continue;
-    const type = attributes.match(/\\btype\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    const type = attributes.match(/\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
     entries.push({
       raw: src[1] ?? src[2] ?? src[3],
       module: (type?.[1] ?? type?.[2] ?? type?.[3] ?? "").toLowerCase() === "module",
       start: match.index,
-      end: match.index + match[0].length,
-      tag: match[0]
+      end: match.index + match[0].length
     });
   }
   return entries;
@@ -241,7 +241,7 @@ const init = async () => {
         try { target = pathNormalize(entry.raw, "index.html"); }
         catch { continue; }
         const file = files.get(target);
-        if (!file || !/\\.(?:m?js)$/i.test(target)) continue;
+        if (!file || !/\.(?:m?js)$/i.test(target)) continue;
         if (entry.module) {
           moduleEntries.push(target);
           replacements.push({
@@ -250,7 +250,7 @@ const init = async () => {
             value: `<script type="module">import ${JSON.stringify(`__playground__/${target}`)};</script>`
           });
         } else {
-          const safeSource = (file.content ?? "").replace(/<\\/script/gi, "<\\\\/script");
+          const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\\/script");
           replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
         }
       }
