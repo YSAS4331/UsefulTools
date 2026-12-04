@@ -1,7 +1,6 @@
-const $ = (selector, root = document) => root.querySelector(selector);
-let cleanup = null;
-
 import { initEditors, loadEditor2 } from "/assets/scripts/editor2.js";
+
+const $ = (selector, root = document) => root.querySelector(selector);
 let cleanup = null;
 
 const sortObjectKeys = value => {
@@ -45,7 +44,7 @@ const init = async () => {
 
   const editorCleanup = await initEditors([input, output]);
   const getIndent = () => input.editorSettings?.indent?.insertSpaces === false
-    ? "\\t"
+    ? "\t"
     : input.editorSettings?.indent?.tabSize ?? 2;
 
   const transform = compact => {
