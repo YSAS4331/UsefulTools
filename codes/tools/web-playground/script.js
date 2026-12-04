@@ -209,7 +209,15 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
         }
       }
 
-      const importedClass = imports.get(access[1]);
+      const variables = collectAstNodes(ast, node =>
+        node.type === "VariableDeclarator" &&
+        node.id?.type === "Identifier" &&
+        node.init?.type === "NewExpression" &&
+        node.init.callee?.type === "Identifier"
+      );
+      const instance = variables.find(variable => variable.id.name === access[1]);
+      if (!instance) return base;
+      const importedClass = imports.get(instance.init.callee.name);
       if (!importedClass || importedClass.imported === "*") return base;
       const targetFile = files.get(importedClass.target);
       if (!targetFile) return base;
@@ -224,18 +232,6 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
       }
       const classNode = exportedClasses.get(importedClass.imported);
       if (!classNode) return base;
-
-      const variables = collectAstNodes(ast, node =>
-        node.type === "VariableDeclarator" &&
-        node.id?.type === "Identifier" &&
-        node.init?.type === "NewExpression" &&
-        node.init.callee?.type === "Identifier"
-      );
-      const isInstance = variables.some(variable =>
-        variable.id.name === access[1] &&
-        variable.init.callee.name === importedClass.imported
-      );
-      if (!isInstance) return base;
 
       const members = getClassMembers(classNode);
       const prefix = access[2] ?? "";
