@@ -31,6 +31,7 @@ export const initEditors = async (editors, options = {}) => {
   let db = null;
   let unsubscribe = null;
   let observer = null;
+  let resizeObserver = null;
   let disposed = false;
 
   const readSettings = async () => {
@@ -78,8 +79,26 @@ export const initEditors = async (editors, options = {}) => {
   }
 
   apply();
+
+  if (typeof ResizeObserver === "function") {
+    const sizes = new WeakMap();
+    resizeObserver = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        const previous = sizes.get(entry.target);
+        sizes.set(entry.target, { width, height });
+        if (!previous || (previous.width === width && previous.height === height)) continue;
+        refreshEditor(entry.target, "layout");
+      }
+    });
+    for (const editor of targets) resizeObserver.observe(editor);
+  }
+
   observer = new MutationObserver(() => {
     if (codingTheme === "auto") apply();
+    else {
+      for (const editor of targets) refreshEditor(editor, "render");
+    }
   });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
@@ -89,5 +108,7 @@ export const initEditors = async (editors, options = {}) => {
     unsubscribe = null;
     observer?.disconnect();
     observer = null;
+    resizeObserver?.disconnect();
+    resizeObserver = null;
   };
 };
