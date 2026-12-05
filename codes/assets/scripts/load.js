@@ -14,4 +14,4 @@ window.Modals = Modals;
 window.LibDB = LibDB;
 window.LibDBError = LibDBError;
 
-await import("./common.js");
+import("./common.js");
