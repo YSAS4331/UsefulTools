@@ -1,1 +1,1 @@
-import"./common.js";
+import"/components/collapse.js";import"/components/switch.js";import"/components/modal.js";import"/components/search.js";import"/components/settings.js";import"/components/sidebar.js";import"/components/header.js";import{Modals}from"/managers/modals.js";import{LibDB,LibDBError}from"https://cdn.jsdelivr.net/gh/YSAS4331/LibDB@main/libdb.min.js";window.Modals=Modals,window.LibDB=LibDB,window.LibDBError=LibDBError,import("./common.js");
