@@ -313,10 +313,7 @@ if (!setupCommonStorage()) {
     if (e.detail?.type === "setup-ok") {
       setupCommonStorage();
     }
-    if (e.detail?.type === "after") {
-      setupIcons();
-      applyEditorTheme();
-    }
+    if (e.detail?.type === "after") setupIcons();
   });
 } else {
   window.addEventListener("spa:router", (e) => {
