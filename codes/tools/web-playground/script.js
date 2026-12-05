@@ -1,8 +1,8 @@
 import { initEditors, loadEditor2 } from "/assets/scripts/editor2.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const LEXER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@3ea40c4f4c3ba6b7d3866ee450ec1c6d476ec787/lexers/javascript.js";
-const PARSER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@3ea40c4f4c3ba6b7d3866ee450ec1c6d476ec787/parsers/javascript.js";
+const LEXER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.41/lexers/javascript.js";
+const PARSER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.41/parsers/javascript.js";
 const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
 let cleanup = null;
 
@@ -473,7 +473,7 @@ const init = async () => {
       loadEditor2(),
       import(LEXER_URL),
       import(PARSER_URL),
-      import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@3ea40c4f4c3ba6b7d3866ee450ec1c6d476ec787/analyzers/scope-analyzer.js")
+      import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.41/analyzers/scope-analyzer.js")
     ]);
     if (!root.isConnected) return;
     parserTools = {
