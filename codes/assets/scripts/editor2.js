@@ -5,19 +5,45 @@ const EDITOR_PALETTES = Object.freeze({
   nord: {"--one-bg":"#2e3440","--one-fg":"#d8dee9","--one-comment":"#616e88","--one-keyword":"#81a1c1","--one-ident":"#88c0d0","--one-function":"#88c0d0","--one-property":"#8fbcbb","--one-class":"#8fbcbb","--one-constant":"#b48ead","--one-string":"#a3be8c","--one-number":"#b48ead","--one-punc":"#d8dee9","--one-template":"#a3be8c","--one-template-expr":"#88c0d0","--one-regex":"#ebcb8b","--one-error-fg":"#bf616a","--one-error-bg":"rgba(191,97,106,.16)","--one-border":"#434c5e","--one-panel":"#3b4252","--one-panel-border":"#434c5e","--one-gutter":"#616e88","--one-gutter-bg":"rgba(255,255,255,.035)","--one-selection":"rgba(76,86,106,.8)","--one-muted":"#7b88a1","--one-placeholder":"#7b88a1"}
 });
 
-const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.42/components/editor.js";
+const getEditor2Url = path => {
+  const version = window.USEFULTOOLS_EDITOR2_VERSION;
+  if (!version) throw new Error("Editor2のバージョンがload.jsから設定されていません。");
+  return `https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@${version}/${path}`;
+};
+const MODULES_KEY = Symbol.for("UsefulTools.Editor2.Modules");
 const LOAD_KEY = Symbol.for("UsefulTools.Editor2.Load");
 
 export const loadEditor2 = async () => {
   if (customElements.get("com-editor")) return;
   let promise = window[LOAD_KEY];
   if (!promise) {
-    promise = import(EDITOR2_URL)
+    promise = import(getEditor2Url("components/editor.js"))
       .then(() => customElements.whenDefined("com-editor"))
       .catch(error => { delete window[LOAD_KEY]; throw error; });
     window[LOAD_KEY] = promise;
   }
   await promise;
+};
+
+
+export const loadEditor2Modules = async () => {
+  let promise = window[MODULES_KEY];
+  if (!promise) {
+    promise = Promise.all([
+      import(getEditor2Url("lexers/javascript.js")),
+      import(getEditor2Url("parsers/javascript.js")),
+      import(getEditor2Url("analyzers/scope-analyzer.js"))
+    ]).then(([lexer, parser, analyzer]) => ({
+      JavaScriptLexer: lexer.JavaScriptLexer,
+      JavaScriptParser: parser.JavaScriptParser,
+      ScopeAnalyzer: analyzer.ScopeAnalyzer
+    })).catch(error => {
+      delete window[MODULES_KEY];
+      throw error;
+    });
+    window[MODULES_KEY] = promise;
+  }
+  return promise;
 };
 
 export const initEditors = async (editors, options = {}) => {
