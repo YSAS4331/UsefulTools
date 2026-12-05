@@ -94,7 +94,11 @@ jobs:
           done
 
           find build -type f -name "*.js" | while read file; do
+            if [ "$file" = "build/assets/scripts/load.js" ]; then
+            terser "$file" -c -m --module -o "$file"
+          else
             terser "$file" -c -m -o "$file"
+          fi
           done
 
           find build -type f -name "*.json" | while read file; do
