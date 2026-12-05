@@ -234,6 +234,10 @@ const setupCommonStorage = () => {
     });
     refreshEditors("render");
   };
+
+  window.addEventListener("spa:router", (event) => {
+    if (event.detail?.type === "after") applyEditorTheme();
+  });
   const applyAccentColor = (value) => {
     const colors = ["green", "blue", "red", "purple", "orange", "pink"];
     const root = document.documentElement;
@@ -317,10 +321,7 @@ if (!setupCommonStorage()) {
   });
 } else {
   window.addEventListener("spa:router", (e) => {
-    if (e.detail?.type === "after") {
-      setupIcons();
-      applyEditorTheme();
-    }
+    if (e.detail?.type === "after") setupIcons();
   });
 }
 
