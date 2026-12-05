@@ -5,7 +5,7 @@ const EDITOR_PALETTES = Object.freeze({
   nord: {"--one-bg":"#2e3440","--one-fg":"#d8dee9","--one-comment":"#616e88","--one-keyword":"#81a1c1","--one-ident":"#88c0d0","--one-function":"#88c0d0","--one-property":"#8fbcbb","--one-class":"#8fbcbb","--one-constant":"#b48ead","--one-string":"#a3be8c","--one-number":"#b48ead","--one-punc":"#d8dee9","--one-template":"#a3be8c","--one-template-expr":"#88c0d0","--one-regex":"#ebcb8b","--one-error-fg":"#bf616a","--one-error-bg":"rgba(191,97,106,.16)","--one-border":"#434c5e","--one-panel":"#3b4252","--one-panel-border":"#434c5e","--one-gutter":"#616e88","--one-gutter-bg":"rgba(255,255,255,.035)","--one-selection":"rgba(76,86,106,.8)","--one-muted":"#7b88a1","--one-placeholder":"#7b88a1"}
 });
 
-const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@3ea40c4f4c3ba6b7d3866ee450ec1c6d476ec787/components/editor.js";
+const EDITOR2_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.42/components/editor.js";
 const LOAD_KEY = Symbol.for("UsefulTools.Editor2.Load");
 
 export const loadEditor2 = async () => {
