@@ -1,3 +1,5 @@
+const { Modals, LibDB, LibDBError } = window;
+
 
 const modals = new Modals();
 
