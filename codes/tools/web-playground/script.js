@@ -1,8 +1,6 @@
-import { initEditors, loadEditor2 } from "/assets/scripts/editor2.js";
+import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const LEXER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.42/lexers/javascript.js";
-const PARSER_URL = "https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.42/parsers/javascript.js";
 const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
 let cleanup = null;
 
@@ -469,18 +467,9 @@ const init = async () => {
   };
 
   try {
-    const [, lexerModule, parserModule, analyzerModule] = await Promise.all([
-      loadEditor2(),
-      import(LEXER_URL),
-      import(PARSER_URL),
-      import("https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@0.9.42/analyzers/scope-analyzer.js")
-    ]);
+    const [, modules] = await Promise.all([loadEditor2(), loadEditor2Modules()]);
     if (!root.isConnected) return;
-    parserTools = {
-      JavaScriptLexer: lexerModule.JavaScriptLexer,
-      JavaScriptParser: parserModule.JavaScriptParser,
-      ScopeAnalyzer: analyzerModule.ScopeAnalyzer
-    };
+    parserTools = modules;
     await switchFile(activeFile);
   } catch (error) {
     host.textContent = "Editor2の読み込みに失敗しました: " + error.message;
