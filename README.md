@@ -37,7 +37,8 @@ UsefulTools/
 │   │   ├── manifest.json          # Webアプリマニフェスト
 │   │   ├── tools.json             # ツールの登録情報
 │   │   ├── scripts/
-│   │   │   ├── load.js            # 共通機能・依存関係の初期化
+│   │   │   ├── load.js            # 共通スクリプトの読み込み
+│   │   │   ├── common.js          # 全ページ共通機能・依存関係の初期化
 │   │   │   ├── router.js          # SPAルーター
 │   │   │   └── tools.js           # ツール共通 UI・お気に入り等
 │   │   └── styles/
@@ -88,6 +89,8 @@ UsefulTools/
 共通 UI は Web Components として実装しています。ヘッダー、サイドバー、検索、設定、アコーディオン、モーダルなどをページ間で再利用します。
 
 ### Navigation
+
+`codes/assets/scripts/load.js` は `common.js` を読み込むエントリーポイントです。`common.js` が全ページ共通のコンポーネント・ストレージ・テーマ・アイコンなどを初期化し、Editor2 の画面サイズ変更や外観変更に応じた再描画も管理します。
 
 `codes/assets/scripts/router.js` がページ遷移を管理します。ページごとの CSS とスクリプトを切り替え、HTML のキャッシュやスクロール位置も管理します。
 
