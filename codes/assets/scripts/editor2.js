@@ -114,7 +114,7 @@ export const initEditors = async (editors, options = {}) => {
         const previous = sizes.get(entry.target);
         sizes.set(entry.target, { width, height });
         if (!previous || (previous.width === width && previous.height === height)) continue;
-        refreshEditor(entry.target, "layout");
+        entry.target.refresh({ mode: "layout" });
       }
     });
     for (const editor of targets) resizeObserver.observe(editor);
@@ -123,7 +123,7 @@ export const initEditors = async (editors, options = {}) => {
   observer = new MutationObserver(() => {
     if (codingTheme === "auto") apply();
     else {
-      for (const editor of targets) refreshEditor(editor, "render");
+      for (const editor of targets) editor.refresh({ mode: "render" });
     }
   });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
