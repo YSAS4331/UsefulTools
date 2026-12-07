@@ -121,12 +121,12 @@ const readScriptEntries = html => {
 
 const readStyleEntries = html => {
   const entries = [];
-  const pattern = /<link\\b([^>]*)>/gi;
+  const pattern = /<link\b([^>]*)>/gi;
   for (const match of html.matchAll(pattern)) {
     const attributes = match[1];
-    const rel = attributes.match(/\\brel\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
-    if (!(rel?.[1] ?? rel?.[2] ?? rel?.[3] ?? "").toLowerCase().split(/\\s+/).includes("stylesheet")) continue;
-    const href = attributes.match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    const rel = attributes.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (!(rel?.[1] ?? rel?.[2] ?? rel?.[3] ?? "").toLowerCase().split(/\s+/).includes("stylesheet")) continue;
+    const href = attributes.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
     if (!href) continue;
     entries.push({
       raw: href[1] ?? href[2] ?? href[3],
@@ -450,12 +450,12 @@ const init = async () => {
         try { target = pathNormalize(entry.raw, "index.html"); }
         catch { continue; }
         const file = files.get(target);
-        if (!file || !/\\.css$/i.test(target)) continue;
-        const safeCss = (file.content ?? "").replace(/<\\/style/gi, "<\\\\/style");
+        if (!file || !/\.css$/i.test(target)) continue;
+        const safeCss = (file.content ?? "").replace(/<\/style/gi, "<\\/style");
         replacements.push({
           start: entry.start,
           end: entry.end,
-          value: `<style>\\n${safeCss}\\n</style>`
+          value: `<style>\n${safeCss}\n</style>`
         });
       }
       const runtime = await createProjectRuntime(Object.fromEntries(files), parserTools, moduleEntries);
