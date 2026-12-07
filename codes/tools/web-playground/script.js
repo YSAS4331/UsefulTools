@@ -491,7 +491,7 @@ const init = async () => {
         return;
       }
       const extension = name.split(".").pop().toLowerCase();
-      const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "json" ? "json" : "plain";
+      const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
       persist();
       switchFile(name);
