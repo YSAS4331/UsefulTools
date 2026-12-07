@@ -119,6 +119,24 @@ const readScriptEntries = html => {
   return entries;
 };
 
+const readStyleEntries = html => {
+  const entries = [];
+  const pattern = /<link\\b([^>]*)>/gi;
+  for (const match of html.matchAll(pattern)) {
+    const attributes = match[1];
+    const rel = attributes.match(/\\brel\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    if (!(rel?.[1] ?? rel?.[2] ?? rel?.[3] ?? "").toLowerCase().split(/\\s+/).includes("stylesheet")) continue;
+    const href = attributes.match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    if (!href) continue;
+    entries.push({
+      raw: href[1] ?? href[2] ?? href[3],
+      start: match.index,
+      end: match.index + match[0].length
+    });
+  }
+  return entries;
+};
+
 
 const collectAstNodes = (root, predicate) => {
   const output = [];
@@ -406,6 +424,7 @@ const init = async () => {
     try {
       const html = files.get("index.html")?.content ?? "";
       const scriptEntries = readScriptEntries(html);
+      const styleEntries = readStyleEntries(html);
       const moduleEntries = [];
       const replacements = [];
       for (const entry of scriptEntries) {
@@ -426,6 +445,19 @@ const init = async () => {
           replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
         }
       }
+      for (const entry of styleEntries) {
+        let target;
+        try { target = pathNormalize(entry.raw, "index.html"); }
+        catch { continue; }
+        const file = files.get(target);
+        if (!file || !/\\.css$/i.test(target)) continue;
+        const safeCss = (file.content ?? "").replace(/<\\/style/gi, "<\\\\/style");
+        replacements.push({
+          start: entry.start,
+          end: entry.end,
+          value: `<style>\\n${safeCss}\\n</style>`
+        });
+      }
       const runtime = await createProjectRuntime(Object.fromEntries(files), parserTools, moduleEntries);
       if (runtime.parseErrors.length) {
         runtime.parseErrors.forEach(message => log("error", [message]));
@@ -435,7 +467,6 @@ const init = async () => {
       for (const item of replacements.sort((a, b) => b.start - a.start)) {
         outputHtml = outputHtml.slice(0, item.start) + item.value + outputHtml.slice(item.end);
       }
-      const css = files.get("style.css")?.content ?? "";
       const hasModules = moduleEntries.length > 0;
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
       const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
@@ -451,7 +482,7 @@ const init = async () => {
         addEventListener("error", event => send("error", [event.message]));
         addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
       <\/script>`;
-      const injected = `<style>html,body{background-color:#fff;color:#000;}\n${css.replace(/<\/style/gi, "<\\/style")}</style>${bridge}${boot}`;
+      const injected = `<style>html,body{background-color:#fff;color:#000;}</style>${bridge}${boot}`;
       const headTag = /<head(?:\\s[^>]*)?>/i;
       const documentText = headTag.test(outputHtml)
         ? outputHtml.replace(headTag, match => match + injected)
