@@ -223,7 +223,7 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
     provide(context) {
       const { source, position, ast, symbols } = context;
       const before = source.slice(0, position);
-      const access = before.match(/((?:[$A-Z_a-z][$\\w]*\\s*(?:\\?\\.|\\.)\\s*)*[$A-Z_a-z][$\\w]*)\\s*(?:\\?\\.|\\.)\\s*([$A-Z_a-z][$\\w]*)?$/);
+      const access = before.match(/((?:[$A-Z_a-z][$\w]*\s*(?:\?\.|\.)\s*)*[$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
       if (!access) return [];
 
       try {
@@ -245,7 +245,7 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
           }
         }
 
-        const chain = access[1].match(/[$A-Z_a-z][$\\w]*/g) ?? [];
+        const chain = access[1].match(/[$A-Z_a-z][$\w]*/g) ?? [];
         const rootName = chain.shift();
         const importedBinding = imports.get(rootName);
         if (!importedBinding || importedBinding.imported === "*") return [];
