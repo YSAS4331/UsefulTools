@@ -203,9 +203,11 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
     return [...members.values()];
   };
 
-  const getObjectMembers = (name, memberIndex) => {
-    const shape = memberIndex?.objects?.[name];
-    if (!shape) return [];
+  const getObjectMembers = (nameOrShape, memberIndex) => {
+    const shape = typeof nameOrShape === "string"
+      ? memberIndex?.objects?.[nameOrShape]
+      : nameOrShape;
+    if (!Array.isArray(shape)) return [];
     return shape.map(member => ({
       label: member.name,
       insertText: member.name,
@@ -221,7 +223,7 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
     provide(context) {
       const { source, position, ast, symbols } = context;
       const before = source.slice(0, position);
-      const access = before.match(/([$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
+      const access = before.match(/((?:[$A-Z_a-z][$\\w]*\\s*(?:\\?\\.|\\.)\\s*)*[$A-Z_a-z][$\\w]*)\\s*(?:\\?\\.|\\.)\\s*([$A-Z_a-z][$\\w]*)?$/);
       if (!access) return [];
 
       try {
@@ -243,7 +245,9 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
           }
         }
 
-        const importedBinding = imports.get(access[1]);
+        const chain = access[1].match(/[$A-Z_a-z][$\\w]*/g) ?? [];
+        const rootName = chain.shift();
+        const importedBinding = imports.get(rootName);
         if (!importedBinding || importedBinding.imported === "*") return [];
         const targetFile = files.get(importedBinding.target);
         if (!targetFile) return [];
@@ -271,15 +275,22 @@ const createDependencyCompletion = (editor, activeName, files, parserTools) => {
         );
         if (!importedSymbol) return [];
 
-        const currentSymbol = (symbols ?? []).find(symbol => symbol.name === access[1]);
-        const isInstance = currentSymbol?.initializer?.type === "NewExpression";
-        const className = isInstance || importedSymbol.kind === "class"
-          ? bindingName
-          : null;
-
+        const className = target.memberIndex?.instances?.[bindingName] ??
+          (importedSymbol.kind === "class" ? bindingName : null);
         let items = className
           ? getClassMembers(className, target.memberIndex)
           : getObjectMembers(bindingName, target.memberIndex);
+
+        // Follow nested object properties, e.g. User.profile.settings.
+        if (!className) {
+          let shape = target.memberIndex?.objects?.[bindingName];
+          for (const segment of chain) {
+            const member = shape?.find(item => item.name === segment);
+            if (!member?.object) return [];
+            shape = member.object;
+          }
+          if (chain.length) items = getObjectMembers(shape, target.memberIndex);
+        }
 
         const prefix = access[2] ?? "";
         items = items.filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase()));
