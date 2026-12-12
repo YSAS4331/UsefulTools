@@ -1,6 +1,20 @@
 // UsefulTools-side Editor2 completion extension for local ES modules.
 // Each imported file is analyzed with Editor2's public ScopeAnalyzer API.
 
+const pathNormalize = (value, from = "") => {
+  const parts = from ? from.split("/").slice(0, -1) : [];
+  for (const part of value.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!parts.length) throw new Error(`Import path escapes project root: ${value}`);
+      parts.pop();
+    } else {
+      parts.push(part);
+    }
+  }
+  return parts.join("/");
+};
+
 export const createModuleCompletionExtension = (editor, activeName, files, parserTools) => {
   const parsedCache = new Map();
   const parseFile = (name, source, sourceType = "module") => {
