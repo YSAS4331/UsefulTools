@@ -1,4 +1,5 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
+import { createModuleCompletionExtension } from "./module-completion.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
@@ -158,7 +159,6 @@ const collectAstNodes = (root, predicate) => {
   return output;
 };
 
-import { createModuleCompletionExtension } from "./module-completion.js";
 
 
 const init = async () => {
