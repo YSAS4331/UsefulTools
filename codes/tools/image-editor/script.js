@@ -267,10 +267,12 @@ const init = () => {
         else if(tag==="circle"||tag==="ellipse"){const rx=tag==="circle"?(Number(element.getAttribute("r"))||0):(Number(element.getAttribute("rx"))||0),ry=tag==="circle"?rx:(Number(element.getAttribute("ry"))||0);box={x:(Number(element.getAttribute("cx"))||0)-rx,y:(Number(element.getAttribute("cy"))||0)-ry,width:rx*2,height:ry*2};}
         else return;
       }
-      if(!(box.width>=0&&box.height>=0) || (box.width===0&&box.height===0)) return;\n      box.width=Math.max(1,box.width); box.height=Math.max(1,box.height);
+      if(!(box.width>=0&&box.height>=0) || (box.width===0&&box.height===0)) return;
+      box.width=Math.max(1,box.width); box.height=Math.max(1,box.height);
       imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:(box.x-originX)*scaleX,y:(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,gradient,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
     };
-    const rootStyle=svgStyle(svg);\n    for(const child of svg.children) await walk(child,rootStyle);
+    const rootStyle=svgStyle(svg);
+    for(const child of svg.children) await walk(child,rootStyle);
     if(!imported.length) throw new Error("No supported SVG elements");
     const groups=new Map();
     for(const item of imported){
@@ -1195,7 +1197,8 @@ const init = () => {
       if(item.type==="image"&&item.src) return `<image x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" href="${escapeXml(item.src)}" opacity="${opacity}"${group}${transform}/>`;
       return "";
     }).join("");
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${gradients.join("")}</defs><rect width="100%" height="100%" fill="${escapeXml(backgroundColor)}"/>${content}</svg>`;
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${gradients.join("")}</defs><rect width="100%" height="100%" fill="${escapeXml(backgroundColor)}"/>${content}</svg>`;
   };
   $id("editor-export-svg").addEventListener("click",()=>{
     const url=URL.createObjectURL(new Blob([exportSvg()],{type:"image/svg+xml;charset=utf-8"}));
