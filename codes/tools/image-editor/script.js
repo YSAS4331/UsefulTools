@@ -660,48 +660,85 @@ const init = () => {
     const scaleY = canvasRect.height / H;
     const offsetX = canvasRect.left - boardRect.left;
     const offsetY = canvasRect.top - boardRect.top;
-    const editor = document.createElement("textarea");
+    const editor = document.createElement("div");
     const layout = textLayout(item);
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const renderRuns = () => textRuns(item).map(run => {
+      const gradient = run.gradient ? ` data-gradient="${escapeHtml(JSON.stringify(run.gradient))}"` : "";
+      const color = run.color ? ` data-color="${escapeHtml(run.color)}"` : "";
+      const bold = run.bold === undefined ? "" : ` data-bold="${run.bold}"`;
+      const italic = run.italic === undefined ? "" : ` data-italic="${run.italic}"`;
+      const style = [run.color ? `color:${run.color}` : "",run.bold ? "font-weight:700" : run.bold === false ? "font-weight:400" : "",run.italic ? "font-style:italic" : run.italic === false ? "font-style:normal" : ""].filter(Boolean).join(";");
+      return `<span${gradient}${color}${bold}${italic}${style ? ` style="${style}"` : ""}>${escapeHtml(run.text).replace(/\n/g,"<br>")}</span>`;
+    }).join("");
+    const syncEditorModel = () => {
+      const runs = [];
+      const append = (value,style) => {
+        if (!value) return;
+        const previous = runs.at(-1);
+        if (previous && JSON.stringify(Object.fromEntries(Object.entries(previous).filter(([key])=>key!=="text"))) === JSON.stringify(style)) previous.text += value;
+        else runs.push({...style,text:value});
+      };
+      const walk = (node, inherited = {}) => {
+        if (node.nodeType === Node.TEXT_NODE) { append(node.nodeValue,inherited); return; }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        if (node.tagName === "BR") { append("\\n",inherited); return; }
+        const style = {...inherited};
+        if (node.dataset?.color) style.color = node.dataset.color;
+        if (node.dataset?.gradient) { try { style.gradient = JSON.parse(node.dataset.gradient); } catch {} }
+        if (node.dataset?.bold !== undefined) style.bold = node.dataset.bold === "true";
+        else if (["B","STRONG"].includes(node.tagName) || Number.parseInt(node.style.fontWeight,10)>=600) style.bold = true;
+        if (node.dataset?.italic !== undefined) style.italic = node.dataset.italic === "true";
+        else if (["I","EM"].includes(node.tagName) || node.style.fontStyle === "italic") style.italic = true;
+        for (const child of node.childNodes) walk(child,style);
+        if (["DIV","P"].includes(node.tagName) && node.nextSibling) append("\\n",inherited);
+      };
+      for (const child of editor.childNodes) walk(child,{});
+      item.runs = runs.length ? runs : [{text:""}];
+      item.text = runs.map(run=>run.text).join("");
+      const nextLayout = textLayout(item);
+      editor.style.width = `${Math.max(48,nextLayout.width+8)*scaleX}px`;
+      editor.style.height = editor.style.minHeight = `${nextLayout.height*scaleY}px`;
+      editor.style.lineHeight = `${nextLayout.lineHeight*scaleY}px`;
+      draw();
+    };
     editor.className = "canvas-inline-text-editor";
-    editor.setAttribute("aria-label", "テキストをその場で編集");
-    editor.value = item.text || "";
-    editor.rows = Math.max(1,layout.lines.length);
+    editor.contentEditable = "true";
+    editor.setAttribute("role","textbox");
+    editor.setAttribute("aria-label","テキストをその場で編集");
+    editor.setAttribute("aria-multiline","true");
+    editor.spellcheck = false;
+    editor.innerHTML = renderRuns();
     Object.assign(editor.style, {
-      position: "absolute",
-      left: `${offsetX + item.x * scaleX}px`,
-      top: `${offsetY + item.y * scaleY}px`,
-      width: `${Math.max(48, layout.width + 8) * scaleX}px`,
-      height: `${layout.height * scaleY}px`,
-      minHeight: `${layout.height * scaleY}px`,
-      font: `${textFontStyle(item)} ${textFontWeight(item)} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
-      lineHeight: `${layout.lineHeight * scaleY}px`,
-      color: item.color || "#17212b"
+      position:"absolute",
+      left:`${offsetX+item.x*scaleX}px`,
+      top:`${offsetY+item.y*scaleY}px`,
+      width:`${Math.max(48,layout.width+8)*scaleX}px`,
+      height:`${layout.height*scaleY}px`,
+      minHeight:`${layout.height*scaleY}px`,
+      font:`${textFontStyle(item)} ${textFontWeight(item)} ${item.size*scaleY}px ${item.fontFamily||"system-ui, sans-serif"}`,
+      lineHeight:`${layout.lineHeight*scaleY}px`,
+      color:item.color||"#17212b"
     });
     board.append(editor);
-    inlineTextEditor = {element:editor,item,originalText:item.text || ""};
-    editor.addEventListener("input", () => {
-      item.text = editor.value;
-      item.runs=[{text:item.text}];
-      const nextLayout = textLayout(item);
-      editor.style.width = `${Math.max(48, nextLayout.width + 8) * scaleX}px`;
-      editor.style.height = editor.style.minHeight = `${nextLayout.height * scaleY}px`;
-      editor.style.lineHeight = `${nextLayout.lineHeight * scaleY}px`;
-      draw();
-    }, {signal});
-    editor.addEventListener("keydown", event => {
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    inlineTextEditor = {element:editor,item,originalText:item.text||"",sync:syncEditorModel};
+    editor.addEventListener("input",syncEditorModel,{signal});
+    editor.addEventListener("keydown",event => {
+      if (event.key==="Enter" && (event.ctrlKey||event.metaKey)) {
         event.preventDefault();
         editor.blur();
-      } else if (event.key === "Escape") {
+      } else if (event.key==="Escape") {
         event.preventDefault();
         finishInlineTextEdit(true);
       }
-    }, {signal});
-    editor.addEventListener("blur", () => {
-      if (inlineTextEditor?.element === editor) finishInlineTextEdit();
-    }, {signal});
+    },{signal});
+    editor.addEventListener("blur",()=>{if(inlineTextEditor?.element===editor)finishInlineTextEdit();},{signal});
     editor.focus();
-    editor.select();
+    const selection=window.getSelection();
+    const range=document.createRange();
+    range.selectNodeContents(editor);
+    selection.removeAllRanges();
+    selection.addRange(range);
   };
 
   canvas.addEventListener("dblclick", event => {
@@ -1419,24 +1456,11 @@ const init = () => {
   document.addEventListener("keydown",event=>{
     const key=event.key.toLowerCase();
     const command=event.ctrlKey||event.metaKey;
-    const activeTextField=event.target===$id("property-text") ? $id("property-text")
-      : inlineTextEditor?.element===event.target ? inlineTextEditor.element : null;
-    if(command && activeTextField && (key==="b" || key==="i")) {
+    if(command && inlineTextEditor?.element===event.target && (key==="b" || key==="i")) {
       event.preventDefault();
       event.stopPropagation();
-      const item=inlineTextEditor?.element===activeTextField?inlineTextEditor.item:selected();
-      const start=activeTextField.selectionStart||0,end=activeTextField.selectionEnd||0;
-      const property=key==="b"?"bold":"italic";
-      let current=!!item?.[property];
-      if(start<end) {
-        let offset=0;
-        for(const run of textRuns(item||{})) {
-          const runEnd=offset+String(run.text??"").length;
-          if(start<runEnd && end>offset) {current=run[property]===undefined?!!item?.[property]:!!run[property];break;}
-          offset=runEnd;
-        }
-      }
-      applyTextFormatting(property,!current,activeTextField,item);
+      document.execCommand(key==="b"?"bold":"italic",false);
+      inlineTextEditor.sync();
       return;
     }
     if (isEditingField(event.target)) return;
