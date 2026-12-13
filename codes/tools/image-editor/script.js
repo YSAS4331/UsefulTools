@@ -14,6 +14,36 @@ const init = () => {
   const controller = new AbortController();
   const {signal} = controller;
   const W = canvas.width, H = canvas.height;
+  const canvasStage = $id("editor-body").querySelector(".canvas-stage");
+  const canvasBoard = $id("editor-body").querySelector(".canvas-board");
+  const zoomValue = $id("zoom-reset");
+  let zoom = 1;
+  const updateZoomLayout = () => {
+    const styles = getComputedStyle(canvasStage);
+    const availableWidth = Math.max(120, canvasStage.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight));
+    const baseWidth = Math.min(1000, availableWidth);
+    canvasBoard.style.width = `${baseWidth * zoom}px`;
+    canvasBoard.style.justifySelf = zoom > 1 ? "start" : "center";
+    canvasBoard.style.alignSelf = zoom > 1 ? "start" : "center";
+    zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+    $id("zoom-out").disabled = zoom <= .25;
+    $id("zoom-in").disabled = zoom >= 3;
+  };
+  const setZoom = value => {
+    zoom = Math.max(.25, Math.min(3, Math.round(value * 20) / 20));
+    updateZoomLayout();
+  };
+  $id("zoom-out").addEventListener("click", () => setZoom(zoom - .1), {signal});
+  $id("zoom-in").addEventListener("click", () => setZoom(zoom + .1), {signal});
+  zoomValue.addEventListener("click", () => setZoom(1), {signal});
+  canvasStage.addEventListener("wheel", event => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    setZoom(zoom + (event.deltaY < 0 ? .1 : -.1));
+  }, {passive:false,signal});
+  const zoomObserver = new ResizeObserver(updateZoomLayout);
+  zoomObserver.observe(canvasStage);
+  updateZoomLayout();
   const savedSettings = storage?.get("imageEditor:settings") || {};
   let preserveAspectRatioByDefault = savedSettings.preserveAspectRatio !== false;
   const aspectRatioSetting = $id("setting-preserve-aspect-ratio");
@@ -1038,6 +1068,7 @@ const init = () => {
   window.addEventListener("beforeunload", beforeUnload);
 
   cleanup=()=>{
+    zoomObserver.disconnect();
     controller.abort();
     closeContextMenu();
     contextMenu.remove();
