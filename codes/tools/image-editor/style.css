@@ -975,3 +975,7 @@
   #tool.image-editor .editor-export-menu { grid-column: 1 / -1; width: 100%; margin-top: .25rem; }
   #tool.image-editor .editor-export-menu > #editor-export { width: 100%; justify-content: center; }
 }
+
+/* Drawing tools */
+#tool.image-editor #freehand-tool,
+#tool.image-editor #ellipse-tool { touch-action: none; }
