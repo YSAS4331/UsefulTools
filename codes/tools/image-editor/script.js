@@ -837,12 +837,10 @@ const init = () => {
     if(!originals.length) return;
     clipboardLayers=originals.map(item=>({...item}));
     const payload=originals.map(({image,...item})=>item);
-    try {
-      event.clipboardData?.setData("application/x-usefultools-image-editor",JSON.stringify(payload));
-      event.clipboardData?.setData("text/plain","UsefulTools Image Editor layers");
-      event.preventDefault();
-      setStatus(`${originals.length}個のレイヤーをコピーしました`);
-    } catch {}
+    try { event.clipboardData?.setData("application/x-usefultools-image-editor",JSON.stringify(payload)); } catch {}
+    try { event.clipboardData?.setData("text/plain","UsefulTools Image Editor layers"); } catch {}
+    event.preventDefault();
+    setStatus(`${originals.length}個のレイヤーをコピーしました`);
   },{signal});
   const pasteLayerData = async layers => {
     if(!Array.isArray(layers) || !layers.length) return false;
