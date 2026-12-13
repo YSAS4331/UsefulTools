@@ -113,6 +113,7 @@ const init = () => {
 
   const bounds = item => {
     if (item.type === "text") {
+      if (inlineTextEditor?.item === item) { ctx.restore(); return; }
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       return {x:item.x,y:item.y,width:Math.max(24,ctx.measureText(item.text || "").width),height:item.size * 1.3};
     }
@@ -257,6 +258,70 @@ const init = () => {
     const rect = canvas.getBoundingClientRect();
     return {x:(event.clientX-rect.left)*W/rect.width,y:(event.clientY-rect.top)*H/rect.height};
   };
+  let inlineTextEditor = null;
+  const finishInlineTextEdit = (cancel = false) => {
+    if (!inlineTextEditor) return;
+    const {element,item,originalText} = inlineTextEditor;
+    inlineTextEditor = null;
+    if (cancel) item.text = originalText;
+    element.remove();
+    if (cancel || item.text !== originalText) saveHistory();
+    renderAll();
+  };
+  const startInlineTextEdit = item => {
+    if (!item || item.type !== "text" || item.locked || inlineTextEditor) return;
+    selectedId = item.id;
+    renderAll();
+    const board = $(".canvas-board", root);
+    const rect = board.getBoundingClientRect();
+    const scaleX = rect.width / W;
+    const scaleY = rect.height / H;
+    const editor = document.createElement("textarea");
+    editor.className = "canvas-inline-text-editor";
+    editor.setAttribute("aria-label", "テキストをその場で編集");
+    editor.value = item.text || "";
+    editor.rows = 1;
+    Object.assign(editor.style, {
+      left: `${item.x * scaleX}px`,
+      top: `${item.y * scaleY}px`,
+      width: `${Math.max(80, bounds(item).width + 24) * scaleX}px`,
+      minHeight: `${item.size * 1.4 * scaleY}px`,
+      font: `${item.weight || 600} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
+      lineHeight: "1.3",
+      color: item.color || "#17212b"
+    });
+    board.append(editor);
+    inlineTextEditor = {element:editor,item,originalText:item.text || ""};
+    editor.addEventListener("input", () => {
+      item.text = editor.value;
+      editor.style.width = `${Math.max(80, bounds(item).width + 24) * scaleX}px`;
+      draw();
+    }, {signal});
+    editor.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        editor.blur();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        finishInlineTextEdit(true);
+      }
+    }, {signal});
+    editor.addEventListener("blur", () => {
+      if (inlineTextEditor?.element === editor) finishInlineTextEdit();
+    }, {signal});
+    editor.focus();
+    editor.select();
+  };
+
+  canvas.addEventListener("dblclick", event => {
+    const item = hitTest(toPoint(event));
+    if (item?.type === "text") {
+      event.preventDefault();
+      event.stopPropagation();
+      startInlineTextEdit(item);
+    }
+  }, {signal});
+
   const hitTest = point => {
     for (let i=items.length-1;i>=0;i--) {
       const item=items[i];
