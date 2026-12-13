@@ -453,7 +453,7 @@ const init = () => {
   canvas.addEventListener("pointerdown",event => {
     if (event.button !== 0) return;
     const point=toPoint(event), hit=hitTest(point), active=selected();
-    if (hit && active && selectedIds.size <= 1 && !active.locked) {
+    if (hit && active && hit.id === active.id && !event.shiftKey && selectedIds.size <= 1 && !active.locked) {
       const b=bounds(active);
       if (Math.abs(point.x-(b.x+b.width))<16 && Math.abs(point.y-(b.y+b.height))<16) {
         const width=active.width || b.width, height=active.height || b.height;
@@ -464,7 +464,7 @@ const init = () => {
     if (hit) {
       if (event.shiftKey) {
         if (selectedIds.has(hit.id)) selectedIds.delete(hit.id); else selectedIds.add(hit.id);
-        selectedId=hit.id;
+        selectedId=selectedIds.has(hit.id) ? hit.id : ([...selectedIds].at(-1) ?? null);
       } else if (!selectedIds.has(hit.id)) {
         selectedIds=new Set([hit.id]); selectedId=hit.id;
       } else selectedId=hit.id;
@@ -545,6 +545,7 @@ const init = () => {
     event.target.value="";
   },{signal});
 
+  $id("select-tool").addEventListener("click",()=>setStatus("選択ツール：クリックで選択、ドラッグで範囲選択"),{signal});
   $id("add-text").addEventListener("click",()=>{
     addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
     $id("property-text").focus();
