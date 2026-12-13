@@ -302,11 +302,7 @@ const init = () => {
     $id("property-text").select();
   },{signal});
   $id("add-rect").addEventListener("click",()=>addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"}),{signal});
-  $id("delete-item").addEventListener("click",()=>{
-    const index=items.findIndex(item=>item.id===selectedId);
-    if(index<0 || items[index].locked) return;
-    items.splice(index,1); selectedId=null; saveHistory(); renderAll();
-  },{signal});
+  $id("delete-item").addEventListener("click",deleteSelected,{signal});
 
   const bindProperty=(id,property,convert=value=>value)=>{
     $id(id).addEventListener("input",event=>{
@@ -325,11 +321,52 @@ const init = () => {
 
   $id("editor-undo").addEventListener("click",()=>restore(historyIndex-1),{signal});
   $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
-  root.addEventListener("keydown",event=>{
-    if (!(event.ctrlKey||event.metaKey) || event.key.toLowerCase()!=="z") return;
-    if (["INPUT","TEXTAREA"].includes(document.activeElement?.tagName)) return;
-    event.preventDefault();
-    restore(event.shiftKey?historyIndex+1:historyIndex-1);
+  const isEditingField = target => target?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target?.tagName);
+  const deleteSelected = () => {
+    const index=items.findIndex(item=>item.id===selectedId);
+    if(index<0 || items[index].locked) return;
+    items.splice(index,1); selectedId=null; saveHistory(); renderAll();
+  };
+  const duplicateSelected = () => {
+    const item=selected();
+    if(!item || item.locked) return;
+    const copy={...item,x:item.x+24,y:item.y+24,name:(item.name || labelFor(item))+" のコピー"};
+    addItem(copy);
+  };
+  document.addEventListener("keydown",event=>{
+    if (isEditingField(event.target)) return;
+    const key=event.key.toLowerCase();
+    const command=event.ctrlKey||event.metaKey;
+    if (command && key==="z") {
+      event.preventDefault();
+      restore(event.shiftKey?historyIndex+1:historyIndex-1);
+      return;
+    }
+    if (command && key==="s") {
+      event.preventDefault();
+      const link=document.createElement("a");
+      link.download="image.png"; link.href=exportPng(); link.click();
+      setStatus("PNGを書き出しました");
+      return;
+    }
+    if (command && key==="d") {
+      event.preventDefault();
+      duplicateSelected();
+      return;
+    }
+    if (command || event.altKey) return;
+    if (key==="delete" || key==="backspace") {
+      event.preventDefault();
+      deleteSelected();
+    } else if (key==="escape") {
+      selectedId=null; renderAll();
+    } else if (key==="t") {
+      event.preventDefault();
+      addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
+    } else if (key==="r") {
+      event.preventDefault();
+      addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"});
+    }
   },{signal});
 
   const exportPng=()=>{
