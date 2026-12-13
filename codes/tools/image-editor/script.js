@@ -733,16 +733,16 @@ const init = () => {
         editor.blur();
       } else if (event.key==="Enter" && event.shiftKey) {
         event.preventDefault();
+        editor.focus();
         const selection=window.getSelection();
-        if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return;
-        const range=selection.getRangeAt(0);
-        range.deleteContents();
-        const lineBreak=document.createElement("br");
-        range.insertNode(lineBreak);
-        range.setStartAfter(lineBreak);
-        range.collapse(true);
-        selection.removeAllRanges();
-        selection.addRange(range);
+        if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) {
+          const range=document.createRange();
+          range.selectNodeContents(editor);
+          range.collapse(false);
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        }
+        document.execCommand("insertLineBreak",false);
         syncEditorModel();
       } else if (event.key==="Escape") {
         event.preventDefault();
