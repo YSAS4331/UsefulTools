@@ -294,10 +294,22 @@ const init = () => {
     saveHistory(); renderAll(); setStatus(`SVGから${imported.length}個の要素を読み込みました`);
   };
 
+  const textLayout = item => {
+    ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
+    const metrics = ctx.measureText(item.text || " ");
+    const ascent = metrics.fontBoundingBoxAscent || metrics.actualBoundingBoxAscent || item.size * .8;
+    const descent = metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent || item.size * .2;
+    return {
+      width: Math.max(24, metrics.width),
+      height: Math.max(1, ascent + descent),
+      ascent,
+      descent
+    };
+  };
   const bounds = item => {
     if (item.type === "text") {
-      ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
-      return {x:item.x,y:item.y,width:Math.max(24,ctx.measureText(item.text || "").width),height:item.size * 1.3};
+      const layout = textLayout(item);
+      return {x:item.x,y:item.y,width:layout.width,height:layout.height};
     }
     return {x:item.x,y:item.y,width:item.width,height:item.height};
   };
@@ -321,13 +333,14 @@ const init = () => {
     ctx.translate(item.x + (item.flipX ? b.width : 0), item.y + (item.flipY ? b.height : 0));
     ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
     if (item.type === "text") {
+      const layout = textLayout(item);
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
-      ctx.textBaseline = "top";
+      ctx.textBaseline = "alphabetic";
       if(item.backgroundEnabled && item.backgroundColor){ctx.fillStyle=item.backgroundColor;ctx.fillRect(0,0,b.width,b.height);}
       ctx.fillStyle = itemFill(item,b);
       if (inlineTextEditor?.item !== item) {
-        if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeText(item.text || "",0,0);}
-        ctx.fillText(item.text || "",0,0);
+        if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeText(item.text || "",0,layout.ascent);}
+        ctx.fillText(item.text || "",0,layout.ascent);
       }
     } else if (item.type === "rect") {
       ctx.fillStyle = itemFill(item,b);ctx.fillRect(0,0,b.width,b.height);
@@ -566,6 +579,7 @@ const init = () => {
     const offsetX = canvasRect.left - boardRect.left;
     const offsetY = canvasRect.top - boardRect.top;
     const editor = document.createElement("textarea");
+    const layout = textLayout(item);
     editor.className = "canvas-inline-text-editor";
     editor.setAttribute("aria-label", "テキストをその場で編集");
     editor.value = item.text || "";
@@ -574,17 +588,20 @@ const init = () => {
       position: "absolute",
       left: `${offsetX + item.x * scaleX}px`,
       top: `${offsetY + item.y * scaleY}px`,
-      width: `${Math.max(48, bounds(item).width + 8) * scaleX}px`,
-      minHeight: `${item.size * 1.4 * scaleY}px`,
+      width: `${Math.max(48, layout.width + 8) * scaleX}px`,
+      height: `${layout.height * scaleY}px`,
+      minHeight: `${layout.height * scaleY}px`,
       font: `${item.weight || 600} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
-      lineHeight: "1.3",
+      lineHeight: `${layout.height * scaleY}px`,
       color: item.color || "#17212b"
     });
     board.append(editor);
     inlineTextEditor = {element:editor,item,originalText:item.text || ""};
     editor.addEventListener("input", () => {
       item.text = editor.value;
-      editor.style.width = `${Math.max(48, bounds(item).width + 8) * scaleX}px`;
+      const nextLayout = textLayout(item);
+      editor.style.width = `${Math.max(48, nextLayout.width + 8) * scaleX}px`;
+      editor.style.height = editor.style.minHeight = editor.style.lineHeight = `${nextLayout.height * scaleY}px`;
       draw();
     }, {signal});
     editor.addEventListener("keydown", event => {
