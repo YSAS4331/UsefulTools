@@ -957,7 +957,7 @@ const init = () => {
         item.flipX=!!origin.flipX !== (scaleX<0);
         item.flipY=!!origin.flipY !== (scaleY<0);
         const strokeScale = item.type==="text"
-          ? Math.abs(preserveAspectRatio ? scaleY : (Math.abs(scaleX)+Math.abs(scaleY))/2)
+          ? Math.abs(scaleY)
           : (Math.abs(scaleX)+Math.abs(scaleY))/2;
         if (item.type==="text") {
           item.size=Math.max(12,Math.min(180,origin.size*strokeScale));
