@@ -397,7 +397,8 @@ const init = () => {
   const showContextMenu = (event, item = null) => {
     event.preventDefault();
     if (item) {
-      selectItem(item);
+      if (!selectedIds.has(item.id)) selectItem(item);
+      else selectedId = item.id;
       renderAll();
     } else {
       selectedId = null;
@@ -641,6 +642,11 @@ const init = () => {
     if (command && key==="d") {
       event.preventDefault();
       duplicateSelected();
+      return;
+    }
+    if (command && key==="g") {
+      event.preventDefault();
+      if (event.shiftKey) ungroupSelected(); else groupSelected();
       return;
     }
     if (command || event.altKey) return;
