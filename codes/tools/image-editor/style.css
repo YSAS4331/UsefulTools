@@ -783,3 +783,42 @@
     width: 100%;
   }
 }
+
+
+/* Export is a persistent action at the bottom of the tool rail. */
+#tool.image-editor .editor-toolbar-foot {
+  margin-top: auto;
+  padding: .65rem 0 0;
+  border-top: 1px solid var(--editor-line);
+}
+#tool.image-editor .editor-toolbar-foot #editor-export {
+  width: 2.45rem;
+  min-width: 2.45rem;
+  height: 2.45rem;
+  min-height: 2.45rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+}
+#tool.image-editor .editor-toolbar-foot #editor-export:hover {
+  background: color-mix(in srgb,var(--accent) 90%,#000);
+  color: #fff;
+}
+#tool.image-editor .editor-toolbar-foot #editor-export i {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+@media (max-width: 520px) {
+  #tool.image-editor .editor-toolbar-foot {
+    width: 100%;
+    padding-top: .5rem;
+  }
+  #tool.image-editor .editor-toolbar-foot #editor-export {
+    width: 2.25rem;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    min-height: 2.25rem;
+  }
+}
