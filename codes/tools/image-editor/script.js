@@ -322,11 +322,11 @@ const init = () => {
   $id("editor-undo").addEventListener("click",()=>restore(historyIndex-1),{signal});
   $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
   const isEditingField = target => target?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target?.tagName);
-  const deleteSelected = () => {
+  function deleteSelected() {
     const index=items.findIndex(item=>item.id===selectedId);
     if(index<0 || items[index].locked) return;
     items.splice(index,1); selectedId=null; saveHistory(); renderAll();
-  };
+  }
   const duplicateSelected = () => {
     const item=selected();
     if(!item || item.locked) return;
