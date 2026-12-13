@@ -221,7 +221,7 @@ const init = () => {
     });
   }
 
-  const setting = $("#page-settings");
+  const setting = $("#tool-settings, #page-settings");
 
   if (setting) {
     try {
