@@ -294,8 +294,10 @@ const init = () => {
     saveHistory(); renderAll(); setStatus(`SVGから${imported.length}個の要素を読み込みました`);
   };
 
+  const textFontWeight = item => item.bold ? 700 : (item.weight || 400);
+  const textFontStyle = item => item.italic ? "italic" : "normal";
   const textLayout = item => {
-    ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
+    ctx.font = `${textFontStyle(item)} ${textFontWeight(item)} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
     const metrics = ctx.measureText(item.text || " ");
     const ascent = metrics.fontBoundingBoxAscent || metrics.actualBoundingBoxAscent || item.size * .8;
     const descent = metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent || item.size * .2;
@@ -334,7 +336,7 @@ const init = () => {
     ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
     if (item.type === "text") {
       const layout = textLayout(item);
-      ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
+      ctx.font = `${textFontStyle(item)} ${textFontWeight(item)} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       ctx.textBaseline = "alphabetic";
       if(item.backgroundEnabled && item.backgroundColor){ctx.fillStyle=item.backgroundColor;ctx.fillRect(0,0,b.width,b.height);}
       ctx.fillStyle = itemFill(item,b);
@@ -503,6 +505,8 @@ const init = () => {
     $id("item-properties").hidden = !item;
     $id("property-name").disabled = !item || item.locked;
     $id("property-text").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-bold").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-italic").disabled = !item || item.type !== "text" || item.locked;
     $id("property-color").disabled = !item || item.type === "image" || item.locked;
     $id("property-background-color").disabled = !item || item.type !== "text" || item.locked || !item.backgroundEnabled;
     $id("property-background-enabled").disabled = !item || item.type !== "text" || item.locked;
@@ -517,6 +521,8 @@ const init = () => {
     if (!item) return;
     $id("property-name").value = item.name || "";
     $id("property-text").value = item.type === "text" ? item.text : "";
+    $id("property-bold").checked = !!item.bold;
+    $id("property-italic").checked = !!item.italic;
     $id("property-color").value = item.color || "#16845b";
     $id("property-background-color").value = item.backgroundColor || "#ffffff";
     $id("property-background-enabled").checked = !!item.backgroundEnabled;
@@ -591,7 +597,7 @@ const init = () => {
       width: `${Math.max(48, layout.width + 8) * scaleX}px`,
       height: `${layout.height * scaleY}px`,
       minHeight: `${layout.height * scaleY}px`,
-      font: `${item.weight || 600} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
+      font: `${textFontStyle(item)} ${textFontWeight(item)} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
       lineHeight: `${layout.height * scaleY}px`,
       color: item.color || "#17212b"
     });
@@ -1101,6 +1107,15 @@ const init = () => {
   };
   bindProperty("property-name","name");
   bindProperty("property-text","text");
+  for (const [id,property] of [["property-bold","bold"],["property-italic","italic"]]) {
+    $id(id).addEventListener("change",event=>{
+      const item=selected();
+      if(!item || item.type!=="text" || item.locked) return;
+      item[property]=event.target.checked;
+      saveHistory();
+      renderAll();
+    },{signal});
+  }
   bindProperty("property-color","color");
   $id("property-background-color").addEventListener("input",event=>{const item=selected();if(!item||item.locked||item.type!=="text")return;item.backgroundColor=event.target.value;draw();},{signal});
   $id("property-background-color").addEventListener("change",()=>saveHistory(),{signal});
@@ -1364,7 +1379,7 @@ const init = () => {
       if(item.type==="text"){
         const b=bounds(item);
         const bg=item.backgroundEnabled&&item.backgroundColor?`<rect x="${item.x}" y="${item.y}" width="${b.width}" height="${b.height}" fill="${escapeXml(item.backgroundColor)}" opacity="${opacity}"${group}/>`:"";
-        return bg+`<text x="${item.x}" y="${item.y+item.size*.8}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" font-weight="${item.weight||600}" fill="${fill}"${stroke} ${common}>${escapeXml(item.text)}</text>`;
+        return bg+`<text x="${item.x}" y="${item.y+item.size*.8}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" font-weight="${textFontWeight(item)}" font-style="${textFontStyle(item)}" fill="${fill}"${stroke} ${common}>${escapeXml(item.text)}</text>`;
       }
       if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}"${stroke} ${common}/>`;
       if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}"${stroke} ${common}/>`;
