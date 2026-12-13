@@ -301,6 +301,7 @@ const init = () => {
     $id("property-gradient").disabled = !item || item.type === "image" || item.locked;
     $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
     $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
+    $id("property-gradient-direction").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
     $id("property-size").disabled = !item || item.type !== "text" || item.locked;
     $id("property-opacity").disabled = !item || item.locked;
     if (!item) return;
@@ -311,6 +312,8 @@ const init = () => {
     $id("property-gradient-color").value = item.gradient?.color || "#ffffff";
     $id("property-gradient-angle").value = item.gradient?.angle ?? 0;
     $id("property-gradient-angle-value").textContent = `${item.gradient?.angle ?? 0}°`;
+    const gradientAngle = Number(item.gradient?.angle ?? 0);
+    $id("property-gradient-direction").value = [0,45,90,135,180,225,270,315].includes(gradientAngle) ? String(gradientAngle) : "custom";
     $id("property-size").value = item.size || 48;
     $id("property-opacity").value = Math.round((item.opacity ?? 1)*100);
   };
@@ -763,10 +766,18 @@ const init = () => {
     item.gradient.color=event.target.value; draw();
   },{signal});
   $id("property-gradient-color").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-gradient-direction").addEventListener("change",event=>{
+    const item=selected(); if(!item || item.locked || !item.gradient?.enabled || event.target.value==="custom") return;
+    item.gradient.angle=Number(event.target.value);
+    $id("property-gradient-angle").value=String(item.gradient.angle);
+    $id("property-gradient-angle-value").textContent=`${item.gradient.angle}°`;
+    saveHistory(); renderAll();
+  },{signal});
   $id("property-gradient-angle").addEventListener("input",event=>{
     const item=selected(); if(!item || item.locked || !item.gradient?.enabled) return;
     item.gradient.angle=Number(event.target.value);
     $id("property-gradient-angle-value").textContent=`${item.gradient.angle}°`;
+    $id("property-gradient-direction").value=[0,45,90,135,180,225,270,315].includes(item.gradient.angle)?String(item.gradient.angle):"custom";
     draw();
   },{signal});
   $id("property-gradient-angle").addEventListener("change",()=>saveHistory(),{signal});
@@ -818,6 +829,80 @@ const init = () => {
     selectedId=copies[0].id;
     saveHistory(); renderAll();
   };
+
+  let clipboardLayers = [];
+  document.addEventListener("copy",event=>{
+    if(isEditingField(event.target)) return;
+    const originals=items.filter(item=>selectedIds.has(item.id));
+    if(!originals.length) return;
+    clipboardLayers=originals.map(item=>({...item}));
+    const payload=originals.map(({image,...item})=>item);
+    try {
+      event.clipboardData?.setData("application/x-usefultools-image-editor",JSON.stringify(payload));
+      event.clipboardData?.setData("text/plain","UsefulTools Image Editor layers");
+      event.preventDefault();
+      setStatus(`${originals.length}個のレイヤーをコピーしました`);
+    } catch {}
+  },{signal});
+  const pasteLayerData = async layers => {
+    if(!Array.isArray(layers) || !layers.length) return false;
+    const groupIds=new Map(), copies=[];
+    for(const source of layers) {
+      const {image,...data}=source;
+      const copy={...data,id:makeId(),x:(Number(data.x)||0)+24,y:(Number(data.y)||0)+24,locked:false,name:(data.name || labelFor(data))+" のコピー"};
+      if(data.groupId) {
+        if(!groupIds.has(data.groupId)) groupIds.set(data.groupId,"group-"+nextId++);
+        copy.groupId=groupIds.get(data.groupId);
+      }
+      if(copy.src) {
+        try { copy.image=image || await getImage(copy.src); } catch { continue; }
+      } else if(image) copy.image=image;
+      copies.push(copy);
+    }
+    if(!copies.length) return false;
+    items.push(...copies);
+    selectedIds=new Set(copies.map(item=>item.id));
+    selectedId=copies[0].id;
+    saveHistory(); renderAll();
+    setStatus(`${copies.length}個のレイヤーを貼り付けました`);
+    return true;
+  };
+  document.addEventListener("paste",async event=>{
+    if(isEditingField(event.target)) return;
+    const custom=event.clipboardData?.getData("application/x-usefultools-image-editor");
+    if(custom) {
+      event.preventDefault();
+      try { await pasteLayerData(JSON.parse(custom)); } catch { setStatus("クリップボードのレイヤーを読み込めませんでした"); }
+      return;
+    }
+    if(clipboardLayers.length && event.clipboardData?.getData("text/plain")==="UsefulTools Image Editor layers") {
+      event.preventDefault();
+      await pasteLayerData(clipboardLayers);
+      return;
+    }
+    const imageItem=[...(event.clipboardData?.items || [])].find(item=>item.kind==="file" && item.type.startsWith("image/"));
+    if(imageItem) {
+      event.preventDefault();
+      const file=imageItem.getAsFile();
+      if(!file) return;
+      const reader=new FileReader();
+      reader.onload=async()=>{
+        try {
+          const src=String(reader.result), image=await getImage(src);
+          const scale=Math.min(900/image.width,600/image.height,1);
+          addItem({type:"image",name:"貼り付けた画像",src,image,x:(W-image.width*scale)/2,y:(H-image.height*scale)/2,width:image.width*scale,height:image.height*scale});
+          setStatus("画像を貼り付けました");
+        } catch { setStatus("クリップボードの画像を読み込めませんでした"); }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+    const text=event.clipboardData?.getData("text/plain")?.trim();
+    if(text) {
+      event.preventDefault();
+      addItem({type:"text",name:"貼り付けたテキスト",text,x:80,y:80,size:48,color:"#16845b",weight:600});
+    }
+  },{signal});
   document.addEventListener("keydown",event=>{
     if (isEditingField(event.target)) return;
     const key=event.key.toLowerCase();
