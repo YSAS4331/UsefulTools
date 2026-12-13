@@ -22,7 +22,6 @@ a.header-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--text-primary);
   text-decoration: none;
   font-size: 1rem;
   font-weight: 650;
@@ -31,7 +30,6 @@ a.header-brand {
 }
 
 a.header-brand:hover {
-  color: var(--text-primary);
   text-decoration: none;
   opacity: .78;
 }
