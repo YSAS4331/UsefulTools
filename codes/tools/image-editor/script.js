@@ -1208,7 +1208,7 @@ const init = () => {
     textField.setSelectionRange(start,end);
     updateTextSelectionInfo();
   };
-  ["select","keyup","mouseup","click","input"].forEach(type=>textField.addEventListener(type,updateTextSelectionInfo,{signal}));
+  ["select","keyup","mouseup","click","input"].forEach(type=>textField.addEventListener(type,updateProperties,{signal}));
   bindProperty("property-text","text");
   textField.addEventListener("input",()=>{
     const item=selected();
