@@ -206,7 +206,7 @@ const init = () => {
       details.className = "layer-details";
       details.append(name,type);
       select.append(typeIcon,details);
-      select.addEventListener("click",event => { if (event.shiftKey) { if (selectedIds.has(item.id)) selectedIds.delete(item.id); else selectedIds.add(item.id); selectedId=item.id; } else { selectedIds=new Set([item.id]); selectedId=item.id; } renderAll(); },{signal});
+      select.addEventListener("click",event => { if (event.shiftKey) { if (selectedIds.has(item.id)) selectedIds.delete(item.id); else selectedIds.add(item.id); selectedId=selectedIds.has(item.id)?item.id:([...selectedIds].at(-1)??null); } else { selectedIds=new Set([item.id]); selectedId=item.id; } renderAll(); },{signal});
 
       const visibility = document.createElement("button");
       visibility.type = "button";
