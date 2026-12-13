@@ -65,6 +65,7 @@
                       <dl>
                         <div><dt>元に戻す</dt><dd>Ctrl / ⌘ + Z</dd></div>
                         <div><dt>やり直す</dt><dd>Ctrl / ⌘ + Shift + Z</dd></div>
+                        <div><dt>すべて選択</dt><dd>Ctrl / ⌘ + A</dd></div>
                         <div><dt>複製</dt><dd>Ctrl / ⌘ + D</dd></div>
                         <div><dt>グループ化</dt><dd>Ctrl / ⌘ + G</dd></div>
                         <div><dt>グループ解除</dt><dd>Ctrl / ⌘ + Shift + G</dd></div>
@@ -121,7 +122,7 @@
             <section class="editor-workspace" aria-label="編集キャンバス">
               <div class="canvas-heading">
                 <div><span class="canvas-heading-title">キャンバス</span><span class="canvas-heading-meta">1200 × 750 px</span></div>
-                <span class="canvas-hint">空白からドラッグで範囲選択 · 選択物をドラッグで移動 · Shift+クリックで追加選択</span>
+                <div class="canvas-heading-tools"><label class="canvas-background-control" title="背景色"><span>背景</span><input id="background-color" type="color" value="#ffffff" aria-label="キャンバス背景色"></label><span class="canvas-hint">空白からドラッグで範囲選択 · 選択物をドラッグで移動 · Shift+クリックで追加選択</span></div>
               </div>
               <div class="canvas-stage">
                 <div class="canvas-board">
@@ -145,6 +146,9 @@
                 <label class="property-field">名前<input id="property-name" type="text" disabled></label>
                 <label class="property-field">テキスト<input id="property-text" type="text" disabled></label>
                 <label class="property-field">カラー<input id="property-color" type="color" value="#16845b" disabled></label>
+                <label class="property-check"><input id="property-gradient" type="checkbox" disabled><span>グラデーション</span></label>
+                <label class="property-field">終了色<input id="property-gradient-color" type="color" value="#ffffff" disabled></label>
+                <label class="property-field">角度 <output id="property-gradient-angle-value">0°</output><input id="property-gradient-angle" type="range" min="0" max="360" value="0" disabled></label>
                 <label class="property-field">サイズ<input id="property-size" type="range" min="12" max="180" value="48" disabled></label>
                 <label class="property-field">不透明度<input id="property-opacity" type="range" min="0" max="100" value="100" disabled></label>
               </section>
