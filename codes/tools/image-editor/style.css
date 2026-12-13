@@ -56,24 +56,24 @@
   flex: 1; min-height: 0;
 }
 .editor-toolbar {
-  display: flex; flex-direction: column; align-items: stretch; gap: .9rem;
-  padding: .9rem .55rem; border-right: 1px solid var(--editor-line);
+  display: flex; flex-direction: column; align-items: stretch; gap: .45rem;
+  padding: .55rem .3rem; border-right: 1px solid var(--editor-line);
   background: var(--editor-panel);
 }
-.editor-tool-group { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+ .editor-tool-group { display: flex; flex-direction: column; align-items: center; gap: .12rem; }
 .editor-group-label {
   align-self: stretch; padding: 0 .2rem .25rem; color: var(--editor-muted);
   font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-align: center;
 }
 .editor-tool-button {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: .35rem; width: 100%; min-height: 3.8rem; padding: .4rem .15rem;
-  border: 1px solid transparent; border-radius: 9px; background: transparent;
-  color: var(--text-secondary); font: inherit; font-size: .68rem; cursor: pointer;
-  transition: background .15s ease,color .15s ease,border-color .15s ease;
+  display: flex; align-items: center; justify-content: center;
+  width: 2.65rem; height: 2.65rem; padding: 0; margin: 0;
+  border: 0; border-radius: 7px; background: transparent;
+  color: var(--text-secondary); font: inherit; cursor: pointer;
+  transition: color .15s ease;
 }
 .editor-tool-button i { width: 1.2rem; height: 1.2rem; }
-.editor-tool-button:hover:not(:disabled) { border-color: var(--editor-line); background: var(--bg-2); color: var(--text-primary); }
+ .editor-tool-button:hover:not(:disabled) { background: transparent; color: var(--text-primary); }
 .editor-tool-button:focus-visible,.editor-action-group button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
