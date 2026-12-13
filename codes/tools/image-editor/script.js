@@ -211,7 +211,7 @@ const init = () => {
 
       const type = document.createElement("span");
       type.className = "layer-type-label";
-      type.textContent = ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー");
+      type.textContent = item.groupId ? "グループ内 · " + ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー") : ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー");
 
       const details = document.createElement("span");
       details.className = "layer-details";
@@ -414,7 +414,7 @@ const init = () => {
       }));
     } else {
       const index = items.findIndex(layer => layer.id === item.id);
-      if (selectedIds.size > 1) addMenuItem("グループ化", groupSelected);
+      if (selectedIds.size > 1 && !item.groupId) addMenuItem("グループ化", groupSelected);
       if (item.groupId) addMenuItem("グループ解除", ungroupSelected);
       addMenuSeparator();
       addMenuItem("複製", duplicateSelected, {disabled:item.locked});
@@ -502,7 +502,10 @@ const init = () => {
       for (const layer of items) {
         if (!layer.visible) continue;
         const b=bounds(layer);
-        if (b.x<=right && b.x+b.width>=left && b.y<=bottom && b.y+b.height>=top) selectedIds.add(layer.id);
+        if (b.x<=right && b.x+b.width>=left && b.y<=bottom && b.y+b.height>=top) {
+          if (layer.groupId) for (const member of items) if (member.groupId === layer.groupId) selectedIds.add(member.id);
+          else selectedIds.add(layer.id);
+        }
       }
       selectedId=[...selectedIds].at(-1) ?? null; draw(); return;
     }
