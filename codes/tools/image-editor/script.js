@@ -608,8 +608,25 @@ const init = () => {
     return best;
   };
 
+  const activePointers = new Map();
+  let pinchGesture = null;
   canvas.addEventListener("pointerdown",event => {
     if (event.button !== 0) return;
+    activePointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
+    if (activePointers.size === 2) {
+      gesture = null;
+      const points = [...activePointers.values()];
+      pinchGesture = {
+        distance: Math.hypot(points[1].x-points[0].x, points[1].y-points[0].y),
+        zoom,
+        centerX: (points[0].x+points[1].x)/2,
+        centerY: (points[0].y+points[1].y)/2
+      };
+      canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    if (pinchGesture) return;
     const point=toPoint(event), hit=hitTest(point), active=selected();
     const selectedItems = [...selectedIds].map(id => items.find(item => item.id === id)).filter(Boolean);
     const selectionBounds = selectedIds.size > 1 ? getSelectionBounds(selectedIds) : null;
@@ -650,7 +667,21 @@ const init = () => {
   },{signal});
 
   canvas.addEventListener("pointermove",event => {
-    if (!gesture) return;
+    if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
+    if (pinchGesture && activePointers.size >= 2) {
+      const points = [...activePointers.values()];
+      const distance = Math.hypot(points[1].x-points[0].x, points[1].y-points[0].y);
+      const centerX = (points[0].x+points[1].x)/2;
+      const centerY = (points[0].y+points[1].y)/2;
+      setZoom(pinchGesture.zoom * distance / Math.max(1, pinchGesture.distance));
+      canvasStage.scrollLeft += pinchGesture.centerX - centerX;
+      canvasStage.scrollTop += pinchGesture.centerY - centerY;
+      pinchGesture.centerX = centerX;
+      pinchGesture.centerY = centerY;
+      event.preventDefault();
+      return;
+    }
+    if (!gesture || pinchGesture) return;
     const point=toPoint(event);
     if (gesture.kind==="select") {
       alignmentGuides = null;
@@ -731,7 +762,14 @@ const init = () => {
     gesture.changed=true; draw();
   },{signal});
 
-  const finishGesture=()=>{
+  const finishGesture=event=>{
+    if (event?.pointerId !== undefined) activePointers.delete(event.pointerId);
+    if (pinchGesture) {
+      if (activePointers.size < 2) pinchGesture = null;
+      gesture = null;
+      alignmentGuides = null;
+      return;
+    }
     if (gesture?.kind==="select") { gesture=null; alignmentGuides=null; renderAll(); return; }
     if (gesture?.changed) { saveHistory(); renderAll(); }
     gesture=null;
