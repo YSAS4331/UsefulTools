@@ -138,16 +138,18 @@ const init = () => {
     const b = bounds(item);
     ctx.save();
     ctx.globalAlpha = item.opacity ?? 1;
+    ctx.translate(item.x + (item.flipX ? b.width : 0), item.y + (item.flipY ? b.height : 0));
+    ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
     if (item.type === "text") {
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       ctx.textBaseline = "top";
       ctx.fillStyle = item.color || "#17212b";
-      if (inlineTextEditor?.item !== item) ctx.fillText(item.text || "",item.x,item.y);
+      if (inlineTextEditor?.item !== item) ctx.fillText(item.text || "",0,0);
     } else if (item.type === "rect") {
       ctx.fillStyle = item.color || "#16845b";
-      ctx.fillRect(item.x,item.y,item.width,item.height);
+      ctx.fillRect(0,0,b.width,b.height);
     } else if (item.type === "image" && item.image) {
-      ctx.drawImage(item.image,item.x,item.y,item.width,item.height);
+      ctx.drawImage(item.image,0,0,b.width,b.height);
     }
     ctx.restore();
     if ((selectedIds.has(item.id) || item.id === selectedId) && !item.groupId) {
@@ -506,7 +508,7 @@ const init = () => {
         Math.abs(point.y-(selectionBounds.y+selectionBounds.height))<16 &&
         selectedItems.some(item => !item.locked)) {
       const origins = selectedItems.filter(item => !item.locked).map(item => ({
-        id:item.id,x:item.x,y:item.y,width:item.width,height:item.height,size:item.size,
+        id:item.id,x:item.x,y:item.y,width:item.width,height:item.height,size:item.size,flipX:!!item.flipX,flipY:!!item.flipY,
         bounds:bounds(item)
       }));
       gesture = {
@@ -568,23 +570,30 @@ const init = () => {
       }
     } else if (gesture.kind==="resize-group") {
       const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
-      let scaleX=Math.max(0.02,(gesture.bounds.width+dx)/Math.max(1,gesture.bounds.width));
-      let scaleY=Math.max(0.02,(gesture.bounds.height+dy)/Math.max(1,gesture.bounds.height));
+      let rawX=(gesture.bounds.width+dx)/Math.max(1,gesture.bounds.width);
+      let rawY=(gesture.bounds.height+dy)/Math.max(1,gesture.bounds.height);
       const preserveAspectRatio=event.shiftKey?!preserveAspectRatioByDefault:preserveAspectRatioByDefault;
       if (preserveAspectRatio) {
-        const scale=Math.abs(dx/Math.max(1,gesture.bounds.width)) >= Math.abs(dy/Math.max(1,gesture.bounds.height)) ? scaleX : scaleY;
-        scaleX=scaleY=scale;
+        const raw=Math.abs(dx/Math.max(1,gesture.bounds.width)) >= Math.abs(dy/Math.max(1,gesture.bounds.height)) ? rawX : rawY;
+        rawX=rawY=raw;
       }
+      const scaleX=Math.sign(rawX || 1)*Math.max(.02,Math.abs(rawX));
+      const scaleY=Math.sign(rawY || 1)*Math.max(.02,Math.abs(rawY));
       for (const origin of gesture.origins) {
         const item=items.find(layer=>layer.id===origin.id);
         if (!item) continue;
-        item.x=gesture.bounds.x+(origin.x-gesture.bounds.x)*scaleX;
-        item.y=gesture.bounds.y+(origin.y-gesture.bounds.y)*scaleY;
+        const b=origin.bounds;
+        const mappedX=gesture.bounds.x+(b.x-gesture.bounds.x)*scaleX;
+        const mappedY=gesture.bounds.y+(b.y-gesture.bounds.y)*scaleY;
+        item.x=scaleX<0 ? mappedX-b.width*Math.abs(scaleX) : mappedX;
+        item.y=scaleY<0 ? mappedY-b.height*Math.abs(scaleY) : mappedY;
+        item.flipX=!!origin.flipX !== (scaleX<0);
+        item.flipY=!!origin.flipY !== (scaleY<0);
         if (item.type==="text") {
-          item.size=Math.max(12,Math.min(180,origin.size*(preserveAspectRatio?scaleY:(scaleX+scaleY)/2)));
+          item.size=Math.max(12,Math.min(180,origin.size*Math.abs(preserveAspectRatio?scaleY:(Math.abs(scaleX)+Math.abs(scaleY))/2)));
         } else {
-          item.width=Math.max(12,origin.width*scaleX);
-          item.height=Math.max(12,origin.height*scaleY);
+          item.width=Math.max(12,origin.width*Math.abs(scaleX));
+          item.height=Math.max(12,origin.height*Math.abs(scaleY));
         }
       }
     } else {
@@ -684,10 +693,21 @@ const init = () => {
     selectedIds.clear(); selectedId=null; saveHistory(); renderAll();
   }
   const duplicateSelected = () => {
-    const item=selected();
-    if(!item || item.locked) return;
-    const copy={...item,x:item.x+24,y:item.y+24,name:(item.name || labelFor(item))+" のコピー"};
-    addItem(copy);
+    const originals=items.filter(item=>selectedIds.has(item.id));
+    if(!originals.length || originals.some(item=>item.locked)) return;
+    const groupIds=new Map();
+    const copies=originals.map(item=>{
+      const copy={...item,id:makeId(),x:item.x+24,y:item.y+24,name:(item.name || labelFor(item))+" のコピー"};
+      if(item.groupId) {
+        if(!groupIds.has(item.groupId)) groupIds.set(item.groupId,"group-"+nextId++);
+        copy.groupId=groupIds.get(item.groupId);
+      }
+      return copy;
+    });
+    items.push(...copies);
+    selectedIds=new Set(copies.map(item=>item.id));
+    selectedId=copies[0].id;
+    saveHistory(); renderAll();
   };
   document.addEventListener("keydown",event=>{
     if (isEditingField(event.target)) return;
@@ -804,6 +824,8 @@ const init = () => {
 
   cleanup=()=>{
     controller.abort();
+    closeContextMenu();
+    contextMenu.remove();
     unregisterBeforeEach?.();
     unregisterBeforeEach=null;
     window.removeEventListener("beforeunload", beforeUnload);
