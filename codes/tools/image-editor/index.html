@@ -85,8 +85,13 @@
                   </div>
                 </details>
                 <button id="editor-reset" class="nostyle editor-icon-action" type="button" aria-label="リセット" title="リセット"><i data-lucide="rotate-ccw"></i></button>
-                <button id="editor-export" type="button" class="editor-primary"><i data-lucide="download"></i><span>書き出す</span></button>
-                <button id="editor-export-svg" type="button" class="editor-primary" title="SVG形式で書き出す"><i data-lucide="file-code-2"></i><span>SVG</span></button>
+                <div class="editor-export-menu">
+                  <button id="editor-export" type="button" class="editor-primary" aria-haspopup="true" aria-expanded="false" aria-controls="editor-export-options"><i data-lucide="download"></i><span>書き出す</span><i data-lucide="chevron-down"></i></button>
+                  <div id="editor-export-options" class="editor-export-options" hidden>
+                    <button id="editor-export-png" type="button"><i data-lucide="image"></i><span>PNG形式</span></button>
+                    <button id="editor-export-svg" type="button"><i data-lucide="file-code-2"></i><span>SVG形式</span></button>
+                  </div>
+                </div>
                 
                 <button id="editor-apply" type="button" class="editor-primary" hidden><i data-lucide="check"></i> 元のツールに適用</button>
               </div>
