@@ -498,6 +498,10 @@ const init = () => {
 
   const updateProperties = () => {
     const item = selected();
+    const selectedTextItems = [...selectedIds]
+      .map(id => items.find(layer => layer.id === id))
+      .filter(layer => layer?.type === "text" && !layer.locked);
+    const textItem = item?.type === "text" ? item : selectedTextItems[0] || null;
     $id("delete-item").disabled = !selectedIds.size || [...selectedIds].every(id => items.find(layer => layer.id === id)?.locked);
     $id("group-items").disabled = selectedIds.size < 2 || [...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
     $id("ungroup-items").disabled = ![...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
@@ -505,8 +509,8 @@ const init = () => {
     $id("item-properties").hidden = !item;
     $id("property-name").disabled = !item || item.locked;
     $id("property-text").disabled = !item || item.type !== "text" || item.locked;
-    $id("property-bold").disabled = !item || item.type !== "text" || item.locked;
-    $id("property-italic").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-bold").disabled = selectedTextItems.length === 0;
+    $id("property-italic").disabled = selectedTextItems.length === 0;
     $id("property-color").disabled = !item || item.type === "image" || item.locked;
     $id("property-background-color").disabled = !item || item.type !== "text" || item.locked || !item.backgroundEnabled;
     $id("property-background-enabled").disabled = !item || item.type !== "text" || item.locked;
@@ -521,8 +525,8 @@ const init = () => {
     if (!item) return;
     $id("property-name").value = item.name || "";
     $id("property-text").value = item.type === "text" ? item.text : "";
-    $id("property-bold").checked = !!item.bold;
-    $id("property-italic").checked = !!item.italic;
+    $id("property-bold").checked = !!textItem?.bold;
+    $id("property-italic").checked = !!textItem?.italic;
     $id("property-color").value = item.color || "#16845b";
     $id("property-background-color").value = item.backgroundColor || "#ffffff";
     $id("property-background-enabled").checked = !!item.backgroundEnabled;
@@ -1109,9 +1113,11 @@ const init = () => {
   bindProperty("property-text","text");
   for (const [id,property] of [["property-bold","bold"],["property-italic","italic"]]) {
     $id(id).addEventListener("change",event=>{
-      const item=selected();
-      if(!item || item.type!=="text" || item.locked) return;
-      item[property]=event.target.checked;
+      const targets=[...selectedIds]
+        .map(selectedId=>items.find(layer=>layer.id===selectedId))
+        .filter(layer=>layer?.type==="text" && !layer.locked);
+      if(!targets.length) return;
+      for(const target of targets) target[property]=event.target.checked;
       saveHistory();
       renderAll();
     },{signal});
