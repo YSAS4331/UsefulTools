@@ -747,7 +747,11 @@ class Side extends HTMLElement {
   }
 
   onTouchStart(e) {
-    if (!this.mediaQuery.matches || e.touches.length !== 1) return;
+    if (
+      this.getAttribute('data-sidebar-swipe') === 'false' ||
+      !this.mediaQuery.matches ||
+      e.touches.length !== 1
+    ) return;
 
     const touch = e.touches[0];
 
