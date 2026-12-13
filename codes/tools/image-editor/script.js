@@ -206,7 +206,16 @@ const init = () => {
         for (const child of children) await walk(child,style,nestedGroup);
         return;
       }
-      const fill = parseSvgColor(style.fill || "#16845b");
+      const fillValue=style.fill || "#000000";
+      const gradientMatch=/^url\\(#([^)]*)\\)$/.exec(fillValue);
+      const gradientNode=gradientMatch ? svg.querySelector(`linearGradient[id="${CSS.escape(gradientMatch[1])}"]`) : null;
+      const gradientStops=gradientNode ? [...gradientNode.querySelectorAll("stop")].slice(0,2) : [];
+      const gradient=gradientStops.length===2 ? {
+        enabled:true,
+        color:gradientStops[1].getAttribute("stop-color") || "#ffffff",
+        angle:(()=>{const x1=parseFloat(gradientNode.getAttribute("x1"))||0,y1=parseFloat(gradientNode.getAttribute("y1"))||0,x2=parseFloat(gradientNode.getAttribute("x2"))||1,y2=parseFloat(gradientNode.getAttribute("y2"))||0;return Math.round(Math.atan2(y2-y1,x2-x1)*180/Math.PI);})()
+      } : null;
+      const fill=parseSvgColor(gradientMatch ? (gradientStops[0]?.getAttribute("stop-color") || "#000000") : fillValue);
       const stroke = parseSvgColor(style.stroke);
       const opacity = Math.max(0,Math.min(1,Number(style.opacity ?? 1) || 0));
       if (tag === "image") {
@@ -227,7 +236,7 @@ const init = () => {
         const anchor = style["text-anchor"];
         ctx.save(); ctx.font = `${style["font-weight"] || 400} ${fontSize*scaleY}px ${style["font-family"] || "sans-serif"}`;
         const measured = ctx.measureText(text).width; ctx.restore();
-        imported.push({type:"text",name:text.slice(0,32),text,x:(x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:(y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,groupId});
+        imported.push({type:"text",name:text.slice(0,32),text,x:(x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:(y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,gradient,groupId});
         return;
       }
       const allowed = ["rect","circle","ellipse","line","polygon","polyline","path"];
@@ -258,8 +267,8 @@ const init = () => {
         else if(tag==="circle"||tag==="ellipse"){const rx=tag==="circle"?(Number(element.getAttribute("r"))||0):(Number(element.getAttribute("rx"))||0),ry=tag==="circle"?rx:(Number(element.getAttribute("ry"))||0);box={x:(Number(element.getAttribute("cx"))||0)-rx,y:(Number(element.getAttribute("cy"))||0)-ry,width:rx*2,height:ry*2};}
         else return;
       }
-      if(!(box.width>0&&box.height>0)) return;
-      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:(box.x-originX)*scaleX,y:(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
+      if(!(box.width>=0&&box.height>=0) || (box.width===0&&box.height===0)) return;\n      box.width=Math.max(1,box.width); box.height=Math.max(1,box.height);
+      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:(box.x-originX)*scaleX,y:(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,gradient,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
     };
     const rootStyle=svgStyle(svg);\n    for(const child of svg.children) await walk(child,rootStyle);
     if(!imported.length) throw new Error("No supported SVG elements");
