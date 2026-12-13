@@ -196,19 +196,28 @@ const init = () => {
       try { box = clone.getBBox(); } finally { probe.remove(); }
       return {x:box.x,y:box.y,width:box.width,height:box.height};
     };
-    const walk = (element, inherited = {}, groupId = null) => {
+    const walk = async (element, inherited = {}, groupId = null) => {
       const tag = element.localName;
       if (["script","foreignObject","style","defs","title","desc","metadata","clipPath","mask","filter"].includes(tag)) return;
       const style = svgStyle(element,inherited);
       if (tag === "g") {
         const children = [...element.children].filter(child => !["title","desc"].includes(child.localName));
         const nestedGroup = children.length > 1 ? "svg-group-" + (++groupCounter) : groupId;
-        for (const child of children) walk(child,style,nestedGroup);
+        for (const child of children) await walk(child,style,nestedGroup);
         return;
       }
       const fill = parseSvgColor(style.fill || "#16845b");
       const stroke = parseSvgColor(style.stroke);
       const opacity = Math.max(0,Math.min(1,Number(style.opacity ?? 1) || 0));
+      if (tag === "image") {
+        const href=element.getAttribute("href") || element.getAttribute("xlink:href") || element.getAttributeNS("http://www.w3.org/1999/xlink","href");
+        if(!href || !href.startsWith("data:image/")) return;
+        const image=await getImage(href);
+        const x=parseFloat(element.getAttribute("x"))||0,y=parseFloat(element.getAttribute("y"))||0;
+        const w=parseFloat(element.getAttribute("width"))||image.width,h=parseFloat(element.getAttribute("height"))||image.height;
+        imported.push({type:"image",name:element.getAttribute("id")||"SVG画像",src:href,image,x:(x-originX)*scaleX,y:(y-originY)*scaleY,width:w*scaleX,height:h*scaleY,opacity,groupId});
+        return;
+      }
       if (tag === "text") {
         const fontSize = Math.max(1,parseFloat(style["font-size"]) || 16);
         const x = parseFloat(element.getAttribute("x")) || 0;
@@ -252,7 +261,7 @@ const init = () => {
       if(!(box.width>0&&box.height>0)) return;
       imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:(box.x-originX)*scaleX,y:(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
     };
-    for(const child of svg.children) walk(child);
+    const rootStyle=svgStyle(svg);\n    for(const child of svg.children) await walk(child,rootStyle);
     if(!imported.length) throw new Error("No supported SVG elements");
     const groups=new Map();
     for(const item of imported){
