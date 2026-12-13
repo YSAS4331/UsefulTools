@@ -116,6 +116,7 @@
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 .editor-tool-button:disabled { opacity: .35; cursor: not-allowed; }
+.editor-tool-button.is-active { color: var(--accent); background: color-mix(in srgb,var(--accent) 10%,transparent); }
 .editor-danger-tool:hover:not(:disabled) { color: #d14b4b; }
 .editor-tool-separator { height: 1px; margin: 0 .35rem; background: var(--editor-line); }
 .editor-toolbar-foot {
