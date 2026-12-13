@@ -222,10 +222,13 @@ const init = () => {
   }
 
   const setting = $("#tool-settings, #page-settings");
+  const sidebar = $("app-sidebar");
+  let sidebarSwipe = true;
 
   if (setting) {
     try {
       const json = JSON.parse(setting.textContent);
+      sidebarSwipe = json["sidebar-swipe"] !== false;
 
       if (json["tool-fullscreen"]) {
         const cleanup = createUI.fullscreen(buttons);
@@ -235,6 +238,9 @@ const init = () => {
       console.warn("ページ設定の読み込みに失敗しました。", error);
     }
   }
+
+  sidebar?.setAttribute("data-sidebar-swipe", String(sidebarSwipe));
+  cleanups.push(() => sidebar?.setAttribute("data-sidebar-swipe", "true"));
 
   activeCleanup = () => {
     favoriteUnsubscribe?.();
