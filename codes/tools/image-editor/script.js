@@ -24,6 +24,7 @@ const init = () => {
   }, {signal});
   const items = [];
   const imageCache = new Map();
+  let backgroundColor = "#ffffff";
   let selectedId = null;
   let selectedIds = new Set();
   let nextId = 1;
@@ -75,7 +76,7 @@ const init = () => {
   const makeId = () => "layer-" + nextId++;
   const labelFor = item => item.name || ({image:"画像",text:"テキスト",rect:"長方形"}[item.type] || "レイヤー");
   const snapshot = () => ({
-    version:1, width:W, height:H, background:"#ffffff",
+    version:1, width:W, height:H, background:backgroundColor,
     layers:items.map(({image,...item}) => ({...item}))
   });
 
@@ -97,6 +98,8 @@ const init = () => {
     if (index < 0 || index >= history.length) return;
     applyingHistory = true;
     const data = JSON.parse(history[index]);
+    backgroundColor = data.background || "#ffffff";
+    $id("background-color").value = backgroundColor;
     items.length = 0;
     for (const layer of data.layers || []) {
       const item = {...layer};
@@ -133,6 +136,17 @@ const init = () => {
     return {x:item.x,y:item.y,width:item.width,height:item.height};
   };
 
+  const itemFill = (item,b) => {
+    if (!item.gradient?.enabled) return item.color || "#16845b";
+    const angle=(Number(item.gradient.angle)||0)*Math.PI/180;
+    const cx=b.width/2,cy=b.height/2;
+    const dx=Math.cos(angle)*b.width/2,dy=Math.sin(angle)*b.height/2;
+    const gradient=ctx.createLinearGradient(cx-dx,cy-dy,cx+dx,cy+dy);
+    gradient.addColorStop(0,item.color || "#16845b");
+    gradient.addColorStop(1,item.gradient.color || "#ffffff");
+    return gradient;
+  };
+
   const drawItem = item => {
     if (!item.visible) return;
     const b = bounds(item);
@@ -143,10 +157,10 @@ const init = () => {
     if (item.type === "text") {
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       ctx.textBaseline = "top";
-      ctx.fillStyle = item.color || "#17212b";
+      ctx.fillStyle = itemFill(item,b);
       if (inlineTextEditor?.item !== item) ctx.fillText(item.text || "",0,0);
     } else if (item.type === "rect") {
-      ctx.fillStyle = item.color || "#16845b";
+      ctx.fillStyle = itemFill(item,b);
       ctx.fillRect(0,0,b.width,b.height);
     } else if (item.type === "image" && item.image) {
       ctx.drawImage(item.image,0,0,b.width,b.height);
@@ -174,7 +188,7 @@ const init = () => {
 
   const draw = () => {
     ctx.clearRect(0,0,W,H);
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = backgroundColor;
     ctx.fillRect(0,0,W,H);
     for (const item of items) drawItem(item);
 
@@ -270,12 +284,19 @@ const init = () => {
     $id("property-name").disabled = !item || item.locked;
     $id("property-text").disabled = !item || item.type !== "text" || item.locked;
     $id("property-color").disabled = !item || item.type === "image" || item.locked;
+    $id("property-gradient").disabled = !item || item.type === "image" || item.locked;
+    $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
+    $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
     $id("property-size").disabled = !item || item.type !== "text" || item.locked;
     $id("property-opacity").disabled = !item || item.locked;
     if (!item) return;
     $id("property-name").value = item.name || "";
     $id("property-text").value = item.type === "text" ? item.text : "";
     $id("property-color").value = item.color || "#16845b";
+    $id("property-gradient").checked = !!item.gradient?.enabled;
+    $id("property-gradient-color").value = item.gradient?.color || "#ffffff";
+    $id("property-gradient-angle").value = item.gradient?.angle ?? 0;
+    $id("property-gradient-angle-value").textContent = `${item.gradient?.angle ?? 0}°`;
     $id("property-size").value = item.size || 48;
     $id("property-opacity").value = Math.round((item.opacity ?? 1)*100);
   };
@@ -671,6 +692,27 @@ const init = () => {
   bindProperty("property-name","name");
   bindProperty("property-text","text");
   bindProperty("property-color","color");
+  $id("property-gradient").addEventListener("change",event=>{
+    const item=selected(); if(!item || item.locked || item.type==="image") return;
+    item.gradient={...(item.gradient||{}),enabled:event.target.checked,color:item.gradient?.color||"#ffffff",angle:item.gradient?.angle??0};
+    saveHistory(); renderAll();
+  },{signal});
+  $id("property-gradient-color").addEventListener("input",event=>{
+    const item=selected(); if(!item || item.locked || !item.gradient?.enabled) return;
+    item.gradient.color=event.target.value; draw();
+  },{signal});
+  $id("property-gradient-color").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-gradient-angle").addEventListener("input",event=>{
+    const item=selected(); if(!item || item.locked || !item.gradient?.enabled) return;
+    item.gradient.angle=Number(event.target.value);
+    $id("property-gradient-angle-value").textContent=`${item.gradient.angle}°`;
+    draw();
+  },{signal});
+  $id("property-gradient-angle").addEventListener("change",()=>saveHistory(),{signal});
+  $id("background-color").addEventListener("input",event=>{
+    backgroundColor=event.target.value; draw();
+  },{signal});
+  $id("background-color").addEventListener("change",()=>{saveHistory();renderAll();},{signal});
   bindProperty("property-size","size",Number);
   bindProperty("property-opacity","opacity",value=>Number(value)/100);
 
@@ -719,6 +761,13 @@ const init = () => {
     if (isEditingField(event.target)) return;
     const key=event.key.toLowerCase();
     const command=event.ctrlKey||event.metaKey;
+    if (command && key==="a") {
+      event.preventDefault();
+      selectedIds=new Set(items.filter(item=>item.visible).map(item=>item.id));
+      selectedId=[...selectedIds].at(-1) ?? null;
+      renderAll();
+      return;
+    }
     if (command && key==="z") {
       event.preventDefault();
       restore(event.shiftKey?historyIndex+1:historyIndex-1);
@@ -785,6 +834,8 @@ const init = () => {
   const loadDocument=async documentData=>{
     if(!documentData?.layers) return false;
     items.length=0;
+    backgroundColor=documentData.background || "#ffffff";
+    $id("background-color").value=backgroundColor;
     for(const layer of documentData.layers){
       const item={...layer};
       if(item.src) item.image=await getImage(item.src);
