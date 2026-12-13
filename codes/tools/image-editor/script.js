@@ -1195,18 +1195,17 @@ const init = () => {
       ? `選択中の文字: '${chosen}' - (${item.name||"テキスト"})`
       : `選択中の文字: なし - (${item.name||"テキスト"})（書式はレイヤー全体に適用）`;
   };
-  const applyTextFormatting=(property,value)=>{
-    const item=selected();
+  const applyTextFormatting=(property,value,field=textField,target=selected())=>{
+    const item=target;
     if(!item || item.type!=="text" || item.locked) return;
-    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
-    if(item.type==="text") {
-      if(start<end) splitTextRuns(item,start,end,{[property]:value});
-      else { item[property]=value; splitTextRuns(item,0,item.text.length,{[property]:value}); }
-    } else item[property]=value;
+    const start=field.selectionStart||0,end=field.selectionEnd||0;
+    if(start<end) splitTextRuns(item,start,end,{[property]:value});
+    else { item[property]=value; splitTextRuns(item,0,item.text.length,{[property]:value}); }
     saveHistory();renderAll();
-    textField.focus();
-    textField.setSelectionRange(start,end);
+    field.focus();
+    field.setSelectionRange(start,end);
     updateTextSelectionInfo();
+    updateProperties();
   };
   ["select","keyup","mouseup","click","input"].forEach(type=>textField.addEventListener(type,updateProperties,{signal}));
   bindProperty("property-text","text");
@@ -1418,9 +1417,29 @@ const init = () => {
     }
   },{signal});
   document.addEventListener("keydown",event=>{
-    if (isEditingField(event.target)) return;
     const key=event.key.toLowerCase();
     const command=event.ctrlKey||event.metaKey;
+    const activeTextField=event.target===$id("property-text") ? $id("property-text")
+      : inlineTextEditor?.element===event.target ? inlineTextEditor.element : null;
+    if(command && activeTextField && (key==="b" || key==="i")) {
+      event.preventDefault();
+      event.stopPropagation();
+      const item=inlineTextEditor?.element===activeTextField?inlineTextEditor.item:selected();
+      const start=activeTextField.selectionStart||0,end=activeTextField.selectionEnd||0;
+      const property=key==="b"?"bold":"italic";
+      let current=!!item?.[property];
+      if(start<end) {
+        let offset=0;
+        for(const run of textRuns(item||{})) {
+          const runEnd=offset+String(run.text??"").length;
+          if(start<runEnd && end>offset) {current=run[property]===undefined?!!item?.[property]:!!run[property];break;}
+          offset=runEnd;
+        }
+      }
+      applyTextFormatting(property,!current,activeTextField,item);
+      return;
+    }
+    if (isEditingField(event.target)) return;
     if (command && key==="a") {
       event.preventDefault();
       selectedIds=new Set(items.filter(item=>item.visible).map(item=>item.id));
