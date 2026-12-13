@@ -679,10 +679,15 @@ const init = () => {
         if (previous && JSON.stringify(Object.fromEntries(Object.entries(previous).filter(([key])=>key!=="text"))) === JSON.stringify(style)) previous.text += value;
         else runs.push({...style,text:value});
       };
+      const appendNewline = style => {
+        if (!runs.length || !runs.at(-1).text.endsWith("\n")) append("\n",style);
+      };
       const walk = (node, inherited = {}) => {
         if (node.nodeType === Node.TEXT_NODE) { append(node.nodeValue,inherited); return; }
         if (node.nodeType !== Node.ELEMENT_NODE) return;
-        if (node.tagName === "BR") { append("\n",inherited); return; }
+        if (node.tagName === "BR") { appendNewline(inherited); return; }
+        const isBlock = ["DIV","P"].includes(node.tagName);
+        if (isBlock && runs.length) appendNewline(inherited);
         const style = {...inherited};
         if (node.dataset?.color) style.color = node.dataset.color;
         if (node.dataset?.gradient) { try { style.gradient = JSON.parse(node.dataset.gradient); } catch {} }
@@ -691,7 +696,6 @@ const init = () => {
         if (node.dataset?.italic !== undefined) style.italic = node.dataset.italic === "true";
         else if (["I","EM"].includes(node.tagName) || node.style.fontStyle === "italic") style.italic = true;
         for (const child of node.childNodes) walk(child,style);
-        if (["DIV","P"].includes(node.tagName) && node.nextSibling) append("\n",inherited);
       };
       for (const child of editor.childNodes) walk(child,{});
       item.runs = runs.length ? runs : [{text:""}];
