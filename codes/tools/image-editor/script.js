@@ -485,9 +485,38 @@ const init = () => {
   }, {capture:true,signal});
 
 
+  const getSelectionBounds = ids => {
+    const selectedItems = items.filter(item => ids.has(item.id) && item.visible);
+    if (!selectedItems.length) return null;
+    const rects = selectedItems.map(bounds);
+    const left = Math.min(...rects.map(rect => rect.x));
+    const top = Math.min(...rects.map(rect => rect.y));
+    const right = Math.max(...rects.map(rect => rect.x + rect.width));
+    const bottom = Math.max(...rects.map(rect => rect.y + rect.height));
+    return {x:left,y:top,width:right-left,height:bottom-top};
+  };
+
   canvas.addEventListener("pointerdown",event => {
     if (event.button !== 0) return;
     const point=toPoint(event), hit=hitTest(point), active=selected();
+    const selectedItems = [...selectedIds].map(id => items.find(item => item.id === id)).filter(Boolean);
+    const selectionBounds = selectedIds.size > 1 ? getSelectionBounds(selectedIds) : null;
+    if (!event.shiftKey && selectedItems.length > 1 && selectionBounds &&
+        Math.abs(point.x-(selectionBounds.x+selectionBounds.width))<16 &&
+        Math.abs(point.y-(selectionBounds.y+selectionBounds.height))<16 &&
+        selectedItems.some(item => !item.locked)) {
+      const origins = selectedItems.filter(item => !item.locked).map(item => ({
+        id:item.id,x:item.x,y:item.y,width:item.width,height:item.height,size:item.size,
+        bounds:bounds(item)
+      }));
+      gesture = {
+        kind:"resize-group",startX:point.x,startY:point.y,
+        bounds:selectionBounds,origins,
+        aspectRatio:selectionBounds.width / Math.max(1,selectionBounds.height)
+      };
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
     if (hit && active && hit.id === active.id && !event.shiftKey && selectedIds.size <= 1 && !active.locked) {
       const b=bounds(active);
       if (Math.abs(point.x-(b.x+b.width))<16 && Math.abs(point.y-(b.y+b.height))<16) {
@@ -536,6 +565,27 @@ const init = () => {
       for (const origin of gesture.origins) {
         const item=items.find(layer=>layer.id===origin.id);
         if (item) { item.x=origin.x+dx; item.y=origin.y+dy; }
+      }
+    } else if (gesture.kind==="resize-group") {
+      const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      let scaleX=Math.max(0.02,(gesture.bounds.width+dx)/Math.max(1,gesture.bounds.width));
+      let scaleY=Math.max(0.02,(gesture.bounds.height+dy)/Math.max(1,gesture.bounds.height));
+      const preserveAspectRatio=event.shiftKey?!preserveAspectRatioByDefault:preserveAspectRatioByDefault;
+      if (preserveAspectRatio) {
+        const scale=Math.abs(dx/Math.max(1,gesture.bounds.width)) >= Math.abs(dy/Math.max(1,gesture.bounds.height)) ? scaleX : scaleY;
+        scaleX=scaleY=scale;
+      }
+      for (const origin of gesture.origins) {
+        const item=items.find(layer=>layer.id===origin.id);
+        if (!item) continue;
+        item.x=gesture.bounds.x+(origin.x-gesture.bounds.x)*scaleX;
+        item.y=gesture.bounds.y+(origin.y-gesture.bounds.y)*scaleY;
+        if (item.type==="text") {
+          item.size=Math.max(12,Math.min(180,origin.size*(preserveAspectRatio?scaleY:(scaleX+scaleY)/2)));
+        } else {
+          item.width=Math.max(12,origin.width*scaleX);
+          item.height=Math.max(12,origin.height*scaleY);
+        }
       }
     } else {
       const item=items.find(layer=>layer.id===gesture.id);
