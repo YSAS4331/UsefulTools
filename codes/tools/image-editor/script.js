@@ -1226,10 +1226,32 @@ const init = () => {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${gradients.join("")}</defs><rect width="100%" height="100%" fill="${escapeXml(backgroundColor)}"/>${content}</svg>`;
   };
+  const exportMenu=$id("editor-export-options");
+  const exportTrigger=$id("editor-export");
+  const closeExportMenu=()=>{
+    exportMenu.hidden=true;
+    exportTrigger.setAttribute("aria-expanded","false");
+  };
+  exportTrigger.addEventListener("click",()=>{
+    const open=exportMenu.hidden;
+    exportMenu.hidden=!open;
+    exportTrigger.setAttribute("aria-expanded",String(open));
+  },{signal});
+  document.addEventListener("pointerdown",event=>{
+    if(!event.target.closest(".editor-export-menu")) closeExportMenu();
+  },{signal});
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape" && !exportMenu.hidden){
+      closeExportMenu();
+      exportTrigger.focus();
+    }
+  },{signal});
+
   $id("editor-export-svg").addEventListener("click",()=>{
     const url=URL.createObjectURL(new Blob([exportSvg()],{type:"image/svg+xml;charset=utf-8"}));
     const link=document.createElement("a");link.download="image.svg";link.href=url;link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);setStatus("SVGを書き出しました");
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    closeExportMenu();setStatus("SVGを書き出しました");
   },{signal});
 
   const exportPng=()=>{
@@ -1239,10 +1261,10 @@ const init = () => {
     selectedId=old; draw();
     return data;
   };
-  $id("editor-export").addEventListener("click",()=>{
+  $id("editor-export-png").addEventListener("click",()=>{
     const link=document.createElement("a");
     link.download="image.png"; link.href=exportPng(); link.click();
-    setStatus("PNGを書き出しました");
+    closeExportMenu();setStatus("PNGを書き出しました");
   },{signal});
   $id("editor-apply").addEventListener("click",()=>{
     if(!handoff?.returnTo || !storage) return;
