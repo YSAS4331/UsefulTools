@@ -367,6 +367,7 @@ const init = () => {
 
 
   canvas.addEventListener("pointerdown",event => {
+    if (event.button !== 0) return;
     const point=toPoint(event);
     const item=selected();
     if (item && !item.locked) {
