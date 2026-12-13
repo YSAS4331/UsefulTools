@@ -14,10 +14,14 @@ const init = () => {
   const controller = new AbortController();
   const {signal} = controller;
   const W = canvas.width, H = canvas.height;
-  const settingsElement = $("#tool-settings, #page-settings");
-  let toolSettings = {};
-  try { toolSettings = JSON.parse(settingsElement?.textContent || "{}"); } catch {}
-  const preserveAspectRatioByDefault = toolSettings["preserve-aspect-ratio"] !== false;
+  const savedSettings = storage?.get("imageEditor:settings") || {};
+  let preserveAspectRatioByDefault = savedSettings.preserveAspectRatio !== false;
+  const aspectRatioSetting = $id("setting-preserve-aspect-ratio");
+  aspectRatioSetting.checked = preserveAspectRatioByDefault;
+  aspectRatioSetting.addEventListener("change", () => {
+    preserveAspectRatioByDefault = aspectRatioSetting.checked;
+    storage?.set("imageEditor:settings", {preserveAspectRatio: preserveAspectRatioByDefault});
+  }, {signal});
   const items = [];
   const imageCache = new Map();
   let selectedId = null;
