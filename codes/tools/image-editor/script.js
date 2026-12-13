@@ -349,13 +349,11 @@ const init = () => {
         ctx.restore();
       }
       if(item.stroke){
-        ctx.save();
-        ctx.scale(scaleX,scaleY);
-        ctx.translate(-base.x,-base.y);
+        const transformedPath=new Path2D();
+        transformedPath.addPath(path,new DOMMatrix([scaleX,0,0,scaleY,-base.x*scaleX,-base.y*scaleY]));
         ctx.strokeStyle=item.stroke;
         ctx.lineWidth=item.strokeWidth||1;
-        ctx.stroke(path);
-        ctx.restore();
+        ctx.stroke(transformedPath);
       }
     } else if (item.type === "image" && item.image) {
       ctx.drawImage(item.image,0,0,b.width,b.height);
@@ -1353,7 +1351,7 @@ const init = () => {
       }
       if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}"${stroke} ${common}/>`;
       if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}"${stroke} ${common}/>`;
-      if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}"`:""}/></g>`;}
+      if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}" vector-effect="non-scaling-stroke"`:""}/></g>`;}
       if(item.type==="image"&&item.src) return `<image x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" href="${escapeXml(item.src)}" opacity="${opacity}"${group}${transform}/>`;
       return "";
     }).join("");
