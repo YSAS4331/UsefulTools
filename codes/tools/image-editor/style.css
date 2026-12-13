@@ -499,3 +499,50 @@
 
 /* Respect conditional visibility for editor actions (the button rule above sets display). */
 #tool.image-editor button[hidden] { display: none !important; }
+
+
+/* Refined controls: quiet hover, no physical press animation. */
+#tool.image-editor .editor-action-group button,
+#tool.image-editor .editor-settings > summary,
+#tool.image-editor .editor-tool-button,
+#tool.image-editor .layer-select,
+#tool.image-editor .layer-action {
+  transition: color 120ms ease, background-color 120ms ease, opacity 120ms ease;
+  transform: none !important;
+  box-shadow: none !important;
+}
+#tool.image-editor .editor-action-group button:active,
+#tool.image-editor .editor-settings > summary:active,
+#tool.image-editor .editor-tool-button:active,
+#tool.image-editor .layer-select:active,
+#tool.image-editor .layer-action:active {
+  transform: none !important;
+  filter: none !important;
+}
+#tool.image-editor .editor-action-group button:hover:not(:disabled),
+#tool.image-editor .editor-settings > summary:hover,
+#tool.image-editor .editor-tool-button:hover:not(:disabled),
+#tool.image-editor .layer-action:hover {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-primary);
+}
+#tool.image-editor .editor-action-group button.editor-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 92%, #000);
+  color: #fff;
+}
+#tool.image-editor .editor-panel-toggle[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent);
+}
+#tool.image-editor .editor-panel-toggle[aria-selected="false"] {
+  background: transparent;
+  color: var(--text-secondary);
+}
+#tool.image-editor .editor-panel-toggle[aria-selected="false"]:hover {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-primary);
+}
+#tool.image-editor .layer-row.is-selected {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--editor-line));
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
+}
