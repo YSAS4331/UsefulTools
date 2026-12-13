@@ -22,8 +22,9 @@ body,html {
 main {
   flex: 1;
   width: 0;
+  min-width: 0;
   min-height: 100%;
-  padding: 2rem;
+  padding: 2rem clamp(2.5rem, 4vw, 4rem);
   overflow-y: auto;
   background: var(--bg);
 }
