@@ -970,20 +970,6 @@ const init = () => {
     selectedId=old; draw();
     return data;
   };
-  const exportButton = $id("editor-export");
-  const toolbar = $id("editor-body").querySelector(".editor-toolbar");
-  const toolbarFoot = document.createElement("div");
-  toolbarFoot.className = "editor-toolbar-foot";
-  toolbarFoot.append(exportButton);
-  const exportHome = document.createComment(" export action desktop position ");
-  exportButton.parentNode.insertBefore(exportHome, exportButton);
-  const exportMedia = window.matchMedia("(max-width: 620px)");
-  const placeExportButton = () => {
-    if (exportMedia.matches) toolbar.append(toolbarFoot);
-    else exportHome.parentNode?.insertBefore(exportButton, exportHome.nextSibling);
-  };
-  placeExportButton();
-  exportMedia.addEventListener("change", placeExportButton, {signal});
   $id("editor-export").addEventListener("click",()=>{
     const link=document.createElement("a");
     link.download="image.png"; link.href=exportPng(); link.click();
