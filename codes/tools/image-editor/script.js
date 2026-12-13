@@ -14,6 +14,10 @@ const init = () => {
   const controller = new AbortController();
   const {signal} = controller;
   const W = canvas.width, H = canvas.height;
+  const settingsElement = $("#tool-settings, #page-settings");
+  let toolSettings = {};
+  try { toolSettings = JSON.parse(settingsElement?.textContent || "{}"); } catch {}
+  const preserveAspectRatioByDefault = toolSettings["preserve-aspect-ratio"] !== false;
   const items = [];
   const imageCache = new Map();
   let selectedId = null;
@@ -214,7 +218,8 @@ const init = () => {
     if (item && !item.locked) {
       const b=bounds(item);
       if (Math.abs(point.x-(b.x+b.width))<16 && Math.abs(point.y-(b.y+b.height))<16) {
-        gesture={kind:"resize",id:item.id,startX:point.x,startY:point.y,width:item.width || b.width,height:item.height || b.height,size:item.size};
+        const width=item.width || b.width, height=item.height || b.height;
+        gesture={kind:"resize",id:item.id,startX:point.x,startY:point.y,width,height,aspectRatio:width/height,size:item.size};
         canvas.setPointerCapture(event.pointerId);
         return;
       }
@@ -232,14 +237,26 @@ const init = () => {
     if (!item) return;
     const point=toPoint(event);
     if (gesture.kind==="move") {
-      item.x=Math.max(0,Math.min(W-12,point.x-gesture.dx));
-      item.y=Math.max(0,Math.min(H-12,point.y-gesture.dy));
+      item.x=point.x-gesture.dx;
+      item.y=point.y-gesture.dy;
     } else {
       const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
       if (item.type==="text") item.size=Math.max(12,Math.min(180,gesture.size+dy*.35));
       else {
-        item.width=Math.max(12,Math.min(W-item.x,gesture.width+dx));
-        item.height=Math.max(12,Math.min(H-item.y,gesture.height+dy));
+        const width=Math.max(12,gesture.width+dx);
+        const height=Math.max(12,gesture.height+dy);
+        if (event.shiftKey ? false : preserveAspectRatioByDefault) {
+          if (Math.abs(dx/gesture.width) >= Math.abs(dy/gesture.height)) {
+            item.width=width;
+            item.height=Math.max(12,width/gesture.aspectRatio);
+          } else {
+            item.height=height;
+            item.width=Math.max(12,height*gesture.aspectRatio);
+          }
+        } else {
+          item.width=width;
+          item.height=height;
+        }
       }
     }
     gesture.changed=true;
