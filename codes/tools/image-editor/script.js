@@ -296,17 +296,62 @@ const init = () => {
 
   const textFontWeight = item => item.bold ? 700 : (item.weight || 400);
   const textFontStyle = item => item.italic ? "italic" : "normal";
+  const textRuns = item => Array.isArray(item.runs) && item.runs.length
+    ? item.runs
+    : [{text:item.text || ""}];
+  const textLines = item => {
+    const lines = [[]];
+    for (const run of textRuns(item)) {
+      const parts = String(run.text ?? "").split("\\n");
+      parts.forEach((part,index) => {
+        if (part) lines.at(-1).push({...run,text:part});
+        if (index < parts.length - 1) lines.push([]);
+      });
+    }
+    return lines;
+  };
+  const runFont = (item,run) => `${run.italic ?? item.italic ? "italic" : "normal"} ${run.bold === undefined ? textFontWeight(item) : (run.bold ? 700 : 400)} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
   const textLayout = item => {
-    ctx.font = `${textFontStyle(item)} ${textFontWeight(item)} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
-    const metrics = ctx.measureText(item.text || " ");
-    const ascent = metrics.fontBoundingBoxAscent || metrics.actualBoundingBoxAscent || item.size * .8;
-    const descent = metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent || item.size * .2;
-    return {
-      width: Math.max(24, metrics.width),
-      height: Math.max(1, ascent + descent),
-      ascent,
-      descent
-    };
+    const lines = textLines(item);
+    let width = 24;
+    let ascent = item.size * .8, descent = item.size * .2;
+    for (const line of lines) {
+      let lineWidth = 0;
+      for (const run of line) {
+        ctx.font = runFont(item,run);
+        const metrics = ctx.measureText(run.text || " ");
+        lineWidth += metrics.width;
+        ascent = Math.max(ascent,metrics.fontBoundingBoxAscent || metrics.actualBoundingBoxAscent || item.size*.8);
+        descent = Math.max(descent,metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent || item.size*.2);
+      }
+      width = Math.max(width,lineWidth);
+    }
+    const lineHeight = Math.max(item.size * 1.2,ascent + descent);
+    return {width,height:Math.max(lineHeight,lines.length*lineHeight),ascent,descent,lineHeight,lines};
+  };
+  const splitTextRuns = (item,start,end,style) => {
+    const source = textRuns(item), output = [];
+    let offset = 0;
+    for (const run of source) {
+      const value = String(run.text ?? ""), runStart = offset, runEnd = offset + value.length;
+      const cuts = [0,Math.max(0,Math.min(value.length,start-runStart)),Math.max(0,Math.min(value.length,end-runStart)),value.length]
+        .sort((a,b)=>a-b).filter((value,index,array)=>index===0||value!==array[index-1]);
+      for (let i=0;i<cuts.length-1;i++) {
+        const from=cuts[i],to=cuts[i+1];
+        if(to<=from) continue;
+        const selected=runStart+from>=start && runStart+to<=end;
+        const part={...run,text:value.slice(from,to)};
+        delete part.text;
+        const next={...part,...(selected?style:{}),text:value.slice(from,to)};
+        const previous=output.at(-1);
+        const previousStyle=previous && Object.fromEntries(Object.entries(previous).filter(([key])=>key!=="text"));
+        const nextStyle=Object.fromEntries(Object.entries(next).filter(([key])=>key!=="text"));
+        if(previous && JSON.stringify(previousStyle)===JSON.stringify(nextStyle)) previous.text+=next.text;
+        else output.push(next);
+      }
+      offset=runEnd;
+    }
+    item.runs=output.length?output:[{text:item.text||""}];
   };
   const bounds = item => {
     if (item.type === "text") {
@@ -336,13 +381,23 @@ const init = () => {
     ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
     if (item.type === "text") {
       const layout = textLayout(item);
-      ctx.font = `${textFontStyle(item)} ${textFontWeight(item)} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       ctx.textBaseline = "alphabetic";
       if(item.backgroundEnabled && item.backgroundColor){ctx.fillStyle=item.backgroundColor;ctx.fillRect(0,0,b.width,b.height);}
-      ctx.fillStyle = itemFill(item,b);
       if (inlineTextEditor?.item !== item) {
-        if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeText(item.text || "",0,layout.ascent);}
-        ctx.fillText(item.text || "",0,layout.ascent);
+        layout.lines.forEach((line,lineIndex)=>{
+          let x=0;
+          const baseline=layout.ascent+lineIndex*layout.lineHeight;
+          for(const run of line){
+            ctx.font=runFont(item,run);
+            const metrics=ctx.measureText(run.text);
+            const runWidth=metrics.width;
+            const runStyle={...item,...run};
+            ctx.fillStyle=itemFill(runStyle,{width:runWidth,height:layout.lineHeight});
+            if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeText(run.text,x,baseline);}
+            ctx.fillText(run.text,x,baseline);
+            x+=runWidth;
+          }
+        });
       }
     } else if (item.type === "rect") {
       ctx.fillStyle = itemFill(item,b);ctx.fillRect(0,0,b.width,b.height);
@@ -525,6 +580,7 @@ const init = () => {
     if (!item) return;
     $id("property-name").value = item.name || "";
     $id("property-text").value = item.type === "text" ? item.text : "";
+    updateTextSelectionInfo();
     $id("property-bold").checked = !!textItem?.bold;
     $id("property-italic").checked = !!textItem?.italic;
     $id("property-color").value = item.color || "#16845b";
@@ -609,6 +665,7 @@ const init = () => {
     inlineTextEditor = {element:editor,item,originalText:item.text || ""};
     editor.addEventListener("input", () => {
       item.text = editor.value;
+      item.runs=[{text:item.text}];
       const nextLayout = textLayout(item);
       editor.style.width = `${Math.max(48, nextLayout.width + 8) * scaleX}px`;
       editor.style.height = editor.style.minHeight = editor.style.lineHeight = `${nextLayout.height * scaleY}px`;
@@ -1110,19 +1167,47 @@ const init = () => {
     $id(id).addEventListener("change",()=>saveHistory(),{signal});
   };
   bindProperty("property-name","name");
+  const textField=$id("property-text");
+  const selectionInfo=$id("text-selection-info");
+  const updateTextSelectionInfo=()=>{
+    const item=selected();
+    if(!item || item.type!=="text"){selectionInfo.textContent="文字を選択すると、選択範囲に書式を適用できます。";return;}
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    const chosen=item.text.slice(start,end);
+    selectionInfo.textContent=chosen
+      ? `選択中の文字: '${chosen}' - ${item.name||"テキスト"}`
+      : `選択中の文字: なし - ${item.name||"テキスト"}（書式はレイヤー全体に適用）`;
+  };
+  const applyTextFormatting=(property,value)=>{
+    const item=selected();
+    if(!item || item.type!=="text" || item.locked) return;
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(start<end) splitTextRuns(item,start,end,{[property]:value});
+    else item[property]=value;
+    saveHistory();renderAll();
+    textField.focus();
+    textField.setSelectionRange(start,end);
+    updateTextSelectionInfo();
+  };
+  ["select","keyup","mouseup","click","input"].forEach(type=>textField.addEventListener(type,updateTextSelectionInfo,{signal}));
   bindProperty("property-text","text");
+  textField.addEventListener("input",()=>{
+    const item=selected();
+    if(!item || item.type!=="text") return;
+    item.runs=[{text:item.text}];
+    updateTextSelectionInfo();
+  },{signal});
   for (const [id,property] of [["property-bold","bold"],["property-italic","italic"]]) {
-    $id(id).addEventListener("change",event=>{
-      const targets=[...selectedIds]
-        .map(selectedId=>items.find(layer=>layer.id===selectedId))
-        .filter(layer=>layer?.type==="text" && !layer.locked);
-      if(!targets.length) return;
-      for(const target of targets) target[property]=event.target.checked;
-      saveHistory();
-      renderAll();
-    },{signal});
+    $id(id).addEventListener("change",event=>applyTextFormatting(property,event.target.checked),{signal});
   }
-  bindProperty("property-color","color");
+  $id("property-color").addEventListener("input",event=>{
+    const item=selected(); if(!item || item.locked || item.type==="image") return;
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{color:event.target.value,gradient:{enabled:false}});
+    else item.color=event.target.value;
+    draw();
+  },{signal});
+  $id("property-color").addEventListener("change",()=>{saveHistory();renderAll();},{signal});
   $id("property-background-color").addEventListener("input",event=>{const item=selected();if(!item||item.locked||item.type!=="text")return;item.backgroundColor=event.target.value;draw();},{signal});
   $id("property-background-color").addEventListener("change",()=>saveHistory(),{signal});
   $id("property-background-enabled").addEventListener("change",event=>{const item=selected();if(!item||item.locked||item.type!=="text")return;item.backgroundEnabled=event.target.checked;saveHistory();renderAll();},{signal});
@@ -1132,26 +1217,36 @@ const init = () => {
   $id("property-stroke-width").addEventListener("change",()=>saveHistory(),{signal});
   $id("property-gradient").addEventListener("change",event=>{
     const item=selected(); if(!item || item.locked || item.type==="image") return;
-    item.gradient={...(item.gradient||{}),enabled:event.target.checked,color:item.gradient?.color||"#ffffff",angle:item.gradient?.angle??0};
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    const gradient={...(item.gradient||{}),enabled:event.target.checked,color:item.gradient?.color||"#ffffff",angle:item.gradient?.angle??0};
+    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient});
+    else item.gradient=gradient;
     saveHistory(); renderAll();
   },{signal});
   $id("property-gradient-color").addEventListener("input",event=>{
-    const item=selected(); if(!item || item.locked || !item.gradient?.enabled) return;
-    item.gradient.color=event.target.value; draw();
+    const item=selected(); if(!item || item.locked) return;
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient:{...(item.gradient||{}),enabled:true,color:event.target.value,angle:item.gradient?.angle??0}});
+    else if(item.gradient?.enabled) item.gradient.color=event.target.value;
+    draw();
   },{signal});
   $id("property-gradient-color").addEventListener("change",()=>saveHistory(),{signal});
   $id("property-gradient-direction").addEventListener("change",event=>{
-    const item=selected(); if(!item || item.locked || !item.gradient?.enabled || event.target.value==="custom") return;
-    item.gradient.angle=Number(event.target.value);
-    $id("property-gradient-angle").value=String(item.gradient.angle);
-    $id("property-gradient-angle-value").textContent=`${item.gradient.angle}°`;
+    const item=selected(); if(!item || item.locked || event.target.value==="custom") return;
+    const angle=Number(event.target.value),start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient:{...(item.gradient||{}),enabled:true,angle}});
+    else if(item.gradient?.enabled) item.gradient.angle=angle;
+    $id("property-gradient-angle").value=String(angle);
+    $id("property-gradient-angle-value").textContent=`${angle}°`;
     saveHistory(); renderAll();
   },{signal});
   $id("property-gradient-angle").addEventListener("input",event=>{
-    const item=selected(); if(!item || item.locked || !item.gradient?.enabled) return;
-    item.gradient.angle=Number(event.target.value);
-    $id("property-gradient-angle-value").textContent=`${item.gradient.angle}°`;
-    $id("property-gradient-direction").value=[0,45,90,135,180,225,270,315].includes(item.gradient.angle)?String(item.gradient.angle):"custom";
+    const item=selected(); if(!item || item.locked) return;
+    const angle=Number(event.target.value),start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient:{...(item.gradient||{}),enabled:true,angle}});
+    else if(item.gradient?.enabled) item.gradient.angle=angle;
+    $id("property-gradient-angle-value").textContent=`${angle}°`;
+    $id("property-gradient-direction").value=[0,45,90,135,180,225,270,315].includes(angle)?String(angle):"custom";
     draw();
   },{signal});
   $id("property-gradient-angle").addEventListener("change",()=>saveHistory(),{signal});
@@ -1383,9 +1478,20 @@ const init = () => {
       const common=`opacity="${opacity}"${group}${transform}`;
       const stroke=item.stroke&&item.strokeWidth>0?` stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth}"`:"";
       if(item.type==="text"){
-        const b=bounds(item);
+        const b=bounds(item),layout=textLayout(item);
         const bg=item.backgroundEnabled&&item.backgroundColor?`<rect x="${item.x}" y="${item.y}" width="${b.width}" height="${b.height}" fill="${escapeXml(item.backgroundColor)}" opacity="${opacity}"${group}/>`:"";
-        return bg+`<text x="${item.x}" y="${item.y+item.size*.8}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" font-weight="${textFontWeight(item)}" font-style="${textFontStyle(item)}" fill="${fill}"${stroke} ${common}>${escapeXml(item.text)}</text>`;
+        let lineIndex=0,x=0;
+        const spans=layout.lines.map((line,index)=>{
+          if(index){lineIndex++;x=0;}
+          const baseline=index===0?0:layout.lineHeight;
+          return line.map(run=>{
+            const runFill=run.gradient?.enabled?fill:escapeXml(run.color||item.color||"#16845b");
+            const runGradient=run.gradient?.enabled ? `url(#${(()=>{const id="gradient-"+index+"-"+Math.random().toString(36).slice(2);const angle=(Number(run.gradient.angle)||0)*Math.PI/180,dx=Math.cos(angle)*50,dy=Math.sin(angle)*50;gradients.push(`<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%"><stop offset="0%" stop-color="${escapeXml(run.color||item.color||"#16845b")}"/><stop offset="100%" stop-color="${escapeXml(run.gradient.color||"#ffffff")}"/></linearGradient>`);return id;})()})` : runFill;
+            const span=`<tspan font-weight="${run.bold===undefined?textFontWeight(item):(run.bold?700:400)}" font-style="${run.italic===undefined?textFontStyle(item):(run.italic?"italic":"normal")}" fill="${runGradient}">${escapeXml(run.text)}</tspan>`;
+            return span;
+          }).join("");
+        }).join("");
+        return bg+`<text x="${item.x}" y="${item.y+layout.ascent}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" ${stroke} xml:space="preserve" ${common}>${spans}</text>`;
       }
       if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}"${stroke} ${common}/>`;
       if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}"${stroke} ${common}/>`;
