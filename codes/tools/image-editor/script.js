@@ -1291,6 +1291,11 @@ const init = () => {
       } else {
         selectedId=null; selectedIds.clear(); renderAll();
       }
+    } else if (key==="v") {
+      event.preventDefault();
+      activeTool="select";
+      updateToolButtons();
+      setStatus("選択：クリックして選択、ドラッグして移動");
     } else if (key==="t") {
       event.preventDefault();
       addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
