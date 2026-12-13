@@ -979,3 +979,21 @@
 /* Drawing tools */
 #tool.image-editor #freehand-tool,
 #tool.image-editor #ellipse-tool { touch-action: none; }
+
+
+#tool.image-editor #property-text {
+  min-height: 6.5rem;
+  resize: vertical;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+#tool.image-editor .text-selection-info {
+  margin: .55rem 0 0;
+  padding: .55rem .65rem;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb,var(--accent) 5%,transparent);
+  color: var(--text-secondary);
+  font-size: .68rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
