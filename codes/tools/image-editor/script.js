@@ -693,7 +693,7 @@ const init = () => {
     contextMenu.replaceChildren();
     if (!item) {
       addMenuItem("テキストを追加", () => addItem({
-        type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600
+        type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400
       }));
       addMenuItem("長方形を追加", () => addItem({
         type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"
@@ -1083,7 +1083,7 @@ const init = () => {
   $id("group-items").addEventListener("click",groupSelected,{signal});
   $id("ungroup-items").addEventListener("click",ungroupSelected,{signal});
   $id("add-text").addEventListener("click",()=>{
-    addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
+    addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400});
     $id("property-text").focus();
     $id("property-text").select();
   },{signal});
@@ -1287,7 +1287,7 @@ const init = () => {
     const text=event.clipboardData?.getData("text/plain")?.trim();
     if(text) {
       event.preventDefault();
-      addItem({type:"text",name:"貼り付けたテキスト",text,x:80,y:80,size:48,color:"#16845b",weight:600});
+      addItem({type:"text",name:"貼り付けたテキスト",text,x:80,y:80,size:48,color:"#16845b",weight:400});
     }
   },{signal});
   document.addEventListener("keydown",event=>{
@@ -1358,7 +1358,7 @@ const init = () => {
       setStatus("選択：クリックして選択、ドラッグして移動");
     } else if (key==="t") {
       event.preventDefault();
-      addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
+      addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400});
     } else if (key==="r") {
       event.preventDefault();
       activeTool="rect";updateToolButtons();
