@@ -557,6 +557,22 @@ const init = () => {
       .map(id => items.find(layer => layer.id === id))
       .filter(layer => layer?.type === "text" && !layer.locked);
     const textItem = item?.type === "text" ? item : selectedTextItems[0] || null;
+    const formatField=$id("property-text");
+    const nextTextValue=item?.type==="text"?item.text:"";
+    if(formatField.value!==nextTextValue) formatField.value=nextTextValue;
+    const formatStart=formatField.selectionStart||0,formatEnd=formatField.selectionEnd||0;
+    const formatIndex=formatStart<formatEnd?formatStart:Math.max(0,formatStart-1);
+    const activeRun=textItem?(()=>{
+      let offset=0;
+      for(const run of textRuns(textItem)){
+        const end=offset+String(run.text??"").length;
+        if(formatIndex<end)return run;
+        offset=end;
+      }
+      return {};
+    })():{};
+    const activeGradient=activeRun.gradient?.enabled?activeRun.gradient:textItem?.gradient;
+    const selectedRunGradient=!!activeRun.gradient?.enabled;
     $id("delete-item").disabled = !selectedIds.size || [...selectedIds].every(id => items.find(layer => layer.id === id)?.locked);
     $id("group-items").disabled = selectedIds.size < 2 || [...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
     $id("ungroup-items").disabled = ![...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
@@ -572,34 +588,22 @@ const init = () => {
     $id("property-stroke-color").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
     $id("property-stroke-width").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
     $id("property-gradient").disabled = !item || item.type === "image" || item.locked;
-    const selectedRunGradient=!!activeRun.gradient?.enabled;
     $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
     $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
     $id("property-gradient-direction").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
     $id("property-size").disabled = !item || item.type !== "text" || item.locked;
     $id("property-opacity").disabled = !item || item.locked;
+    updateTextSelectionInfo();
     if (!item) return;
     $id("property-name").value = item.name || "";
-    const nextTextValue = item.type === "text" ? item.text : "";
-    if ($id("property-text").value !== nextTextValue) $id("property-text").value = nextTextValue;
-    updateTextSelectionInfo();
-    const formatField=$id("property-text");
-    const formatStart=formatField.selectionStart||0,formatEnd=formatField.selectionEnd||0;
-    const formatIndex=formatStart<formatEnd?formatStart:Math.max(0,formatStart-1);
-    const activeRun=textItem?(()=>{
-      let offset=0;
-      for(const run of textRuns(textItem)){const end=offset+String(run.text??"").length;if(formatIndex<end)return run;offset=end;}
-      return {};
-    })():{};
     $id("property-bold").checked = activeRun.bold===undefined?!!textItem?.bold:!!activeRun.bold;
     $id("property-italic").checked = activeRun.italic===undefined?!!textItem?.italic:!!activeRun.italic;
-    $id("property-color").value = item.color || "#16845b";
+    $id("property-color").value = activeRun.color || item.color || "#16845b";
     $id("property-background-color").value = item.backgroundColor || "#ffffff";
     $id("property-background-enabled").checked = !!item.backgroundEnabled;
     $id("property-stroke-color").value = item.stroke || "#17212b";
     $id("property-stroke-width").value = item.strokeWidth ?? 0;
     $id("property-stroke-width-value").textContent = `${item.strokeWidth ?? 0} px`;
-    const activeGradient=activeRun.gradient?.enabled?activeRun.gradient:item.gradient;
     $id("property-gradient").checked = !!activeGradient?.enabled;
     $id("property-gradient-color").value = activeGradient?.color || "#ffffff";
     $id("property-gradient-angle").value = activeGradient?.angle ?? 0;
@@ -635,6 +639,7 @@ const init = () => {
     inlineTextEditor = null;
     if (cancel) {
       item.text = originalText;
+      item.runs=[{text:originalText}];
     } else if (!item.text?.trim()) {
       const index = items.findIndex(layer => layer.id === item.id);
       if (index >= 0) items.splice(index, 1);
@@ -669,7 +674,7 @@ const init = () => {
       height: `${layout.height * scaleY}px`,
       minHeight: `${layout.height * scaleY}px`,
       font: `${textFontStyle(item)} ${textFontWeight(item)} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
-      lineHeight: `${layout.height * scaleY}px`,
+      lineHeight: `${layout.lineHeight * scaleY}px`,
       color: item.color || "#17212b"
     });
     board.append(editor);
@@ -679,7 +684,8 @@ const init = () => {
       item.runs=[{text:item.text}];
       const nextLayout = textLayout(item);
       editor.style.width = `${Math.max(48, nextLayout.width + 8) * scaleX}px`;
-      editor.style.height = editor.style.minHeight = editor.style.lineHeight = `${nextLayout.height * scaleY}px`;
+      editor.style.height = editor.style.minHeight = `${nextLayout.height * scaleY}px`;
+      editor.style.lineHeight = `${nextLayout.lineHeight * scaleY}px`;
       draw();
     }, {signal});
     editor.addEventListener("keydown", event => {
