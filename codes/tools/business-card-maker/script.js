@@ -73,10 +73,19 @@ const init = () => {
   const openImageEditor = $("#open-image-editor", root);
   const controller = new AbortController();
   const {signal} = controller;
-  let selectedTemplate = "minimal";
-  let selectedPalette = "green";
+  const storage = window.spaRouter?.commonStorage;
+  const savedState = storage?.get("businessCardMaker:state");
+  let selectedTemplate = savedState?.template || "minimal";
+  let selectedPalette = savedState?.palette || "green";
 
-  const pendingResult = window.spaRouter?.commonStorage?.get("imageEditor:result");
+  if (savedState?.fields) {
+    for (const [key, value] of Object.entries(savedState.fields)) {
+      if (fields[key]) fields[key].value = value;
+    }
+    storage.delete("businessCardMaker:state");
+  }
+
+  const pendingResult = storage?.get("imageEditor:result");
   if (pendingResult?.target === "business-card-maker" && pendingResult.dataUrl) {
     let image = $("#card-artwork", svg);
     if (!image) {
@@ -132,6 +141,11 @@ const init = () => {
     const storage = window.spaRouter?.commonStorage;
     const navigate = window.spaRouter?.navigate;
     if (!storage || !navigate) return;
+    storage.set("businessCardMaker:state", {
+      template: selectedTemplate,
+      palette: selectedPalette,
+      fields: Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value]))
+    });
     storage.set("imageEditor:handoff", {
       target: "business-card-maker",
       returnTo: location.pathname + location.search
