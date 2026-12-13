@@ -217,6 +217,7 @@ const init = () => {
       lock.setAttribute("aria-pressed",String(!!item.locked));
       lock.addEventListener("click",() => { item.locked=!item.locked; saveHistory(); renderAll(); },{signal});
 
+      row.addEventListener("contextmenu", event => showContextMenu(event, item), {signal});
       row.append(select,visibility,lock);
       list.append(row);
     });
@@ -265,6 +266,105 @@ const init = () => {
     }
     return null;
   };
+
+  const contextMenu = document.createElement("div");
+  contextMenu.className = "editor-context-menu";
+  contextMenu.setAttribute("role", "menu");
+  contextMenu.setAttribute("aria-label", "編集メニュー");
+  contextMenu.hidden = true;
+  document.body.append(contextMenu);
+
+  const closeContextMenu = () => {
+    contextMenu.hidden = true;
+    contextMenu.replaceChildren();
+  };
+  const addMenuItem = (label, action, options = {}) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "editor-context-item nostyle" + (options.danger ? " is-danger" : "");
+    button.setAttribute("role", "menuitem");
+    button.textContent = label;
+    button.disabled = !!options.disabled;
+    button.addEventListener("click", () => {
+      closeContextMenu();
+      action();
+    }, {signal});
+    contextMenu.append(button);
+  };
+  const addMenuSeparator = () => {
+    const separator = document.createElement("div");
+    separator.className = "editor-context-separator";
+    separator.setAttribute("role", "separator");
+    contextMenu.append(separator);
+  };
+  const showContextMenu = (event, item = null) => {
+    event.preventDefault();
+    if (item) {
+      selectedId = item.id;
+      renderAll();
+    } else {
+      selectedId = null;
+      renderAll();
+    }
+    contextMenu.replaceChildren();
+    if (!item) {
+      addMenuItem("テキストを追加", () => addItem({
+        type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600
+      }));
+      addMenuItem("長方形を追加", () => addItem({
+        type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"
+      }));
+    } else {
+      const index = items.findIndex(layer => layer.id === item.id);
+      addMenuItem("複製", duplicateSelected, {disabled:item.locked});
+      addMenuSeparator();
+      addMenuItem("最前面へ移動", () => moveLayer(item.id, items.length - 1), {disabled:index === items.length - 1});
+      addMenuItem("前面へ移動", () => moveLayer(item.id, index + 1), {disabled:index === items.length - 1});
+      addMenuItem("背面へ移動", () => moveLayer(item.id, index - 1), {disabled:index === 0});
+      addMenuItem("最背面へ移動", () => moveLayer(item.id, 0), {disabled:index === 0});
+      addMenuSeparator();
+      addMenuItem(item.locked ? "ロック解除" : "ロック", () => {
+        item.locked = !item.locked;
+        saveHistory();
+        renderAll();
+      });
+      addMenuItem("プロパティを表示", () => setPanelVisible("properties", true));
+      addMenuSeparator();
+      addMenuItem("削除", deleteSelected, {danger:true,disabled:item.locked});
+    }
+    contextMenu.hidden = false;
+    const margin = 8;
+    const menuWidth = contextMenu.offsetWidth;
+    const menuHeight = contextMenu.offsetHeight;
+    contextMenu.style.left = Math.max(margin, Math.min(event.clientX, window.innerWidth - menuWidth - margin)) + "px";
+    contextMenu.style.top = Math.max(margin, Math.min(event.clientY, window.innerHeight - menuHeight - margin)) + "px";
+    contextMenu.querySelector("button:not(:disabled)")?.focus();
+  };
+  const moveLayer = (id, targetIndex) => {
+    const index = items.findIndex(item => item.id === id);
+    if (index < 0) return;
+    const [item] = items.splice(index, 1);
+    const nextIndex = Math.max(0, Math.min(targetIndex, items.length));
+    items.splice(nextIndex, 0, item);
+    selectedId = id;
+    saveHistory();
+    renderAll();
+  };
+  canvas.addEventListener("contextmenu", event => {
+    const point = toPoint(event);
+    showContextMenu(event, hitTest(point));
+  }, {signal});
+  document.addEventListener("pointerdown", event => {
+    if (!contextMenu.hidden && !contextMenu.contains(event.target)) closeContextMenu();
+  }, {signal});
+  document.addEventListener("keydown", event => {
+    if (!contextMenu.hidden && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeContextMenu();
+    }
+  }, {capture:true,signal});
+
 
   canvas.addEventListener("pointerdown",event => {
     const point=toPoint(event);
