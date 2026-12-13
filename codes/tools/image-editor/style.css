@@ -918,3 +918,23 @@
   #tool.image-editor .zoom-control { min-width: 1.65rem; height: 1.65rem; }
   #tool.image-editor .zoom-value { min-width: 2.7rem; height: 1.65rem; }
 }
+
+
+/* SVG export action */
+#tool.image-editor #editor-export-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+#tool.image-editor #editor-export-svg i { width: .95rem; height: .95rem; }
+@media (max-width: 520px) {
+  #tool.image-editor #editor-export-svg {
+    grid-column: auto;
+    width: auto;
+    min-width: 0;
+    padding-inline: .55rem;
+  }
+}
