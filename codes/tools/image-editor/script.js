@@ -105,7 +105,7 @@ const init = () => {
   }, {signal});
   const setStatus = message => { status.textContent = message; };
   const makeId = () => "layer-" + nextId++;
-  const labelFor = item => item.name || ({image:"画像",text:"テキスト",rect:"長方形"}[item.type] || "レイヤー");
+  const labelFor = item => item.name || ({image:"画像",text:"テキスト",rect:"長方形",ellipse:"楕円",path:"フリーハンド"}[item.type] || "レイヤー");
   const snapshot = () => ({
     version:1, width:W, height:H, background:backgroundColor,
     layers:items.map(({image,...item}) => ({...item}))
@@ -778,14 +778,20 @@ const init = () => {
     if (pinchGesture) return;
     const point=toPoint(event);
     if(activeTool==="freehand"){
-      const item={type:"path",name:"フリーハンド",path:"M "+point.x+" "+point.y,color:null,stroke:"#16845b",strokeWidth:4,x:0,y:0,width:W,height:H,pathBounds:{x:0,y:0,width:W,height:H},visible:true,locked:false,opacity:1};
+      const item={type:"path",name:"フリーハンド",path:"M "+point.x+" "+point.y,color:null,stroke:"#16845b",strokeWidth:4,x:0,y:0,width:W,height:H,pathBounds:{x:0,y:0,width:W,height:1},visible:true,locked:false,opacity:1};
       item.id=makeId();items.push(item);selectedId=item.id;selectedIds=new Set([item.id]);
       gesture={kind:"freehand",item,points:[point]};
       canvas.setPointerCapture(event.pointerId);renderAll();return;
     }
-    if(activeTool==="ellipse"){
-      addItem({type:"ellipse",name:"円",x:point.x-70,y:point.y-70,width:140,height:140,color:"#16845b"});
-      activeTool="select";updateToolButtons();return;
+    if(activeTool==="rect" || activeTool==="ellipse"){
+      const item={
+        type:activeTool==="rect"?"rect":"ellipse",
+        name:activeTool==="rect"?"長方形":"楕円",
+        x:point.x,y:point.y,width:1,height:1,color:"#16845b",visible:true,locked:false,opacity:1
+      };
+      item.id=makeId();items.push(item);selectedId=item.id;selectedIds=new Set([item.id]);
+      gesture={kind:"shape",item,startX:point.x,startY:point.y,changed:false};
+      canvas.setPointerCapture(event.pointerId);renderAll();return;
     }
     const hit=hitTest(point), active=selected();
     const selectedItems = [...selectedIds].map(id => items.find(item => item.id === id)).filter(Boolean);
@@ -852,6 +858,19 @@ const init = () => {
     if(gesture.kind==="freehand"){
       gesture.points.push(point);
       gesture.item.path="M "+gesture.points.map(p=>p.x+" "+p.y).join(" L ");
+      draw();return;
+    }
+    if(gesture.kind==="shape"){
+      let dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      if(event.shiftKey){
+        const size=Math.max(Math.abs(dx),Math.abs(dy));
+        dx=Math.sign(dx||1)*size;dy=Math.sign(dy||1)*size;
+      }
+      gesture.item.x=Math.min(gesture.startX,gesture.startX+dx);
+      gesture.item.y=Math.min(gesture.startY,gesture.startY+dy);
+      gesture.item.width=Math.max(1,Math.abs(dx));
+      gesture.item.height=Math.max(1,Math.abs(dy));
+      gesture.changed=Math.abs(dx)>2&&Math.abs(dy)>2;
       draw();return;
     }
     if (gesture.kind==="select") {
@@ -957,6 +976,14 @@ const init = () => {
       }
       gesture=null;saveHistory();renderAll();alignmentGuides=null;return;
     }
+    if (gesture?.kind==="shape") {
+      if(gesture.changed) saveHistory();
+      else {
+        items.splice(items.findIndex(item=>item.id===gesture.item.id),1);
+        selectedId=null;selectedIds.clear();
+      }
+      gesture=null;renderAll();alignmentGuides=null;return;
+    }
     if (gesture?.changed) { saveHistory(); renderAll(); }
     gesture=null;
     alignmentGuides=null;
@@ -996,8 +1023,8 @@ const init = () => {
     $id("property-text").focus();
     $id("property-text").select();
   },{signal});
-  $id("add-rect").addEventListener("click",()=>{activeTool="select";updateToolButtons();addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"});},{signal});
-  const toolButtons={select:$id("select-tool"),freehand:$id("freehand-tool"),ellipse:$id("ellipse-tool")};
+  const toolButtons={select:$id("select-tool"),rect:$id("add-rect"),ellipse:$id("ellipse-tool"),freehand:$id("freehand-tool")};
+  $id("add-rect").addEventListener("click",()=>{activeTool="rect";updateToolButtons();setStatus("長方形：ドラッグしてサイズを指定 · Shiftで正方形");},{signal});
   const updateToolButtons=()=>{
     for(const [name,button] of Object.entries(toolButtons)){
       button.classList.toggle("is-active",activeTool===name);
@@ -1006,7 +1033,7 @@ const init = () => {
   };
   $id("select-tool").addEventListener("click",()=>{activeTool="select";updateToolButtons();setStatus("選択ツール");},{signal});
   $id("freehand-tool").addEventListener("click",()=>{activeTool="freehand";updateToolButtons();setStatus("フリーハンド：ドラッグして描画");},{signal});
-  $id("ellipse-tool").addEventListener("click",()=>{activeTool="ellipse";updateToolButtons();setStatus("円：キャンバスをクリックして追加");},{signal});
+  $id("ellipse-tool").addEventListener("click",()=>{activeTool="ellipse";updateToolButtons();setStatus("楕円：ドラッグしてサイズを指定 · Shiftで正円");},{signal});
   $id("delete-item").addEventListener("click",deleteSelected,{signal});
 
   const bindProperty=(id,property,convert=value=>value)=>{
@@ -1235,13 +1262,20 @@ const init = () => {
       event.preventDefault();
       deleteSelected();
     } else if (key==="escape") {
-      selectedId=null; selectedIds.clear(); renderAll();
+      if(gesture?.kind==="shape" || gesture?.kind==="freehand"){
+        items.splice(items.findIndex(item=>item.id===gesture.item.id),1);
+        gesture=null;alignmentGuides=null;renderAll();
+        setStatus("描画をキャンセルしました");
+      } else {
+        selectedId=null; selectedIds.clear(); renderAll();
+      }
     } else if (key==="t") {
       event.preventDefault();
       addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
     } else if (key==="r") {
       event.preventDefault();
-      addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"});
+      activeTool="rect";updateToolButtons();
+      setStatus("長方形：ドラッグしてサイズを指定 · Shiftで正方形");
     }
   },{signal});
 
