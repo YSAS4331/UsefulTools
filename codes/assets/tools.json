@@ -135,6 +135,26 @@
         "自己紹介カード",
         "SVG"
       ]
+    },
+    "image-editor": {
+      "id": "a74c2d91-5e83-4b20-9f61-3d8a7c2e5b40",
+      "genres": [
+        "design"
+      ],
+      "title": "画像編集",
+      "description": "画像・テキスト・図形を自由に配置し、PNG形式で書き出せる画像編集ツールです。",
+      "url": "/tools/image-editor/",
+      "icon": "image",
+      "keywords": [
+        "画像編集",
+        "画像加工",
+        "image editor",
+        "photo editor",
+        "PNG",
+        "キャンバス",
+        "テキスト追加",
+        "図形"
+      ]
     }
   },
   "genres": {
