@@ -231,19 +231,18 @@ const init = () => {
   }, {signal});
 
   applyButton.addEventListener("click", () => {
-    if (!handoff || typeof handoff.onApply !== "function") return;
+    if (!handoff?.returnTo || !storage) return;
     const result = exportPng();
-    try {
-      handoff.onApply(result);
-      storage?.delete("imageEditor:handoff");
-      const returnTo = handoff.returnTo;
-      handoff = null;
-      setStatus("編集結果を元のツールに返しました");
-      if (returnTo) window.spaRouter?.navigate(returnTo);
-    } catch (error) {
-      console.error("[image-editor] apply failed:", error);
-      setStatus("元のツールへの適用に失敗しました");
-    }
+    const returnTo = handoff.returnTo;
+    storage.set("imageEditor:result", {
+      target: handoff.target || "business-card-maker",
+      dataUrl: result,
+      createdAt: Date.now()
+    });
+    storage.delete("imageEditor:handoff");
+    handoff = null;
+    setStatus("編集結果を元のツールに返しています");
+    window.spaRouter?.navigate(returnTo);
   }, {signal});
 
   resetButton.addEventListener("click", () => {
@@ -256,7 +255,7 @@ const init = () => {
   }, {signal});
 
   if (handoff) {
-    applyButton.hidden = typeof handoff.onApply !== "function";
+    applyButton.hidden = !handoff.returnTo;
     exportButton.textContent = "PNGを書き出す";
     loadSource(handoff.source);
   } else {
@@ -269,7 +268,7 @@ const init = () => {
   cleanup = () => {
     destroyed = true;
     controller.abort();
-    if (storage?.get("imageEditor:handoff") === handoff) storage.delete("imageEditor:handoff");
+    // handoffはキャンセル時も保持し、呼び出し元が再度開けるようにする。
   };
 };
 
