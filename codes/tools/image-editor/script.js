@@ -561,8 +561,8 @@ const init = () => {
     const nextTextValue=item?.type==="text"?item.text:"";
     if(formatField.value!==nextTextValue) formatField.value=nextTextValue;
     const formatStart=formatField.selectionStart||0,formatEnd=formatField.selectionEnd||0;
-    const formatIndex=formatStart<formatEnd?formatStart:Math.max(0,formatStart-1);
-    const activeRun=textItem?(()=>{
+    const formatIndex=formatStart;
+    const activeRun=textItem && formatStart<formatEnd?(()=>{
       let offset=0;
       for(const run of textRuns(textItem)){
         const end=offset+String(run.text??"").length;
@@ -1199,7 +1199,7 @@ const init = () => {
     const item=selected();
     if(!item || item.type!=="text" || item.locked) return;
     const start=textField.selectionStart||0,end=textField.selectionEnd||0;
-    if(start<end) splitTextRuns(item,start,end,{[property]:value});
+    if(item.type==="text") splitTextRuns(item,start<end?start:0,start<end?end:item.text.length,{[property]:value});
     else item[property]=value;
     saveHistory();renderAll();
     textField.focus();
@@ -1220,7 +1220,7 @@ const init = () => {
   $id("property-color").addEventListener("input",event=>{
     const item=selected(); if(!item || item.locked || item.type==="image") return;
     const start=textField.selectionStart||0,end=textField.selectionEnd||0;
-    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{color:event.target.value,gradient:{enabled:false}});
+    if(item.type==="text") splitTextRuns(item,start<end?start:0,start<end?end:item.text.length,{color:event.target.value,gradient:{enabled:false}});
     else item.color=event.target.value;
     draw();
   },{signal});
@@ -1236,14 +1236,14 @@ const init = () => {
     const item=selected(); if(!item || item.locked || item.type==="image") return;
     const start=textField.selectionStart||0,end=textField.selectionEnd||0;
     const gradient={...(item.gradient||{}),enabled:event.target.checked,color:item.gradient?.color||"#ffffff",angle:item.gradient?.angle??0};
-    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient});
+    if(item.type==="text") splitTextRuns(item,start<end?start:0,start<end?end:item.text.length,{gradient});
     else item.gradient=gradient;
     saveHistory(); renderAll();
   },{signal});
   $id("property-gradient-color").addEventListener("input",event=>{
     const item=selected(); if(!item || item.locked) return;
     const start=textField.selectionStart||0,end=textField.selectionEnd||0;
-    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient:{...(item.gradient||{}),enabled:true,color:event.target.value,angle:item.gradient?.angle??0}});
+    if(item.type==="text") splitTextRuns(item,start<end?start:0,start<end?end:item.text.length,{gradient:{...(item.gradient||{}),enabled:true,color:event.target.value,angle:item.gradient?.angle??0}});
     else if(item.gradient?.enabled) item.gradient.color=event.target.value;
     draw();
   },{signal});
@@ -1251,7 +1251,7 @@ const init = () => {
   $id("property-gradient-direction").addEventListener("change",event=>{
     const item=selected(); if(!item || item.locked || event.target.value==="custom") return;
     const angle=Number(event.target.value),start=textField.selectionStart||0,end=textField.selectionEnd||0;
-    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient:{...(item.gradient||{}),enabled:true,angle}});
+    if(item.type==="text") splitTextRuns(item,start<end?start:0,start<end?end:item.text.length,{gradient:{...(item.gradient||{}),enabled:true,angle}});
     else if(item.gradient?.enabled) item.gradient.angle=angle;
     $id("property-gradient-angle").value=String(angle);
     $id("property-gradient-angle-value").textContent=`${angle}°`;
@@ -1260,7 +1260,7 @@ const init = () => {
   $id("property-gradient-angle").addEventListener("input",event=>{
     const item=selected(); if(!item || item.locked) return;
     const angle=Number(event.target.value),start=textField.selectionStart||0,end=textField.selectionEnd||0;
-    if(item.type==="text" && start<end) splitTextRuns(item,start,end,{gradient:{...(item.gradient||{}),enabled:true,angle}});
+    if(item.type==="text") splitTextRuns(item,start<end?start:0,start<end?end:item.text.length,{gradient:{...(item.gradient||{}),enabled:true,angle}});
     else if(item.gradient?.enabled) item.gradient.angle=angle;
     $id("property-gradient-angle-value").textContent=`${angle}°`;
     $id("property-gradient-direction").value=[0,45,90,135,180,225,270,315].includes(angle)?String(angle):"custom";
