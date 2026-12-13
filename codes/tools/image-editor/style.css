@@ -147,8 +147,9 @@
   position: relative;
   width: min(100%, 1000px); aspect-ratio: 1200 / 750; background: #fff;
 }
-.canvas-inline-text-editor {
+#tool.image-editor .canvas-board > .canvas-inline-text-editor {
   position: absolute;
+  box-sizing: border-box;
   z-index: 5;
   display: block;
   min-width: 5rem;
