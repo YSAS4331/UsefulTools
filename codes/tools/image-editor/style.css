@@ -495,3 +495,7 @@
   border-radius: 0;
 }
 #tool.image-editor:fullscreen .editor-body { height: calc(100% - 3.5rem); }
+
+
+/* Respect conditional visibility for editor actions (the button rule above sets display). */
+#tool.image-editor button[hidden] { display: none !important; }
