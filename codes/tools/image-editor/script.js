@@ -158,6 +158,113 @@ const init = () => {
     return promise;
   };
 
+  const parseSvgColor = value => value && value !== "none" ? value : null;
+  const svgStyle = (element, inherited = {}) => {
+    const style = {...inherited};
+    const declarations = Object.fromEntries((element.getAttribute("style") || "").split(";").map(part => {
+      const index = part.indexOf(":");
+      return index < 0 ? ["",""] : [part.slice(0,index).trim(),part.slice(index+1).trim()];
+    }).filter(([key]) => key));
+    for (const key of ["fill","stroke","stroke-width","opacity","font-size","font-family","font-weight","text-anchor"]) {
+      const value = element.getAttribute(key) || declarations[key];
+      if (value) style[key] = value;
+    }
+    return style;
+  };
+  const importSvgFile = async file => {
+    const source = await file.text();
+    const documentSvg = new DOMParser().parseFromString(source,"image/svg+xml");
+    const svg = documentSvg.documentElement;
+    if (svg.localName !== "svg" || documentSvg.querySelector("parsererror")) throw new Error("Invalid SVG");
+    const viewBox = (svg.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
+    const hasViewBox = viewBox.length === 4 && viewBox.every(Number.isFinite);
+    const width = hasViewBox ? viewBox[2] : parseFloat(svg.getAttribute("width")) || W;
+    const height = hasViewBox ? viewBox[3] : parseFloat(svg.getAttribute("height")) || H;
+    const originX = hasViewBox ? viewBox[0] : 0;
+    const originY = hasViewBox ? viewBox[1] : 0;
+    const scaleX = W / Math.max(1,width), scaleY = H / Math.max(1,height);
+    const imported = [];
+    let groupCounter = 0;
+    const getPathBounds = element => {
+      const probe = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      probe.setAttribute("width","1"); probe.setAttribute("height","1");
+      probe.style.cssText = "position:fixed;left:-10000px;top:-10000px;visibility:hidden;overflow:visible";
+      const clone = element.cloneNode(true);
+      clone.removeAttribute("transform");
+      probe.append(clone); document.body.append(probe);
+      let box;
+      try { box = clone.getBBox(); } finally { probe.remove(); }
+      return {x:box.x,y:box.y,width:box.width,height:box.height};
+    };
+    const walk = (element, inherited = {}, groupId = null) => {
+      const tag = element.localName;
+      if (["script","foreignObject","style","defs","title","desc","metadata","clipPath","mask","filter"].includes(tag)) return;
+      const style = svgStyle(element,inherited);
+      if (tag === "g") {
+        const children = [...element.children].filter(child => !["title","desc"].includes(child.localName));
+        const nestedGroup = children.length > 1 ? "svg-group-" + (++groupCounter) : groupId;
+        for (const child of children) walk(child,style,nestedGroup);
+        return;
+      }
+      const fill = parseSvgColor(style.fill || "#16845b");
+      const stroke = parseSvgColor(style.stroke);
+      const opacity = Math.max(0,Math.min(1,Number(style.opacity ?? 1) || 0));
+      if (tag === "text") {
+        const fontSize = Math.max(1,parseFloat(style["font-size"]) || 16);
+        const x = parseFloat(element.getAttribute("x")) || 0;
+        const y = parseFloat(element.getAttribute("y")) || 0;
+        const text = element.textContent || "";
+        if (!text) return;
+        const anchor = style["text-anchor"];
+        ctx.save(); ctx.font = `${style["font-weight"] || 400} ${fontSize*scaleY}px ${style["font-family"] || "sans-serif"}`;
+        const measured = ctx.measureText(text).width; ctx.restore();
+        imported.push({type:"text",name:text.slice(0,32),text,x:(x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:(y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,groupId});
+        return;
+      }
+      const allowed = ["rect","circle","ellipse","line","polygon","polyline","path"];
+      if (!allowed.includes(tag)) return;
+      let d = "";
+      if (tag === "rect") {
+        const x=Number(element.getAttribute("x"))||0,y=Number(element.getAttribute("y"))||0,w=Number(element.getAttribute("width"))||0,h=Number(element.getAttribute("height"))||0;
+        if (w<=0 || h<=0) return;
+        d=`M ${x} ${y} h ${w} v ${h} h ${-w} Z`;
+      } else if (tag === "circle" || tag === "ellipse") {
+        const cx=Number(element.getAttribute("cx"))||0,cy=Number(element.getAttribute("cy"))||0;
+        const rx=tag==="circle"?(Number(element.getAttribute("r"))||0):(Number(element.getAttribute("rx"))||0);
+        const ry=tag==="circle"?rx:(Number(element.getAttribute("ry"))||0);
+        if (rx<=0 || ry<=0) return;
+        d=`M ${cx-rx} ${cy} a ${rx} ${ry} 0 1 0 ${rx*2} 0 a ${rx} ${ry} 0 1 0 ${-rx*2} 0 Z`;
+      } else if (tag === "line") {
+        const x1=Number(element.getAttribute("x1"))||0,y1=Number(element.getAttribute("y1"))||0,x2=Number(element.getAttribute("x2"))||0,y2=Number(element.getAttribute("y2"))||0;
+        d=`M ${x1} ${y1} L ${x2} ${y2}`;
+      } else if (tag === "polygon" || tag === "polyline") {
+        const values=(element.getAttribute("points")||"").trim().split(/[ ,]+/).map(Number);
+        if(values.length<4 || values.some(value=>!Number.isFinite(value))) return;
+        d=values.reduce((path,value,index)=>path+(index%2===0?(index===0?"M ":" L "):" ")+value, "")+(tag==="polygon"?" Z":"");
+      } else d=element.getAttribute("d") || "";
+      if (!d) return;
+      let box;
+      try { box=getPathBounds(element); } catch {
+        if(tag==="rect") box={x:Number(element.getAttribute("x"))||0,y:Number(element.getAttribute("y"))||0,width:Number(element.getAttribute("width"))||0,height:Number(element.getAttribute("height"))||0};
+        else if(tag==="circle"||tag==="ellipse"){const rx=tag==="circle"?(Number(element.getAttribute("r"))||0):(Number(element.getAttribute("rx"))||0),ry=tag==="circle"?rx:(Number(element.getAttribute("ry"))||0);box={x:(Number(element.getAttribute("cx"))||0)-rx,y:(Number(element.getAttribute("cy"))||0)-ry,width:rx*2,height:ry*2};}
+        else return;
+      }
+      if(!(box.width>0&&box.height>0)) return;
+      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:(box.x-originX)*scaleX,y:(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
+    };
+    for(const child of svg.children) walk(child);
+    if(!imported.length) throw new Error("No supported SVG elements");
+    const groups=new Map();
+    for(const item of imported){
+      item.id=makeId(); item.visible=true; item.locked=false;
+      if(item.groupId){if(!groups.has(item.groupId))groups.set(item.groupId,"group-"+nextId++);item.groupId=groups.get(item.groupId);}
+      item.name ||= item.type==="path"?"SVG図形":"SVGテキスト";
+      items.push(item);
+    }
+    selectedIds=new Set(imported.map(item=>item.id)); selectedId=imported.at(-1)?.id||null;
+    saveHistory(); renderAll(); setStatus(`SVGから${imported.length}個の要素を読み込みました`);
+  };
+
   const bounds = item => {
     if (item.type === "text") {
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
@@ -192,6 +299,13 @@ const init = () => {
     } else if (item.type === "rect") {
       ctx.fillStyle = itemFill(item,b);
       ctx.fillRect(0,0,b.width,b.height);
+    } else if (item.type === "path" && item.path) {
+      const base=item.pathBounds || {x:0,y:0,width:b.width,height:b.height};
+      ctx.scale(b.width/Math.max(1,base.width),b.height/Math.max(1,base.height));
+      ctx.translate(-base.x,-base.y);
+      const path=new Path2D(item.path);
+      if(item.color){ctx.fillStyle=itemFill(item,b);ctx.fill(path,item.fillRule||"nonzero");}
+      if(item.stroke){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth||1;ctx.stroke(path);}
     } else if (item.type === "image" && item.image) {
       ctx.drawImage(item.image,0,0,b.width,b.height);
     }
@@ -797,15 +911,17 @@ const init = () => {
 
   $id("image-file").addEventListener("change",async event=>{
     const file=event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) { setStatus("画像ファイルを選択してください"); return; }
-    try {
-      const src=await fileToDataURL(file);
-      const image=await getImage(src);
-      const scale=Math.min(700/image.width,500/image.height,1);
-      addItem({type:"image",name:file.name.replace(/\.[^.]+$/,"") || "画像",src,image,x:250,y:125,width:image.width*scale,height:image.height*scale});
-      setStatus("画像を追加しました");
-    } catch { setStatus("画像を読み込めませんでした"); }
+    if(!file) return;
+    if(!file.type.startsWith("image/")&&!file.name.toLowerCase().endsWith(".svg")){setStatus("画像またはSVGファイルを選択してください");return;}
+    try{
+      if(file.type==="image/svg+xml"||file.name.toLowerCase().endsWith(".svg")) await importSvgFile(file);
+      else{
+        const src=await fileToDataURL(file),image=await getImage(src);
+        const scale=Math.min(700/image.width,500/image.height,1);
+        addItem({type:"image",name:file.name.replace(/\\.[^.]+$/,"")||"画像",src,image,x:250,y:125,width:image.width*scale,height:image.height*scale});
+        setStatus("画像を追加しました");
+      }
+    }catch{setStatus("画像またはSVGを読み込めませんでした");}
     event.target.value="";
   },{signal});
 
@@ -1038,6 +1154,35 @@ const init = () => {
       event.preventDefault();
       addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"});
     }
+  },{signal});
+
+
+  const escapeXml=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[char]));
+  const exportSvg=()=>{
+    const gradients=[];
+    const content=items.filter(item=>item.visible).map((item,index)=>{
+      const opacity=item.opacity??1;
+      let fill=escapeXml(item.color||"#16845b");
+      if(item.gradient?.enabled){
+        const id="gradient-"+index,angle=(Number(item.gradient.angle)||0)*Math.PI/180,dx=Math.cos(angle)*50,dy=Math.sin(angle)*50;
+        gradients.push(`<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%"><stop offset="0%" stop-color="${escapeXml(item.color||"#16845b")}"/><stop offset="100%" stop-color="${escapeXml(item.gradient.color||"#ffffff")}"/></linearGradient>`);
+        fill=`url(#${id})`;
+      }
+      const group=item.groupId?` data-group="${escapeXml(item.groupId)}"`:"";
+      const transform=item.flipX||item.flipY?` transform="translate(${item.x+(item.flipX?item.width:0)} ${item.y+(item.flipY?item.height:0)}) scale(${item.flipX?-1:1} ${item.flipY?-1:1}) translate(${item.flipX?-item.x:0} ${item.flipY?-item.y:0})"`:"";
+      const common=`opacity="${opacity}"${group}${transform}`;
+      if(item.type==="text") return `<text x="${item.x}" y="${item.y+item.size*.8}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" font-weight="${item.weight||600}" fill="${fill}" ${common}>${escapeXml(item.text)}</text>`;
+      if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}" ${common}/>`;
+      if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}"`:""}/></g>`;}
+      if(item.type==="image"&&item.src) return `<image x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" href="${escapeXml(item.src)}" opacity="${opacity}"${group}${transform}/>`;
+      return "";
+    }).join("");
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${gradients.join("")}</defs><rect width="100%" height="100%" fill="${escapeXml(backgroundColor)}"/>${content}</svg>`;
+  };
+  $id("editor-export-svg").addEventListener("click",()=>{
+    const url=URL.createObjectURL(new Blob([exportSvg()],{type:"image/svg+xml;charset=utf-8"}));
+    const link=document.createElement("a");link.download="image.svg";link.href=url;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);setStatus("SVGを書き出しました");
   },{signal});
 
   const exportPng=()=>{
