@@ -70,6 +70,7 @@ const init = () => {
   const background = $("#preview-background", svg);
   const accent = $("#preview-accent", svg);
   const decoration = $("#preview-decoration", svg);
+  const openImageEditor = $("#open-image-editor", root);
   const controller = new AbortController();
   const {signal} = controller;
   let selectedTemplate = "minimal";
@@ -109,6 +110,30 @@ const init = () => {
       button.setAttribute("aria-pressed", String(active));
     });
   };
+
+  openImageEditor?.addEventListener("click", () => {
+    const storage = window.spaRouter?.commonStorage;
+    const navigate = window.spaRouter?.navigate;
+    if (!storage || !navigate) return;
+    storage.set("imageEditor:handoff", {
+      returnTo: location.pathname + location.search,
+      onApply(dataUrl) {
+        let image = $("#card-artwork", svg);
+        if (!image) {
+          image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+          image.id = "card-artwork";
+          image.setAttribute("x", "0");
+          image.setAttribute("y", "0");
+          image.setAttribute("width", "910");
+          image.setAttribute("height", "550");
+          image.setAttribute("preserveAspectRatio", "xMidYMid slice");
+          svg.insertBefore(image, accent);
+        }
+        image.setAttribute("href", dataUrl);
+      }
+    });
+    navigate("/tools/image-editor/");
+  }, {signal});
 
   Object.values(fields).forEach(input => input.addEventListener("input", updateContent, {signal}));
   root.querySelectorAll("[data-template]").forEach(button => {
