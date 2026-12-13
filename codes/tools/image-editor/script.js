@@ -860,8 +860,10 @@ const init = () => {
       const movingIds = new Set(gesture.origins.map(origin => origin.id));
       const initialBounds = unionBounds(gesture.origins.map(origin => origin.bounds));
       const proposedBounds = {...initialBounds,x:initialBounds.x+dx,y:initialBounds.y+dy};
-      const alignment = findAlignment(proposedBounds,movingIds);
-      alignmentGuides = {x:alignment.guideX,y:alignment.guideY};
+      const alignment = event.shiftKey
+        ? {x:0,y:0,guideX:null,guideY:null}
+        : findAlignment(proposedBounds,movingIds);
+      alignmentGuides = event.shiftKey ? null : {x:alignment.guideX,y:alignment.guideY};
       for (const origin of gesture.origins) {
         const item=items.find(layer=>layer.id===origin.id);
         if (item) { item.x=origin.x+dx+alignment.x; item.y=origin.y+dy+alignment.y; }
@@ -1170,6 +1172,22 @@ const init = () => {
       return;
     }
     if (command || event.altKey) return;
+    if (["arrowup","arrowdown","arrowleft","arrowright"].includes(key)) {
+      const movable=[...selectedIds]
+        .map(id=>items.find(item=>item.id===id))
+        .filter(item=>item && item.visible && !item.locked);
+      if (!movable.length) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      const step=event.shiftKey?10:1;
+      const dx=key==="arrowleft"?-step:key==="arrowright"?step:0;
+      const dy=key==="arrowup"?-step:key==="arrowdown"?step:0;
+      for (const item of movable) { item.x+=dx; item.y+=dy; }
+      alignmentGuides=null;
+      saveHistory();
+      renderAll();
+      return;
+    }
     if (key==="delete" || key==="backspace") {
       event.preventDefault();
       deleteSelected();
