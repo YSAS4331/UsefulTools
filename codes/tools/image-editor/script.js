@@ -616,11 +616,14 @@ const init = () => {
     if (activePointers.size === 2) {
       gesture = null;
       const points = [...activePointers.values()];
+      const centerX = (points[0].x+points[1].x)/2;
+      const centerY = (points[0].y+points[1].y)/2;
+      const boardRect = canvasBoard.getBoundingClientRect();
       pinchGesture = {
         distance: Math.hypot(points[1].x-points[0].x, points[1].y-points[0].y),
         zoom,
-        centerX: (points[0].x+points[1].x)/2,
-        centerY: (points[0].y+points[1].y)/2
+        anchorX: (centerX-boardRect.left)/zoom,
+        anchorY: (centerY-boardRect.top)/zoom
       };
       canvas.setPointerCapture(event.pointerId);
       event.preventDefault();
@@ -674,10 +677,16 @@ const init = () => {
       const centerX = (points[0].x+points[1].x)/2;
       const centerY = (points[0].y+points[1].y)/2;
       setZoom(pinchGesture.zoom * distance / Math.max(1, pinchGesture.distance));
-      canvasStage.scrollLeft += pinchGesture.centerX - centerX;
-      canvasStage.scrollTop += pinchGesture.centerY - centerY;
-      pinchGesture.centerX = centerX;
-      pinchGesture.centerY = centerY;
+
+      // Keep the canvas point initially touched by the midpoint under the moving midpoint.
+      const stageRect = canvasStage.getBoundingClientRect();
+      const stageStyle = getComputedStyle(canvasStage);
+      const paddingLeft = parseFloat(stageStyle.paddingLeft) || 0;
+      const paddingTop = parseFloat(stageStyle.paddingTop) || 0;
+      const boardX = pinchGesture.anchorX * zoom;
+      const boardY = pinchGesture.anchorY * zoom;
+      canvasStage.scrollLeft = Math.max(0, boardX - (centerX-stageRect.left-paddingLeft));
+      canvasStage.scrollTop = Math.max(0, boardY - (centerY-stageRect.top-paddingTop));
       event.preventDefault();
       return;
     }
