@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>画像編集 - UsefulTools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="画像の配置やテキスト追加など、ブラウザ上で手軽に編集できます。">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/assets/styles/loading.css">
+  <link rel="stylesheet" href="/assets/styles/variable.css">
+  <link rel="stylesheet" href="/assets/styles/common.css">
+  <link rel="stylesheet" href="/assets/styles/tools.css" data-page>
+  <link rel="stylesheet" href="./style.css" data-page>
+  <script type="module" src="/assets/scripts/load.js"></script>
+  <script type="module" src="/assets/scripts/router.js"></script>
+  <page-script src="/assets/scripts/tools.js"></page-script>
+  <page-script src="./script.js"></page-script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main>
+      <article class="tool-container">
+        <header class="tool-header">
+          <h1><i class="tool-icon" data-lucide="image"></i><span class="tool-name">画像編集</span></h1>
+          <p class="tool-lead">画像やテキスト、図形を組み合わせて編集できます。</p>
+          <div class="tool-buttons">
+            <button class="tool-share"><i data-lucide="share-2"></i>シェアする</button>
+            <button class="tool-favorite"><i data-lucide="heart-plus"></i>お気に入り</button>
+          </div>
+        </header>
+
+        <div id="tool" class="image-editor">
+          <aside class="editor-toolbar" aria-label="編集ツール">
+            <label class="editor-tool-button" for="image-file"><i data-lucide="image-plus"></i><span>画像を追加</span></label>
+            <input id="image-file" type="file" accept="image/*" hidden>
+            <button class="editor-tool-button" id="add-text" type="button"><i data-lucide="type"></i><span>テキスト</span></button>
+            <button class="editor-tool-button" id="add-rect" type="button"><i data-lucide="square"></i><span>図形</span></button>
+            <button class="editor-tool-button" id="delete-item" type="button" disabled><i data-lucide="trash-2"></i><span>削除</span></button>
+          </aside>
+
+          <section class="editor-workspace" aria-label="編集キャンバス">
+            <div class="editor-topbar">
+              <span id="editor-status" role="status">キャンバスを準備しています</span>
+              <div class="editor-actions">
+                <button id="editor-reset" type="button">リセット</button>
+                <button id="editor-export" type="button" class="primary-action">PNGを書き出す</button>
+                <button id="editor-apply" type="button" class="primary-action" hidden>元のツールに適用</button>
+              </div>
+            </div>
+            <div class="canvas-stage">
+              <canvas id="editor-canvas" width="1200" height="750" aria-label="画像編集キャンバス"></canvas>
+            </div>
+            <p class="editor-hint">アイテムをクリックして選択し、ドラッグして移動できます。画像はキャンバス内に収まるように配置されます。</p>
+          </section>
+
+          <aside class="editor-properties" aria-label="選択中のアイテム">
+            <h2>プロパティ</h2>
+            <p id="selection-empty">アイテムを選択すると設定できます。</p>
+            <label class="property-field">テキスト
+              <input id="property-text" type="text" disabled>
+            </label>
+            <label class="property-field">色
+              <input id="property-color" type="color" value="#16845b" disabled>
+            </label>
+            <label class="property-field">サイズ
+              <input id="property-size" type="range" min="12" max="180" value="48" disabled>
+            </label>
+          </aside>
+        </div>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このツールについて</h2>
+            <p>画像・テキスト・図形をキャンバス上で配置し、PNG形式で書き出せます。他のUsefulToolsから編集データを受け取り、編集結果を元のツールへ返す連携にも対応しています。</p>
+            <p>編集処理はブラウザ内で行われます。画像がサーバーへアップロードされることはありません。</p>
+          </section>
+        </footer>
+      </article>
+    </main>
+  </div>
+</body>
+</html>
