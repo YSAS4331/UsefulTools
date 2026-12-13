@@ -822,3 +822,34 @@
     min-height: 2.25rem;
   }
 }
+
+
+/* Export stays in the top action row except on narrow/mobile layouts. */
+#tool.image-editor .editor-toolbar-foot { display: none; }
+@media (max-width: 620px) {
+  #tool.image-editor .editor-toolbar-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .4rem;
+    width: 100%;
+    margin-top: auto;
+    padding-top: .55rem;
+    border-top: 1px solid var(--editor-line);
+  }
+  #tool.image-editor .editor-toolbar-foot #editor-export {
+    display: inline-flex;
+    width: 2.35rem;
+    min-width: 2.35rem;
+    height: 2.35rem;
+    min-height: 2.35rem;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+  }
+  #tool.image-editor .editor-toolbar-foot #editor-export span { display: none; }
+}
