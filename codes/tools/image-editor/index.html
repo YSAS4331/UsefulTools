@@ -25,7 +25,7 @@
   <div id="app">
     <app-sidebar></app-sidebar>
     <main>
-      <script type="application/json" id="tool-settings">{ "tool-fullscreen": true }</script>
+      <script type="application/json" id="tool-settings">{ "tool-fullscreen": true, "preserve-aspect-ratio": true }</script>
       <article class="tool-container">
         <header class="tool-header">
           <h1><i class="tool-icon" data-lucide="image"></i><span class="tool-name">画像編集</span></h1>
@@ -83,7 +83,7 @@
             <section class="editor-workspace" aria-label="編集キャンバス">
               <div class="canvas-heading">
                 <div><span class="canvas-heading-title">キャンバス</span><span class="canvas-heading-meta">1200 × 750 px</span></div>
-                <span class="canvas-hint">ドラッグで移動 · 右下のハンドルでサイズ変更</span>
+                <span class="canvas-hint">ドラッグで移動 · 右下でサイズ変更（Shiftで比率固定を解除）</span>
               </div>
               <div class="canvas-stage">
                 <div class="canvas-board">
