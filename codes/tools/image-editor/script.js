@@ -150,7 +150,7 @@ const init = () => {
 
       const select = document.createElement("button");
       select.type = "button";
-      select.className = "layer-select";
+      select.className = "layer-select nostyle";
       select.title = labelFor(item);
       select.setAttribute("aria-pressed", String(item.id === selectedId));
 
@@ -175,7 +175,7 @@ const init = () => {
 
       const visibility = document.createElement("button");
       visibility.type = "button";
-      visibility.className = "layer-action layer-visibility";
+      visibility.className = "layer-action layer-visibility nostyle";
       visibility.textContent = item.visible ? "◉" : "○";
       visibility.title = item.visible ? "非表示にする" : "表示する";
       visibility.setAttribute("aria-label", visibility.title);
@@ -184,7 +184,7 @@ const init = () => {
 
       const lock = document.createElement("button");
       lock.type = "button";
-      lock.className = "layer-action layer-lock";
+      lock.className = "layer-action layer-lock nostyle";
       lock.textContent = item.locked ? "▣" : "◇";
       lock.title = item.locked ? "ロック解除" : "ロック";
       lock.setAttribute("aria-label", lock.title);
