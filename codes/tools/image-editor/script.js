@@ -323,14 +323,19 @@ const init = () => {
     if (item.type === "text") {
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       ctx.textBaseline = "top";
+      if(item.backgroundEnabled && item.backgroundColor){ctx.fillStyle=item.backgroundColor;ctx.fillRect(0,0,b.width,b.height);}
       ctx.fillStyle = itemFill(item,b);
-      if (inlineTextEditor?.item !== item) ctx.fillText(item.text || "",0,0);
+      if (inlineTextEditor?.item !== item) {
+        if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeText(item.text || "",0,0);}
+        ctx.fillText(item.text || "",0,0);
+      }
     } else if (item.type === "rect") {
-      ctx.fillStyle = itemFill(item,b);
-      ctx.fillRect(0,0,b.width,b.height);
+      ctx.fillStyle = itemFill(item,b);ctx.fillRect(0,0,b.width,b.height);
+      if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeRect(0,0,b.width,b.height);}
     } else if (item.type === "ellipse") {
-      ctx.fillStyle = itemFill(item,b);
-      ctx.beginPath();ctx.ellipse(b.width/2,b.height/2,b.width/2,b.height/2,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(b.width/2,b.height/2,b.width/2,b.height/2,0,0,Math.PI*2);
+      ctx.fillStyle = itemFill(item,b);ctx.fill();
+      if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.stroke();}
     } else if (item.type === "path" && item.path) {
       const base=item.pathBounds || {x:0,y:0,width:b.width,height:b.height};
       ctx.scale(b.width/Math.max(1,base.width),b.height/Math.max(1,base.height));
@@ -470,9 +475,15 @@ const init = () => {
     $id("group-items").disabled = selectedIds.size < 2 || [...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
     $id("ungroup-items").disabled = ![...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
     $id("selection-empty").hidden = !!item;
+    $id("background-properties").hidden = !!item;
+    $id("item-properties").hidden = !item;
     $id("property-name").disabled = !item || item.locked;
     $id("property-text").disabled = !item || item.type !== "text" || item.locked;
     $id("property-color").disabled = !item || item.type === "image" || item.locked;
+    $id("property-background-color").disabled = !item || item.type !== "text" || item.locked || !item.backgroundEnabled;
+    $id("property-background-enabled").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-stroke-color").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
+    $id("property-stroke-width").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
     $id("property-gradient").disabled = !item || item.type === "image" || item.locked;
     $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
     $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
@@ -483,6 +494,11 @@ const init = () => {
     $id("property-name").value = item.name || "";
     $id("property-text").value = item.type === "text" ? item.text : "";
     $id("property-color").value = item.color || "#16845b";
+    $id("property-background-color").value = item.backgroundColor || "#ffffff";
+    $id("property-background-enabled").checked = !!item.backgroundEnabled;
+    $id("property-stroke-color").value = item.stroke || "#17212b";
+    $id("property-stroke-width").value = item.strokeWidth ?? 0;
+    $id("property-stroke-width-value").textContent = `${item.strokeWidth ?? 0} px`;
     $id("property-gradient").checked = !!item.gradient?.enabled;
     $id("property-gradient-color").value = item.gradient?.color || "#ffffff";
     $id("property-gradient-angle").value = item.gradient?.angle ?? 0;
@@ -1048,6 +1064,13 @@ const init = () => {
   bindProperty("property-name","name");
   bindProperty("property-text","text");
   bindProperty("property-color","color");
+  $id("property-background-color").addEventListener("input",event=>{const item=selected();if(!item||item.locked||item.type!=="text")return;item.backgroundColor=event.target.value;draw();},{signal});
+  $id("property-background-color").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-background-enabled").addEventListener("change",event=>{const item=selected();if(!item||item.locked||item.type!=="text")return;item.backgroundEnabled=event.target.checked;saveHistory();renderAll();},{signal});
+  $id("property-stroke-color").addEventListener("input",event=>{const item=selected();if(!item||item.locked)return;item.stroke=event.target.value;draw();},{signal});
+  $id("property-stroke-color").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-stroke-width").addEventListener("input",event=>{const item=selected();if(!item||item.locked)return;item.strokeWidth=Number(event.target.value);$id("property-stroke-width-value").textContent=`${item.strokeWidth} px`;draw();},{signal});
+  $id("property-stroke-width").addEventListener("change",()=>saveHistory(),{signal});
   $id("property-gradient").addEventListener("change",event=>{
     const item=selected(); if(!item || item.locked || item.type==="image") return;
     item.gradient={...(item.gradient||{}),enabled:event.target.checked,color:item.gradient?.color||"#ffffff",angle:item.gradient?.angle??0};
@@ -1294,9 +1317,14 @@ const init = () => {
       const group=item.groupId?` data-group="${escapeXml(item.groupId)}"`:"";
       const transform=item.flipX||item.flipY?` transform="translate(${item.x+(item.flipX?item.width:0)} ${item.y+(item.flipY?item.height:0)}) scale(${item.flipX?-1:1} ${item.flipY?-1:1}) translate(${item.flipX?-item.x:0} ${item.flipY?-item.y:0})"`:"";
       const common=`opacity="${opacity}"${group}${transform}`;
-      if(item.type==="text") return `<text x="${item.x}" y="${item.y+item.size*.8}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" font-weight="${item.weight||600}" fill="${fill}" ${common}>${escapeXml(item.text)}</text>`;
-      if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}" ${common}/>`;
-      if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}" ${common}/>`;
+      const stroke=item.stroke&&item.strokeWidth>0?` stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth}"`:"";
+      if(item.type==="text"){
+        const b=bounds(item);
+        const bg=item.backgroundEnabled&&item.backgroundColor?`<rect x="${item.x}" y="${item.y}" width="${b.width}" height="${b.height}" fill="${escapeXml(item.backgroundColor)}" opacity="${opacity}"${group}/>`:"";
+        return bg+`<text x="${item.x}" y="${item.y+item.size*.8}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" font-weight="${item.weight||600}" fill="${fill}"${stroke} ${common}>${escapeXml(item.text)}</text>`;
+      }
+      if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}"${stroke} ${common}/>`;
+      if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}"${stroke} ${common}/>`;
       if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}"`:""}/></g>`;}
       if(item.type==="image"&&item.src) return `<image x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" href="${escapeXml(item.src)}" opacity="${opacity}"${group}${transform}/>`;
       return "";
