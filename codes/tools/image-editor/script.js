@@ -33,6 +33,32 @@ const init = () => {
   let applyingHistory = false;
 
   const selected = () => items.find(item => item.id === selectedId) || null;
+  const inspector = $id("editor-inspector");
+  const panelButtons = {
+    layers: $id("toggle-layers"),
+    properties: $id("toggle-properties")
+  };
+  const panelElements = {
+    layers: $id("layers-panel"),
+    properties: $id("properties-panel")
+  };
+  const setPanelVisible = (name, visible) => {
+    panelElements[name].hidden = !visible;
+    panelButtons[name].setAttribute("aria-pressed", String(visible));
+    panelButtons[name].title = (visible ? "レイヤーパネルを非表示" : "レイヤーパネルを表示");
+    if (name === "properties") {
+      panelButtons[name].title = visible ? "プロパティパネルを非表示" : "プロパティパネルを表示";
+    }
+    const anyVisible = Object.values(panelElements).some(panel => !panel.hidden);
+    inspector.hidden = !anyVisible;
+    $id("editor-body").classList.toggle("has-inspector", anyVisible);
+  };
+  panelButtons.layers.addEventListener("click", () => {
+    setPanelVisible("layers", panelElements.layers.hidden);
+  }, {signal});
+  panelButtons.properties.addEventListener("click", () => {
+    setPanelVisible("properties", panelElements.properties.hidden);
+  }, {signal});
   const setStatus = message => { status.textContent = message; };
   const makeId = () => "layer-" + nextId++;
   const labelFor = item => item.name || ({image:"画像",text:"テキスト",rect:"長方形"}[item.type] || "レイヤー");
