@@ -272,17 +272,21 @@ const init = () => {
     selectedId = item.id;
     renderAll();
     const board = $(".canvas-board", root);
-    const rect = board.getBoundingClientRect();
-    const scaleX = rect.width / W;
-    const scaleY = rect.height / H;
+    const boardRect = board.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    const scaleX = canvasRect.width / W;
+    const scaleY = canvasRect.height / H;
+    const offsetX = canvasRect.left - boardRect.left;
+    const offsetY = canvasRect.top - boardRect.top;
     const editor = document.createElement("textarea");
     editor.className = "canvas-inline-text-editor";
     editor.setAttribute("aria-label", "テキストをその場で編集");
     editor.value = item.text || "";
     editor.rows = 1;
     Object.assign(editor.style, {
-      left: `${item.x * scaleX}px`,
-      top: `${item.y * scaleY}px`,
+      position: "absolute",
+      left: `${offsetX + item.x * scaleX}px`,
+      top: `${offsetY + item.y * scaleY}px`,
       width: `${Math.max(80, bounds(item).width + 24) * scaleX}px`,
       minHeight: `${item.size * 1.4 * scaleY}px`,
       font: `${item.weight || 600} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
