@@ -474,7 +474,6 @@ const init = () => {
     $id("delete-item").disabled = !selectedIds.size || [...selectedIds].every(id => items.find(layer => layer.id === id)?.locked);
     $id("group-items").disabled = selectedIds.size < 2 || [...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
     $id("ungroup-items").disabled = ![...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
-    $id("selection-empty").hidden = !!item;
     $id("background-properties").hidden = !!item;
     $id("item-properties").hidden = !item;
     $id("property-name").disabled = !item || item.locked;
