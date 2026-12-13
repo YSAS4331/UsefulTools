@@ -302,7 +302,7 @@ const init = () => {
   const textLines = item => {
     const lines = [[]];
     for (const run of textRuns(item)) {
-      const parts = String(run.text ?? "").split("\\n");
+      const parts = String(run.text ?? "").split("\n");
       parts.forEach((part,index) => {
         if (part) lines.at(-1).push({...run,text:part});
         if (index < parts.length - 1) lines.push([]);
@@ -572,28 +572,39 @@ const init = () => {
     $id("property-stroke-color").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
     $id("property-stroke-width").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
     $id("property-gradient").disabled = !item || item.type === "image" || item.locked;
-    $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
-    $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
-    $id("property-gradient-direction").disabled = !item || item.type === "image" || item.locked || !item.gradient?.enabled;
+    const selectedRunGradient=!!activeRun.gradient?.enabled;
+    $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
+    $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
+    $id("property-gradient-direction").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
     $id("property-size").disabled = !item || item.type !== "text" || item.locked;
     $id("property-opacity").disabled = !item || item.locked;
     if (!item) return;
     $id("property-name").value = item.name || "";
-    $id("property-text").value = item.type === "text" ? item.text : "";
+    const nextTextValue = item.type === "text" ? item.text : "";
+    if ($id("property-text").value !== nextTextValue) $id("property-text").value = nextTextValue;
     updateTextSelectionInfo();
-    $id("property-bold").checked = !!textItem?.bold;
-    $id("property-italic").checked = !!textItem?.italic;
+    const formatField=$id("property-text");
+    const formatStart=formatField.selectionStart||0,formatEnd=formatField.selectionEnd||0;
+    const formatIndex=formatStart<formatEnd?formatStart:Math.max(0,formatStart-1);
+    const activeRun=textItem?(()=>{
+      let offset=0;
+      for(const run of textRuns(textItem)){const end=offset+String(run.text??"").length;if(formatIndex<end)return run;offset=end;}
+      return {};
+    })():{};
+    $id("property-bold").checked = activeRun.bold===undefined?!!textItem?.bold:!!activeRun.bold;
+    $id("property-italic").checked = activeRun.italic===undefined?!!textItem?.italic:!!activeRun.italic;
     $id("property-color").value = item.color || "#16845b";
     $id("property-background-color").value = item.backgroundColor || "#ffffff";
     $id("property-background-enabled").checked = !!item.backgroundEnabled;
     $id("property-stroke-color").value = item.stroke || "#17212b";
     $id("property-stroke-width").value = item.strokeWidth ?? 0;
     $id("property-stroke-width-value").textContent = `${item.strokeWidth ?? 0} px`;
-    $id("property-gradient").checked = !!item.gradient?.enabled;
-    $id("property-gradient-color").value = item.gradient?.color || "#ffffff";
-    $id("property-gradient-angle").value = item.gradient?.angle ?? 0;
-    $id("property-gradient-angle-value").textContent = `${item.gradient?.angle ?? 0}°`;
-    const gradientAngle = Number(item.gradient?.angle ?? 0);
+    const activeGradient=activeRun.gradient?.enabled?activeRun.gradient:item.gradient;
+    $id("property-gradient").checked = !!activeGradient?.enabled;
+    $id("property-gradient-color").value = activeGradient?.color || "#ffffff";
+    $id("property-gradient-angle").value = activeGradient?.angle ?? 0;
+    $id("property-gradient-angle-value").textContent = `${activeGradient?.angle ?? 0}°`;
+    const gradientAngle = Number(activeGradient?.angle ?? 0);
     $id("property-gradient-direction").value = [0,45,90,135,180,225,270,315].includes(gradientAngle) ? String(gradientAngle) : "custom";
     $id("property-size").value = item.size || 48;
     $id("property-opacity").value = Math.round((item.opacity ?? 1)*100);
@@ -649,7 +660,7 @@ const init = () => {
     editor.className = "canvas-inline-text-editor";
     editor.setAttribute("aria-label", "テキストをその場で編集");
     editor.value = item.text || "";
-    editor.rows = 1;
+    editor.rows = Math.max(1,layout.lines.length);
     Object.assign(editor.style, {
       position: "absolute",
       left: `${offsetX + item.x * scaleX}px`,
@@ -672,7 +683,7 @@ const init = () => {
       draw();
     }, {signal});
     editor.addEventListener("keydown", event => {
-      if (event.key === "Enter" && !event.shiftKey) {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         editor.blur();
       } else if (event.key === "Escape") {
@@ -1480,16 +1491,18 @@ const init = () => {
       if(item.type==="text"){
         const b=bounds(item),layout=textLayout(item);
         const bg=item.backgroundEnabled&&item.backgroundColor?`<rect x="${item.x}" y="${item.y}" width="${b.width}" height="${b.height}" fill="${escapeXml(item.backgroundColor)}" opacity="${opacity}"${group}/>`:"";
-        let lineIndex=0,x=0;
-        const spans=layout.lines.map((line,index)=>{
-          if(index){lineIndex++;x=0;}
-          const baseline=index===0?0:layout.lineHeight;
-          return line.map(run=>{
-            const runFill=run.gradient?.enabled?fill:escapeXml(run.color||item.color||"#16845b");
-            const runGradient=run.gradient?.enabled ? `url(#${(()=>{const id="gradient-"+index+"-"+Math.random().toString(36).slice(2);const angle=(Number(run.gradient.angle)||0)*Math.PI/180,dx=Math.cos(angle)*50,dy=Math.sin(angle)*50;gradients.push(`<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%"><stop offset="0%" stop-color="${escapeXml(run.color||item.color||"#16845b")}"/><stop offset="100%" stop-color="${escapeXml(run.gradient.color||"#ffffff")}"/></linearGradient>`);return id;})()})` : runFill;
-            const span=`<tspan font-weight="${run.bold===undefined?textFontWeight(item):(run.bold?700:400)}" font-style="${run.italic===undefined?textFontStyle(item):(run.italic?"italic":"normal")}" fill="${runGradient}">${escapeXml(run.text)}</tspan>`;
-            return span;
+        const spans=layout.lines.map((line,lineIndex)=>{
+          const runs=line.map((run,runIndex)=>{
+            let runFill=escapeXml(run.color||item.color||"#16845b");
+            if(run.gradient?.enabled){
+              const id=`text-gradient-${index}-${lineIndex}-${runIndex}`;
+              const angle=(Number(run.gradient.angle)||0)*Math.PI/180,dx=Math.cos(angle)*50,dy=Math.sin(angle)*50;
+              gradients.push(`<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%"><stop offset="0%" stop-color="${escapeXml(run.color||item.color||"#16845b")}"/><stop offset="100%" stop-color="${escapeXml(run.gradient.color||"#ffffff")}"/></linearGradient>`);
+              runFill=`url(#${id})`;
+            }
+            return `<tspan font-weight="${run.bold===undefined?textFontWeight(item):(run.bold?700:400)}" font-style="${run.italic===undefined?textFontStyle(item):(run.italic?"italic":"normal")}" fill="${runFill}">${escapeXml(run.text)}</tspan>`;
           }).join("");
+          return `<tspan x="${item.x}" dy="${lineIndex===0?0:layout.lineHeight}">${runs}</tspan>`;
         }).join("");
         return bg+`<text x="${item.x}" y="${item.y+layout.ascent}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" ${stroke} xml:space="preserve" ${common}>${spans}</text>`;
       }
