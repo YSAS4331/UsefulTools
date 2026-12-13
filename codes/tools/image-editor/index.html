@@ -25,7 +25,7 @@
   <div id="app">
     <app-sidebar></app-sidebar>
     <main>
-      <script type="application/json" id="tool-settings">{ "tool-fullscreen": true, "preserve-aspect-ratio": true }</script>
+      <script type="application/json" id="tool-settings">{ "tool-fullscreen": true }</script>
       <article class="tool-container">
         <header class="tool-header">
           <h1><i class="tool-icon" data-lucide="image"></i><span class="tool-name">画像編集</span></h1>
@@ -48,6 +48,17 @@
                 <button id="editor-undo" type="button" disabled aria-label="元に戻す" title="元に戻す (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
                 <button id="editor-redo" type="button" disabled aria-label="やり直す" title="やり直す (Ctrl+Shift+Z)"><i data-lucide="redo-2"></i></button>
                 <span class="editor-action-divider"></span>
+                <details class="editor-settings">
+                  <summary aria-label="設定" title="設定"><i data-lucide="settings"></i></summary>
+                  <div class="editor-settings-panel">
+                    <h2>設定</h2>
+                    <label class="editor-setting-option">
+                      <input id="setting-preserve-aspect-ratio" type="checkbox" checked>
+                      <span>サイズ変更時に縦横比を維持</span>
+                    </label>
+                    <p>Shiftキーを押している間は、一時的に縦横比の維持を解除します。</p>
+                  </div>
+                </details>
                 <button id="editor-reset" type="button">リセット</button>
                 <button id="editor-export" type="button" class="editor-primary"><i data-lucide="download"></i> PNGを書き出す</button>
                 <button id="editor-apply" type="button" class="editor-primary" hidden><i data-lucide="check"></i> 元のツールに適用</button>
