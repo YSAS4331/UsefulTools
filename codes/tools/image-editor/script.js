@@ -728,11 +728,9 @@ const init = () => {
     inlineTextEditor = {element:editor,item,originalText:item.text||"",sync:syncEditorModel};
     editor.addEventListener("input",syncEditorModel,{signal});
     editor.addEventListener("keydown",event => {
-      if (event.key==="Enter" && (event.ctrlKey||event.metaKey)) {
+      if (event.key==="Enter" && !event.shiftKey) {
         event.preventDefault();
         editor.blur();
-      } else if (event.key==="Enter" && !event.shiftKey) {
-        event.preventDefault();
       } else if (event.key==="Enter" && event.shiftKey) {
         event.preventDefault();
         const selection=window.getSelection();
