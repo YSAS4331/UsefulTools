@@ -29,6 +29,7 @@ const init = () => {
   let selectedIds = new Set();
   let nextId = 1;
   let gesture = null;
+  let alignmentGuides = null;
   let handoff = storage?.get("imageEditor:handoff") || null;
   let history = [];
   let historyIndex = -1;
@@ -202,6 +203,19 @@ const init = () => {
       const right = Math.max(...rects.map(rect => rect.x + rect.width));
       const bottom = Math.max(...rects.map(rect => rect.y + rect.height));
       drawSelectionFrame({x:left,y:top,width:right-left,height:bottom-top});
+    }
+    if (alignmentGuides) {
+      ctx.save();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 4]);
+      if (alignmentGuides.x !== null) {
+        ctx.beginPath(); ctx.moveTo(alignmentGuides.x, 0); ctx.lineTo(alignmentGuides.x, H); ctx.stroke();
+      }
+      if (alignmentGuides.y !== null) {
+        ctx.beginPath(); ctx.moveTo(0, alignmentGuides.y); ctx.lineTo(W, alignmentGuides.y); ctx.stroke();
+      }
+      ctx.restore();
     }
     if (gesture?.kind === "select") {
       const x=Math.min(gesture.startX,gesture.currentX), y=Math.min(gesture.startY,gesture.currentY);
@@ -525,6 +539,43 @@ const init = () => {
     return {x:left,y:top,width:right-left,height:bottom-top};
   };
 
+  const unionBounds = rects => ({
+    x: Math.min(...rects.map(rect => rect.x)),
+    y: Math.min(...rects.map(rect => rect.y)),
+    width: Math.max(...rects.map(rect => rect.x + rect.width)) - Math.min(...rects.map(rect => rect.x)),
+    height: Math.max(...rects.map(rect => rect.y + rect.height)) - Math.min(...rects.map(rect => rect.y))
+  });
+
+  const findAlignment = (movingBounds, movingIds) => {
+    const rect = canvas.getBoundingClientRect();
+    const thresholdX = 8 * W / Math.max(1, rect.width);
+    const thresholdY = 8 * H / Math.max(1, rect.height);
+    const targetsX = [0, W / 2, W];
+    const targetsY = [0, H / 2, H];
+    for (const item of items) {
+      if (!item.visible || movingIds.has(item.id)) continue;
+      const b = bounds(item);
+      targetsX.push(b.x, b.x + b.width / 2, b.x + b.width);
+      targetsY.push(b.y, b.y + b.height / 2, b.y + b.height);
+    }
+    const sourceX = [movingBounds.x, movingBounds.x + movingBounds.width / 2, movingBounds.x + movingBounds.width];
+    const sourceY = [movingBounds.y, movingBounds.y + movingBounds.height / 2, movingBounds.y + movingBounds.height];
+    const best = {x: 0, y: 0, guideX: null, guideY: null, distanceX: Infinity, distanceY: Infinity};
+    for (const source of sourceX) for (const target of targetsX) {
+      const delta = target - source, distance = Math.abs(delta);
+      if (distance <= thresholdX && distance < best.distanceX) {
+        best.x = delta; best.guideX = target; best.distanceX = distance;
+      }
+    }
+    for (const source of sourceY) for (const target of targetsY) {
+      const delta = target - source, distance = Math.abs(delta);
+      if (distance <= thresholdY && distance < best.distanceY) {
+        best.y = delta; best.guideY = target; best.distanceY = distance;
+      }
+    }
+    return best;
+  };
+
   canvas.addEventListener("pointerdown",event => {
     if (event.button !== 0) return;
     const point=toPoint(event), hit=hitTest(point), active=selected();
@@ -557,7 +608,7 @@ const init = () => {
     if (hit) {
       selectItem(hit,event.shiftKey);
       const movable=[...selectedIds].map(id=>items.find(layer=>layer.id===id)).filter(item=>item && !item.locked);
-      gesture=!event.shiftKey && movable.length ? {kind:"move-group",startX:point.x,startY:point.y,origins:movable.map(item=>({id:item.id,x:item.x,y:item.y})),changed:false} : null;
+      gesture=!event.shiftKey && movable.length ? {kind:"move-group",startX:point.x,startY:point.y,origins:movable.map(item=>({id:item.id,x:item.x,y:item.y,bounds:bounds(item)})),changed:false} : null;
     } else {
       gesture={kind:"select",startX:point.x,startY:point.y,currentX:point.x,currentY:point.y,baseSelection:event.shiftKey?new Set(selectedIds):new Set()};
       if (!event.shiftKey) { selectedIds.clear(); selectedId=null; }
@@ -570,6 +621,7 @@ const init = () => {
     if (!gesture) return;
     const point=toPoint(event);
     if (gesture.kind==="select") {
+      alignmentGuides = null;
       gesture.currentX=point.x; gesture.currentY=point.y;
       const left=Math.min(gesture.startX,point.x),right=Math.max(gesture.startX,point.x);
       const top=Math.min(gesture.startY,point.y),bottom=Math.max(gesture.startY,point.y);
@@ -591,11 +643,17 @@ const init = () => {
     }
     if (gesture.kind==="move-group") {
       const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      const movingIds = new Set(gesture.origins.map(origin => origin.id));
+      const initialBounds = unionBounds(gesture.origins.map(origin => origin.bounds));
+      const proposedBounds = {...initialBounds,x:initialBounds.x+dx,y:initialBounds.y+dy};
+      const alignment = findAlignment(proposedBounds,movingIds);
+      alignmentGuides = {x:alignment.guideX,y:alignment.guideY};
       for (const origin of gesture.origins) {
         const item=items.find(layer=>layer.id===origin.id);
-        if (item) { item.x=origin.x+dx; item.y=origin.y+dy; }
+        if (item) { item.x=origin.x+dx+alignment.x; item.y=origin.y+dy+alignment.y; }
       }
     } else if (gesture.kind==="resize-group") {
+      alignmentGuides = null;
       const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
       let rawX=(gesture.bounds.width+dx)/Math.max(1,gesture.bounds.width);
       let rawY=(gesture.bounds.height+dy)/Math.max(1,gesture.bounds.height);
@@ -624,6 +682,7 @@ const init = () => {
         }
       }
     } else {
+      alignmentGuides = null;
       const item=items.find(layer=>layer.id===gesture.id);
       if (!item) return;
       const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
@@ -641,9 +700,11 @@ const init = () => {
   },{signal});
 
   const finishGesture=()=>{
-    if (gesture?.kind==="select") { gesture=null; renderAll(); return; }
+    if (gesture?.kind==="select") { gesture=null; alignmentGuides=null; renderAll(); return; }
     if (gesture?.changed) { saveHistory(); renderAll(); }
     gesture=null;
+    alignmentGuides=null;
+    draw();
   };
   canvas.addEventListener("pointerup",finishGesture,{signal});
   canvas.addEventListener("pointercancel",finishGesture,{signal});
