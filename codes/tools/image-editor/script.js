@@ -207,7 +207,7 @@ const init = () => {
         return;
       }
       const fillValue=style.fill || "#000000";
-      const gradientMatch=/^url\\(#([^)]*)\\)$/.exec(fillValue);
+      const gradientMatch=/^url\(#([^)]*)\)$/.exec(fillValue);
       const gradientNode=gradientMatch ? svg.querySelector(`linearGradient[id="${CSS.escape(gradientMatch[1])}"]`) : null;
       const gradientStops=gradientNode ? [...gradientNode.querySelectorAll("stop")].slice(0,2) : [];
       const gradient=gradientStops.length===2 ? {
