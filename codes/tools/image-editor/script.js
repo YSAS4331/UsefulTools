@@ -571,8 +571,8 @@ const init = () => {
       }
       return {};
     })():{};
-    const activeGradient=activeRun.gradient?.enabled?activeRun.gradient:textItem?.gradient;
-    const selectedRunGradient=!!activeRun.gradient?.enabled;
+    const activeGradient=activeRun.gradient ?? textItem?.gradient;
+    const selectedRunGradient=!!activeGradient?.enabled;
     $id("delete-item").disabled = !selectedIds.size || [...selectedIds].every(id => items.find(layer => layer.id === id)?.locked);
     $id("group-items").disabled = selectedIds.size < 2 || [...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
     $id("ungroup-items").disabled = ![...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
@@ -588,7 +588,7 @@ const init = () => {
     $id("property-stroke-color").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
     $id("property-stroke-width").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
     $id("property-gradient").disabled = !item || item.type === "image" || item.locked;
-    $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
+    $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !activeGradient?.enabled;
     $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
     $id("property-gradient-direction").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
     $id("property-size").disabled = !item || item.type !== "text" || item.locked;
@@ -1192,8 +1192,8 @@ const init = () => {
     const start=textField.selectionStart||0,end=textField.selectionEnd||0;
     const chosen=item.text.slice(start,end);
     selectionInfo.textContent=chosen
-      ? `選択中の文字: '${chosen}' - ${item.name||"テキスト"}`
-      : `選択中の文字: なし - ${item.name||"テキスト"}（書式はレイヤー全体に適用）`;
+      ? `選択中の文字: '${chosen}' - (${item.name||"テキスト"})`
+      : `選択中の文字: なし - (${item.name||"テキスト"})（書式はレイヤー全体に適用）`;
   };
   const applyTextFormatting=(property,value)=>{
     const item=selected();
