@@ -150,20 +150,24 @@ const init = () => {
       ctx.drawImage(item.image,item.x,item.y,item.width,item.height);
     }
     ctx.restore();
-    if (selectedIds.has(item.id) || item.id === selectedId) {
-      ctx.save();
-      ctx.strokeStyle = "#16845b";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([7,5]);
-      ctx.strokeRect(b.x,b.y,b.width,b.height);
-      ctx.setLineDash([]);
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = "#16845b";
-      ctx.lineWidth = 2;
-      ctx.fillRect(b.x+b.width-6,b.y+b.height-6,12,12);
-      ctx.strokeRect(b.x+b.width-6,b.y+b.height-6,12,12);
-      ctx.restore();
+    if ((selectedIds.has(item.id) || item.id === selectedId) && !item.groupId) {
+      drawSelectionFrame(b);
     }
+  };
+
+  const drawSelectionFrame = b => {
+    ctx.save();
+    ctx.strokeStyle = "#16845b";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7,5]);
+    ctx.strokeRect(b.x,b.y,b.width,b.height);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#16845b";
+    ctx.lineWidth = 2;
+    ctx.fillRect(b.x+b.width-6,b.y+b.height-6,12,12);
+    ctx.strokeRect(b.x+b.width-6,b.y+b.height-6,12,12);
+    ctx.restore();
   };
 
   const draw = () => {
@@ -171,6 +175,18 @@ const init = () => {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0,0,W,H);
     for (const item of items) drawItem(item);
+
+    const selectedGroups = new Set([...selectedIds].map(id => items.find(item => item.id === id)?.groupId).filter(Boolean));
+    for (const groupId of selectedGroups) {
+      const members = items.filter(item => item.groupId === groupId && item.visible);
+      if (!members.length) continue;
+      const rects = members.map(bounds);
+      const left = Math.min(...rects.map(rect => rect.x));
+      const top = Math.min(...rects.map(rect => rect.y));
+      const right = Math.max(...rects.map(rect => rect.x + rect.width));
+      const bottom = Math.max(...rects.map(rect => rect.y + rect.height));
+      drawSelectionFrame({x:left,y:top,width:right-left,height:bottom-top});
+    }
     if (gesture?.kind === "select") {
       const x=Math.min(gesture.startX,gesture.currentX), y=Math.min(gesture.startY,gesture.currentY);
       const width=Math.abs(gesture.currentX-gesture.startX), height=Math.abs(gesture.currentY-gesture.startY);
