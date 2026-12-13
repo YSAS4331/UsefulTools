@@ -76,6 +76,23 @@ const init = () => {
   let selectedTemplate = "minimal";
   let selectedPalette = "green";
 
+  const pendingResult = window.spaRouter?.commonStorage?.get("imageEditor:result");
+  if (pendingResult?.target === "business-card-maker" && pendingResult.dataUrl) {
+    let image = $("#card-artwork", svg);
+    if (!image) {
+      image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+      image.id = "card-artwork";
+      image.setAttribute("x", "0");
+      image.setAttribute("y", "0");
+      image.setAttribute("width", "910");
+      image.setAttribute("height", "550");
+      image.setAttribute("preserveAspectRatio", "xMidYMid slice");
+      svg.insertBefore(image, accent);
+    }
+    image.setAttribute("href", pendingResult.dataUrl);
+    window.spaRouter.commonStorage.delete("imageEditor:result");
+  }
+
   const updateContent = () => {
     for (const key of Object.keys(fields)) {
       preview[key].textContent = fields[key].value.trim() || placeholders[key];
@@ -116,21 +133,8 @@ const init = () => {
     const navigate = window.spaRouter?.navigate;
     if (!storage || !navigate) return;
     storage.set("imageEditor:handoff", {
-      returnTo: location.pathname + location.search,
-      onApply(dataUrl) {
-        let image = $("#card-artwork", svg);
-        if (!image) {
-          image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-          image.id = "card-artwork";
-          image.setAttribute("x", "0");
-          image.setAttribute("y", "0");
-          image.setAttribute("width", "910");
-          image.setAttribute("height", "550");
-          image.setAttribute("preserveAspectRatio", "xMidYMid slice");
-          svg.insertBefore(image, accent);
-        }
-        image.setAttribute("href", dataUrl);
-      }
+      target: "business-card-maker",
+      returnTo: location.pathname + location.search
     });
     navigate("/tools/image-editor/");
   }, {signal});
