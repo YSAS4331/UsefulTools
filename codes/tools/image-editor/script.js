@@ -59,6 +59,7 @@ const init = () => {
   let selectedIds = new Set();
   let nextId = 1;
   let gesture = null;
+  let activeTool = "select";
   let alignmentGuides = null;
   let handoff = storage?.get("imageEditor:handoff") || null;
   let history = [];
@@ -327,6 +328,9 @@ const init = () => {
     } else if (item.type === "rect") {
       ctx.fillStyle = itemFill(item,b);
       ctx.fillRect(0,0,b.width,b.height);
+    } else if (item.type === "ellipse") {
+      ctx.fillStyle = itemFill(item,b);
+      ctx.beginPath();ctx.ellipse(b.width/2,b.height/2,b.width/2,b.height/2,0,0,Math.PI*2);ctx.fill();
     } else if (item.type === "path" && item.path) {
       const base=item.pathBounds || {x:0,y:0,width:b.width,height:b.height};
       ctx.scale(b.width/Math.max(1,base.width),b.height/Math.max(1,base.height));
@@ -772,7 +776,18 @@ const init = () => {
       return;
     }
     if (pinchGesture) return;
-    const point=toPoint(event), hit=hitTest(point), active=selected();
+    const point=toPoint(event);
+    if(activeTool==="freehand"){
+      const item={type:"path",name:"フリーハンド",path:"M "+point.x+" "+point.y,color:null,stroke:"#16845b",strokeWidth:4,x:0,y:0,width:W,height:H,pathBounds:{x:0,y:0,width:W,height:H},visible:true,locked:false,opacity:1};
+      item.id=makeId();items.push(item);selectedId=item.id;selectedIds=new Set([item.id]);
+      gesture={kind:"freehand",item,points:[point]};
+      canvas.setPointerCapture(event.pointerId);renderAll();return;
+    }
+    if(activeTool==="ellipse"){
+      addItem({type:"ellipse",name:"円",x:point.x-70,y:point.y-70,width:140,height:140,color:"#16845b"});
+      activeTool="select";updateToolButtons();return;
+    }
+    const hit=hitTest(point), active=selected();
     const selectedItems = [...selectedIds].map(id => items.find(item => item.id === id)).filter(Boolean);
     const selectionBounds = selectedIds.size > 1 ? getSelectionBounds(selectedIds) : null;
     if (!event.shiftKey && selectedItems.length > 1 && selectionBounds &&
@@ -834,6 +849,11 @@ const init = () => {
     }
     if (!gesture || pinchGesture) return;
     const point=toPoint(event);
+    if(gesture.kind==="freehand"){
+      gesture.points.push(point);
+      gesture.item.path="M "+gesture.points.map(p=>p.x+" "+p.y).join(" L ");
+      draw();return;
+    }
     if (gesture.kind==="select") {
       alignmentGuides = null;
       gesture.currentX=point.x; gesture.currentY=point.y;
@@ -924,6 +944,19 @@ const init = () => {
       return;
     }
     if (gesture?.kind==="select") { gesture=null; alignmentGuides=null; renderAll(); return; }
+    if (gesture?.kind==="freehand") {
+      const points=gesture.points;
+      if(points.length<2) items.splice(items.indexOf(gesture.item),1);
+      else {
+        const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+        const left=Math.min(...xs),top=Math.min(...ys),right=Math.max(...xs),bottom=Math.max(...ys);
+        gesture.item.path="M "+points.map(p=>(p.x-left)+" "+(p.y-top)).join(" L ");
+        gesture.item.x=left;gesture.item.y=top;
+        gesture.item.width=Math.max(1,right-left);gesture.item.height=Math.max(1,bottom-top);
+        gesture.item.pathBounds={x:0,y:0,width:gesture.item.width,height:gesture.item.height};
+      }
+      gesture=null;saveHistory();renderAll();alignmentGuides=null;return;
+    }
     if (gesture?.changed) { saveHistory(); renderAll(); }
     gesture=null;
     alignmentGuides=null;
@@ -963,7 +996,17 @@ const init = () => {
     $id("property-text").focus();
     $id("property-text").select();
   },{signal});
-  $id("add-rect").addEventListener("click",()=>addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"}),{signal});
+  $id("add-rect").addEventListener("click",()=>{activeTool="select";updateToolButtons();addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"});},{signal});
+  const toolButtons={select:$id("select-tool"),freehand:$id("freehand-tool"),ellipse:$id("ellipse-tool")};
+  const updateToolButtons=()=>{
+    for(const [name,button] of Object.entries(toolButtons)){
+      button.classList.toggle("is-active",activeTool===name);
+      button.setAttribute("aria-pressed",String(activeTool===name));
+    }
+  };
+  $id("select-tool").addEventListener("click",()=>{activeTool="select";updateToolButtons();setStatus("選択ツール");},{signal});
+  $id("freehand-tool").addEventListener("click",()=>{activeTool="freehand";updateToolButtons();setStatus("フリーハンド：ドラッグして描画");},{signal});
+  $id("ellipse-tool").addEventListener("click",()=>{activeTool="ellipse";updateToolButtons();setStatus("円：キャンバスをクリックして追加");},{signal});
   $id("delete-item").addEventListener("click",deleteSelected,{signal});
 
   const bindProperty=(id,property,convert=value=>value)=>{
@@ -1219,6 +1262,7 @@ const init = () => {
       const common=`opacity="${opacity}"${group}${transform}`;
       if(item.type==="text") return `<text x="${item.x}" y="${item.y+item.size*.8}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" font-weight="${item.weight||600}" fill="${fill}" ${common}>${escapeXml(item.text)}</text>`;
       if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}" ${common}/>`;
+      if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}" ${common}/>`;
       if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}"`:""}/></g>`;}
       if(item.type==="image"&&item.src) return `<image x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" href="${escapeXml(item.src)}" opacity="${opacity}"${group}${transform}/>`;
       return "";
