@@ -1,7 +1,7 @@
 :root {
   /* Accent */
   --accent: #4ade80;
-  --accent-strong: #22c55e;
+  --accent-strong: #15803d;
   --accent-border: rgba(74, 222, 128, 0.4);
   --accent-border-strong: rgba(34, 197, 94, 0.6);
   --accent-glow: 0 0 12px rgba(34, 197, 94, 0.16);
@@ -9,7 +9,7 @@
   /* Text */
   --text-primary: #1c1c1e;
   --text-secondary: #3a3a3c;
-  --text-tertiary: #8e8e93;
+  --text-tertiary: #6e6e73;
   --link-color: #1d9bf0;
   --text-gradient: linear-gradient(135deg, #ff416c 0%, #8a2387 50%, #1d9bf0 100%);
 
@@ -47,7 +47,7 @@ html.dark {
   /* Text */
   --text-primary: #f5f5f7;
   --text-secondary: #d1d1d6;
-  --text-tertiary: #8e8e93;
+  --text-tertiary: #98989d;
   --link-color: #64b5f6;
 
   /* Surfaces */
@@ -78,7 +78,7 @@ html.dark {
 
 html.blue {
   --accent: #60a5fa;
-  --accent-strong: #3b82f6;
+  --accent-strong: #2563eb;
   --accent-border: rgba(96, 165, 250, 0.4);
   --accent-border-strong: rgba(59, 130, 246, 0.6);
   --accent-glow: 0 0 12px rgba(59, 130, 246, 0.16);
@@ -88,7 +88,7 @@ html.blue {
 
 html.red {
   --accent: #f87171;
-  --accent-strong: #ef4444;
+  --accent-strong: #dc2626;
   --accent-border: rgba(248, 113, 113, 0.4);
   --accent-border-strong: rgba(239, 68, 68, 0.6);
   --accent-glow: 0 0 12px rgba(239, 68, 68, 0.16);
@@ -98,7 +98,7 @@ html.red {
 
 html.purple {
   --accent: #c084fc;
-  --accent-strong: #a855f7;
+  --accent-strong: #9333ea;
   --accent-border: rgba(192, 132, 252, 0.4);
   --accent-border-strong: rgba(168, 85, 247, 0.6);
   --accent-glow: 0 0 12px rgba(168, 85, 247, 0.16);
@@ -108,7 +108,7 @@ html.purple {
 
 html.orange {
   --accent: #fb923c;
-  --accent-strong: #f97316;
+  --accent-strong: #c2410c;
   --accent-border: rgba(251, 146, 60, 0.4);
   --accent-border-strong: rgba(249, 115, 22, 0.6);
   --accent-glow: 0 0 12px rgba(249, 115, 22, 0.16);
@@ -118,7 +118,7 @@ html.orange {
 
 html.pink {
   --accent: #f472b6;
-  --accent-strong: #ec4899;
+  --accent-strong: #db2777;
   --accent-border: rgba(244, 114, 182, 0.4);
   --accent-border-strong: rgba(236, 72, 153, 0.6);
   --accent-glow: 0 0 12px rgba(236, 72, 153, 0.16);
