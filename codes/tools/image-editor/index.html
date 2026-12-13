@@ -80,7 +80,7 @@
                   </div>
                 </details>
                 <button id="editor-reset" class="nostyle editor-icon-action" type="button" aria-label="リセット" title="リセット"><i data-lucide="rotate-ccw"></i></button>
-                <button id="editor-export" type="button" class="editor-primary"><i data-lucide="download"></i><span>書き出す</span></button>
+                
                 <button id="editor-apply" type="button" class="editor-primary" hidden><i data-lucide="check"></i> 元のツールに適用</button>
               </div>
             </div>
@@ -117,7 +117,11 @@
                   <i data-lucide="trash-2"></i>
                 </button>
               </div>
-              
+              <div class="editor-toolbar-foot">
+                <button id="editor-export" class="editor-tool-button editor-export-tool nostyle" type="button" aria-label="書き出す" title="PNGを書き出す">
+                  <i data-lucide="download"></i>
+                </button>
+              </div>
             </aside>
 
             <section class="editor-workspace" aria-label="編集キャンバス">
