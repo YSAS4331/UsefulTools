@@ -349,11 +349,13 @@ const init = () => {
         ctx.restore();
       }
       if(item.stroke){
-        const transformedPath=new Path2D();
-        transformedPath.addPath(path,new DOMMatrix([scaleX,0,0,scaleY,-base.x*scaleX,-base.y*scaleY]));
+        ctx.save();
+        ctx.scale(scaleX,scaleY);
+        ctx.translate(-base.x,-base.y);
         ctx.strokeStyle=item.stroke;
         ctx.lineWidth=item.strokeWidth||1;
-        ctx.stroke(transformedPath);
+        ctx.stroke(path);
+        ctx.restore();
       }
     } else if (item.type === "image" && item.image) {
       ctx.drawImage(item.image,0,0,b.width,b.height);
@@ -828,7 +830,7 @@ const init = () => {
         Math.abs(point.y-(selectionBounds.y+selectionBounds.height))<16 &&
         selectedItems.some(item => !item.locked)) {
       const origins = selectedItems.filter(item => !item.locked).map(item => ({
-        id:item.id,x:item.x,y:item.y,width:item.width,height:item.height,size:item.size,flipX:!!item.flipX,flipY:!!item.flipY,
+        id:item.id,x:item.x,y:item.y,width:item.width,height:item.height,size:item.size,strokeWidth:item.strokeWidth,flipX:!!item.flipX,flipY:!!item.flipY,
         bounds:bounds(item)
       }));
       gesture = {
@@ -843,7 +845,7 @@ const init = () => {
       const b=bounds(active);
       if (Math.abs(point.x-(b.x+b.width))<16 && Math.abs(point.y-(b.y+b.height))<16) {
         const width=active.width || b.width, height=active.height || b.height;
-        gesture={kind:"resize",id:active.id,startX:point.x,startY:point.y,width,height,aspectRatio:width/height,size:active.size};
+        gesture={kind:"resize",id:active.id,startX:point.x,startY:point.y,width,height,aspectRatio:width/height,size:active.size,strokeWidth:active.strokeWidth};
         canvas.setPointerCapture(event.pointerId); return;
       }
     }
@@ -956,26 +958,36 @@ const init = () => {
         item.y=scaleY<0 ? mappedY-b.height*Math.abs(scaleY) : mappedY;
         item.flipX=!!origin.flipX !== (scaleX<0);
         item.flipY=!!origin.flipY !== (scaleY<0);
+        const strokeScale = item.type==="text"
+          ? Math.abs(preserveAspectRatio ? scaleY : (Math.abs(scaleX)+Math.abs(scaleY))/2)
+          : (Math.abs(scaleX)+Math.abs(scaleY))/2;
         if (item.type==="text") {
-          item.size=Math.max(12,Math.min(180,origin.size*Math.abs(preserveAspectRatio?scaleY:(Math.abs(scaleX)+Math.abs(scaleY))/2)));
+          item.size=Math.max(12,Math.min(180,origin.size*strokeScale));
         } else {
           item.width=Math.max(12,origin.width*Math.abs(scaleX));
           item.height=Math.max(12,origin.height*Math.abs(scaleY));
         }
+        if (origin.strokeWidth != null) item.strokeWidth=origin.strokeWidth*strokeScale;
       }
     } else {
       alignmentGuides = null;
       const item=items.find(layer=>layer.id===gesture.id);
       if (!item) return;
       const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
-      if (item.type==="text") item.size=Math.max(12,Math.min(180,gesture.size+dy*.35));
-      else {
+      if (item.type==="text") {
+        item.size=Math.max(12,Math.min(180,gesture.size+dy*.35));
+        if (gesture.strokeWidth != null) item.strokeWidth=gesture.strokeWidth*(item.size/Math.max(1,gesture.size));
+      } else {
         const width=Math.max(12,gesture.width+dx),height=Math.max(12,gesture.height+dy);
         const preserveAspectRatio=event.shiftKey?!preserveAspectRatioByDefault:preserveAspectRatioByDefault;
         if (preserveAspectRatio) {
           if (Math.abs(dx/gesture.width)>=Math.abs(dy/gesture.height)) { item.width=width; item.height=Math.max(12,width/gesture.aspectRatio); }
           else { item.height=height; item.width=Math.max(12,height*gesture.aspectRatio); }
         } else { item.width=width; item.height=height; }
+        if (gesture.strokeWidth != null) {
+          const scale=(Math.abs(item.width/gesture.width)+Math.abs(item.height/gesture.height))/2;
+          item.strokeWidth=gesture.strokeWidth*scale;
+        }
       }
     }
     gesture.changed=true; draw();
@@ -1341,7 +1353,7 @@ const init = () => {
       }
       if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}"${stroke} ${common}/>`;
       if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}"${stroke} ${common}/>`;
-      if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}" vector-effect="non-scaling-stroke"`:""}/></g>`;}
+      if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}"`:""}/></g>`;}
       if(item.type==="image"&&item.src) return `<image x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" href="${escapeXml(item.src)}" opacity="${opacity}"${group}${transform}/>`;
       return "";
     }).join("");
