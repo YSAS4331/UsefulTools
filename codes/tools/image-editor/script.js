@@ -25,6 +25,7 @@ const init = () => {
   const items = [];
   const imageCache = new Map();
   let selectedId = null;
+  let selectedIds = new Set();
   let nextId = 1;
   let gesture = null;
   let handoff = storage?.get("imageEditor:handoff") || null;
@@ -92,6 +93,8 @@ const init = () => {
       items.push(item);
     }
     selectedId = items.some(item => item.id === selectedId) ? selectedId : null;
+    selectedIds = new Set([...selectedIds].filter(id => items.some(item => item.id === id)));
+    if (selectedId) selectedIds.add(selectedId);
     nextId = Math.max(0,...items.map(item => Number(String(item.id).split("-").pop()) || 0)) + 1;
     historyIndex = index;
     applyingHistory = false;
@@ -136,7 +139,7 @@ const init = () => {
       ctx.drawImage(item.image,item.x,item.y,item.width,item.height);
     }
     ctx.restore();
-    if (item.id === selectedId) {
+    if (selectedIds.has(item.id) || item.id === selectedId) {
       ctx.save();
       ctx.strokeStyle = "#16845b";
       ctx.lineWidth = 2;
@@ -157,6 +160,12 @@ const init = () => {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0,0,W,H);
     for (const item of items) drawItem(item);
+    if (gesture?.kind === "select") {
+      const x=Math.min(gesture.startX,gesture.currentX), y=Math.min(gesture.startY,gesture.currentY);
+      const width=Math.abs(gesture.currentX-gesture.startX), height=Math.abs(gesture.currentY-gesture.startY);
+      ctx.save(); ctx.fillStyle="rgba(22,132,91,.10)"; ctx.strokeStyle="#16845b"; ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+      ctx.fillRect(x,y,width,height); ctx.strokeRect(x,y,width,height); ctx.restore();
+    }
   };
 
   const renderLayers = () => {
@@ -172,13 +181,13 @@ const init = () => {
     }
     [...items].reverse().forEach(item => {
       const row = document.createElement("div");
-      row.className = "layer-row" + (item.id === selectedId ? " is-selected" : "");
+      row.className = "layer-row" + (selectedIds.has(item.id) || item.id === selectedId ? " is-selected" : "");
 
       const select = document.createElement("button");
       select.type = "button";
       select.className = "layer-select nostyle";
       select.title = labelFor(item);
-      select.setAttribute("aria-pressed", String(item.id === selectedId));
+      select.setAttribute("aria-pressed", String(selectedIds.has(item.id) || item.id === selectedId));
 
       const typeIcon = document.createElement("span");
       typeIcon.className = "layer-type-icon layer-type-" + item.type;
@@ -197,7 +206,7 @@ const init = () => {
       details.className = "layer-details";
       details.append(name,type);
       select.append(typeIcon,details);
-      select.addEventListener("click",() => { selectedId=item.id; renderAll(); },{signal});
+      select.addEventListener("click",event => { if (event.shiftKey) { if (selectedIds.has(item.id)) selectedIds.delete(item.id); else selectedIds.add(item.id); selectedId=item.id; } else { selectedIds=new Set([item.id]); selectedId=item.id; } renderAll(); },{signal});
 
       const visibility = document.createElement("button");
       visibility.type = "button";
@@ -249,6 +258,7 @@ const init = () => {
     item.opacity = 1;
     items.push(item);
     selectedId = item.id;
+    selectedIds = new Set([item.id]);
     saveHistory();
     renderAll();
   };
@@ -442,58 +452,72 @@ const init = () => {
 
   canvas.addEventListener("pointerdown",event => {
     if (event.button !== 0) return;
-    const point=toPoint(event);
-    const item=selected();
-    if (item && !item.locked) {
-      const b=bounds(item);
+    const point=toPoint(event), hit=hitTest(point), active=selected();
+    if (hit && active && selectedIds.size <= 1 && !active.locked) {
+      const b=bounds(active);
       if (Math.abs(point.x-(b.x+b.width))<16 && Math.abs(point.y-(b.y+b.height))<16) {
-        const width=item.width || b.width, height=item.height || b.height;
-        gesture={kind:"resize",id:item.id,startX:point.x,startY:point.y,width,height,aspectRatio:width/height,size:item.size};
-        canvas.setPointerCapture(event.pointerId);
-        return;
+        const width=active.width || b.width, height=active.height || b.height;
+        gesture={kind:"resize",id:active.id,startX:point.x,startY:point.y,width,height,aspectRatio:width/height,size:active.size};
+        canvas.setPointerCapture(event.pointerId); return;
       }
     }
-    const hit=hitTest(point);
-    selectedId=hit?.id ?? null;
-    gesture=hit && !hit.locked ? {kind:"move",id:hit.id,dx:point.x-hit.x,dy:point.y-hit.y,changed:false} : null;
-    if (gesture) canvas.setPointerCapture(event.pointerId);
+    if (hit) {
+      if (event.shiftKey) {
+        if (selectedIds.has(hit.id)) selectedIds.delete(hit.id); else selectedIds.add(hit.id);
+        selectedId=hit.id;
+      } else if (!selectedIds.has(hit.id)) {
+        selectedIds=new Set([hit.id]); selectedId=hit.id;
+      } else selectedId=hit.id;
+      const movable=[...selectedIds].map(id=>items.find(layer=>layer.id===id)).filter(item=>item && !item.locked);
+      gesture=!event.shiftKey && movable.length ? {kind:"move-group",startX:point.x,startY:point.y,origins:movable.map(item=>({id:item.id,x:item.x,y:item.y})),changed:false} : null;
+    } else {
+      gesture={kind:"select",startX:point.x,startY:point.y,currentX:point.x,currentY:point.y,baseSelection:event.shiftKey?new Set(selectedIds):new Set()};
+      if (!event.shiftKey) { selectedIds.clear(); selectedId=null; }
+    }
+    canvas.setPointerCapture(event.pointerId);
     renderAll();
   },{signal});
 
   canvas.addEventListener("pointermove",event => {
     if (!gesture) return;
-    const item=items.find(layer=>layer.id===gesture.id);
-    if (!item) return;
     const point=toPoint(event);
-    if (gesture.kind==="move") {
-      item.x=point.x-gesture.dx;
-      item.y=point.y-gesture.dy;
+    if (gesture.kind==="select") {
+      gesture.currentX=point.x; gesture.currentY=point.y;
+      const left=Math.min(gesture.startX,point.x),right=Math.max(gesture.startX,point.x);
+      const top=Math.min(gesture.startY,point.y),bottom=Math.max(gesture.startY,point.y);
+      selectedIds=new Set(gesture.baseSelection);
+      for (const layer of items) {
+        if (!layer.visible) continue;
+        const b=bounds(layer);
+        if (b.x<=right && b.x+b.width>=left && b.y<=bottom && b.y+b.height>=top) selectedIds.add(layer.id);
+      }
+      selectedId=[...selectedIds].at(-1) ?? null; draw(); return;
+    }
+    if (gesture.kind==="move-group") {
+      const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      for (const origin of gesture.origins) {
+        const item=items.find(layer=>layer.id===origin.id);
+        if (item) { item.x=origin.x+dx; item.y=origin.y+dy; }
+      }
     } else {
+      const item=items.find(layer=>layer.id===gesture.id);
+      if (!item) return;
       const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
       if (item.type==="text") item.size=Math.max(12,Math.min(180,gesture.size+dy*.35));
       else {
-        const width=Math.max(12,gesture.width+dx);
-        const height=Math.max(12,gesture.height+dy);
-        const preserveAspectRatio = event.shiftKey ? !preserveAspectRatioByDefault : preserveAspectRatioByDefault;
+        const width=Math.max(12,gesture.width+dx),height=Math.max(12,gesture.height+dy);
+        const preserveAspectRatio=event.shiftKey?!preserveAspectRatioByDefault:preserveAspectRatioByDefault;
         if (preserveAspectRatio) {
-          if (Math.abs(dx/gesture.width) >= Math.abs(dy/gesture.height)) {
-            item.width=width;
-            item.height=Math.max(12,width/gesture.aspectRatio);
-          } else {
-            item.height=height;
-            item.width=Math.max(12,height*gesture.aspectRatio);
-          }
-        } else {
-          item.width=width;
-          item.height=height;
-        }
+          if (Math.abs(dx/gesture.width)>=Math.abs(dy/gesture.height)) { item.width=width; item.height=Math.max(12,width/gesture.aspectRatio); }
+          else { item.height=height; item.width=Math.max(12,height*gesture.aspectRatio); }
+        } else { item.width=width; item.height=height; }
       }
     }
-    gesture.changed=true;
-    draw();
+    gesture.changed=true; draw();
   },{signal});
 
   const finishGesture=()=>{
+    if (gesture?.kind==="select") { gesture=null; renderAll(); return; }
     if (gesture?.changed) { saveHistory(); renderAll(); }
     gesture=null;
   };
@@ -548,9 +572,10 @@ const init = () => {
   $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
   const isEditingField = target => target?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target?.tagName);
   function deleteSelected() {
-    const index=items.findIndex(item=>item.id===selectedId);
-    if(index<0 || items[index].locked) return;
-    items.splice(index,1); selectedId=null; saveHistory(); renderAll();
+    const targets=selectedIds.size?selectedIds:new Set(selectedId?[selectedId]:[]);
+    if (!targets.size) return;
+    for (let i=items.length-1;i>=0;i--) if (targets.has(items[i].id) && !items[i].locked) items.splice(i,1);
+    selectedIds.clear(); selectedId=null; saveHistory(); renderAll();
   }
   const duplicateSelected = () => {
     const item=selected();
@@ -584,7 +609,7 @@ const init = () => {
       event.preventDefault();
       deleteSelected();
     } else if (key==="escape") {
-      selectedId=null; renderAll();
+      selectedId=null; selectedIds.clear(); renderAll();
     } else if (key==="t") {
       event.preventDefault();
       addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
@@ -616,7 +641,7 @@ const init = () => {
     window.spaRouter?.navigate(returnTo);
   },{signal});
   $id("editor-reset").addEventListener("click",()=>{
-    items.length=0; selectedId=null; saveHistory(); renderAll(); setStatus("キャンバスをリセットしました");
+    items.length=0; selectedId=null; selectedIds.clear(); saveHistory(); renderAll(); setStatus("キャンバスをリセットしました");
   },{signal});
 
   const loadDocument=async documentData=>{
