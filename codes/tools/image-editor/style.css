@@ -165,19 +165,55 @@
 .inspector-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: .8rem; }
 .inspector-heading h2 { margin: 0; font-size: .78rem; font-weight: 700; }
 #layer-count { display: grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .3rem; border-radius: 5px; background: var(--bg-2); color: var(--editor-muted); font-size: .65rem; font-variant-numeric: tabular-nums; }
-.layer-list { display: flex; flex-direction: column; gap: .25rem; max-height: 100%; overflow: auto; }
-.layer-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .15rem; }
-.layer-select,.layer-action {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 0; min-height: 2.2rem;
-  border: 1px solid transparent; border-radius: 6px; background: transparent;
-  color: var(--text-secondary); font: inherit; font-size: .7rem; cursor: pointer;
+.layer-list {
+  display: flex; flex-direction: column; gap: .35rem;
+  max-height: 100%; overflow: auto; padding: .1rem .15rem .35rem 0;
 }
-.layer-select { justify-content: flex-start; overflow: hidden; padding: .35rem .5rem; text-overflow: ellipsis; white-space: nowrap; }
-.layer-row.is-selected .layer-select { border-color: color-mix(in srgb,var(--accent) 35%,transparent); background: color-mix(in srgb,var(--accent) 8%,var(--bg)); color: var(--text-primary); }
-.layer-action { width: 1.9rem; color: var(--editor-muted); font-size: .82rem; }
-.layer-action:hover { background: var(--bg-2); color: var(--text-primary); }
-.layer-action[aria-pressed="false"] { opacity: .38; }
-.layer-action:disabled { opacity: .25; cursor: not-allowed; }
+.layer-row {
+  display: grid; grid-template-columns: minmax(0,1fr) 1.85rem 1.85rem;
+  align-items: center; gap: .15rem; min-width: 0;
+  padding: .2rem; border: 1px solid transparent; border-radius: 9px;
+  background: transparent; transition: background .15s ease,border-color .15s ease;
+}
+.layer-row:hover { background: var(--bg-2); }
+.layer-row.is-selected {
+  border-color: color-mix(in srgb,var(--accent) 30%,var(--editor-line));
+  background: color-mix(in srgb,var(--accent) 7%,var(--bg));
+}
+.layer-select,.layer-action {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 0; min-height: 2.35rem; padding: 0;
+  border: 0; border-radius: 6px; background: transparent;
+  color: var(--text-secondary); font: inherit; cursor: pointer;
+}
+.layer-select { justify-content: flex-start; gap: .6rem; overflow: hidden; text-align: left; }
+.layer-select:focus-visible,.layer-action:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+.layer-type-icon {
+  display: grid; place-items: center; flex: 0 0 2rem; width: 2rem; height: 2rem;
+  border: 1px solid var(--editor-line); border-radius: 6px;
+  background: var(--bg-2); color: var(--text-secondary);
+  font-size: .55rem; font-weight: 750; letter-spacing: -.03em;
+}
+.layer-type-text { color: #8b72c7; }
+.layer-type-rect { color: var(--accent); font-size: .9rem; }
+.layer-type-image { color: #4389b8; }
+.layer-details { display: flex; flex-direction: column; gap: .12rem; min-width: 0; }
+.layer-name {
+  overflow: hidden; color: var(--text-primary); font-size: .7rem;
+  font-weight: 600; text-overflow: ellipsis; white-space: nowrap;
+}
+.layer-type-label { color: var(--editor-muted); font-size: .59rem; line-height: 1.2; }
+.layer-row.is-selected .layer-name { color: var(--accent); }
+.layer-action {
+  width: 1.85rem; height: 1.85rem; min-height: 1.85rem;
+  color: var(--editor-muted); font-size: .8rem; opacity: .7;
+}
+.layer-action:hover { background: var(--bg-2); color: var(--text-primary); opacity: 1; }
+.layer-action[aria-pressed="false"] { opacity: .3; }
+.layer-action[aria-pressed="true"] { color: var(--accent); opacity: 1; }
+.layer-empty { padding: .65rem .35rem; text-align: center; }
 .panel-empty { margin: .5rem 0; color: var(--editor-muted); font-size: .7rem; line-height: 1.6; }
 .property-field { display: flex; flex-direction: column; gap: .4rem; margin-top: .9rem; color: var(--text-secondary); font-size: .68rem; font-weight: 600; }
 .property-field input[type="text"] {
