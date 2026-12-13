@@ -18,12 +18,28 @@ class header extends HTMLElement {
   z-index: 20;
 }
 
-.header-brand {
+a.header-brand {
   display: flex;
   align-items: center;
   gap: 10px;
   color: var(--text-primary);
   text-decoration: none;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  transition: opacity .18s ease;
+}
+
+a.header-brand:hover {
+  color: var(--text-primary);
+  text-decoration: none;
+  opacity: .78;
+}
+
+a.header-brand:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 5px;
+  border-radius: 4px;
 }
 
 .header-brand img {
