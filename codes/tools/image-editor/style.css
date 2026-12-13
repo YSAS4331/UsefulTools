@@ -73,6 +73,16 @@
   margin: .65rem 0 0 1.55rem; color: var(--editor-muted);
   font-size: .68rem; line-height: 1.55;
 }
+.editor-shortcuts { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--editor-line); }
+.editor-shortcuts h3 { margin: 0 0 .55rem; font-size: .72rem; }
+.editor-shortcuts dl { display: flex; flex-direction: column; gap: .35rem; margin: 0; }
+.editor-shortcuts dl > div { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.editor-shortcuts dt { color: var(--text-secondary); font-size: .68rem; }
+.editor-shortcuts dd {
+  margin: 0; padding: .15rem .35rem; border: 1px solid var(--editor-line);
+  border-radius: 4px; color: var(--text-primary); font-size: .63rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace; white-space: nowrap;
+}
 
 .editor-action-group .editor-primary {
   padding-inline: .85rem; border-color: var(--accent); background: var(--accent);
