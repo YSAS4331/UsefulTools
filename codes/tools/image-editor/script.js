@@ -262,9 +262,15 @@ const init = () => {
     if (!inlineTextEditor) return;
     const {element,item,originalText} = inlineTextEditor;
     inlineTextEditor = null;
-    if (cancel) item.text = originalText;
+    if (cancel) {
+      item.text = originalText;
+    } else if (!item.text?.trim()) {
+      const index = items.findIndex(layer => layer.id === item.id);
+      if (index >= 0) items.splice(index, 1);
+      if (selectedId === item.id) selectedId = null;
+    }
     element.remove();
-    if (cancel || item.text !== originalText) saveHistory();
+    if (!cancel && (item.text !== originalText || !item.text?.trim())) saveHistory();
     renderAll();
   };
   const startInlineTextEdit = item => {
@@ -287,7 +293,7 @@ const init = () => {
       position: "absolute",
       left: `${offsetX + item.x * scaleX}px`,
       top: `${offsetY + item.y * scaleY}px`,
-      width: `${Math.max(80, bounds(item).width + 24) * scaleX}px`,
+      width: `${Math.max(48, bounds(item).width + 8) * scaleX}px`,
       minHeight: `${item.size * 1.4 * scaleY}px`,
       font: `${item.weight || 600} ${item.size * scaleY}px ${item.fontFamily || "system-ui, sans-serif"}`,
       lineHeight: "1.3",
@@ -297,7 +303,7 @@ const init = () => {
     inlineTextEditor = {element:editor,item,originalText:item.text || ""};
     editor.addEventListener("input", () => {
       item.text = editor.value;
-      editor.style.width = `${Math.max(80, bounds(item).width + 24) * scaleX}px`;
+      editor.style.width = `${Math.max(48, bounds(item).width + 8) * scaleX}px`;
       draw();
     }, {signal});
     editor.addEventListener("keydown", event => {
