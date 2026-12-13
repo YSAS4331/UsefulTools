@@ -106,7 +106,7 @@ const init = () => {
     selectedId = items.some(item => item.id === selectedId) ? selectedId : null;
     selectedIds = new Set([...selectedIds].filter(id => items.some(item => item.id === id)));
     if (selectedId) selectedIds.add(selectedId);
-    nextId = Math.max(0,...items.map(item => Number(String(item.id).split("-").pop()) || 0)) + 1;
+    nextId = Math.max(0,...items.flatMap(item => [Number(String(item.id).split("-").pop()) || 0, Number(String(item.groupId || "").split("-").pop()) || 0])) + 1;
     historyIndex = index;
     applyingHistory = false;
     renderAll();
@@ -700,6 +700,7 @@ const init = () => {
     }
     selectedId=null;
     selectedIds.clear();
+    nextId = Math.max(0,...items.flatMap(item => [Number(String(item.id).split("-").pop()) || 0, Number(String(item.groupId || "").split("-").pop()) || 0])) + 1;
     saveHistory();
     renderAll();
     return true;
