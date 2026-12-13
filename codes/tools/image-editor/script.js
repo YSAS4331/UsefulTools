@@ -206,7 +206,7 @@ const init = () => {
     }
     if (alignmentGuides) {
       ctx.save();
-      ctx.strokeStyle = "#ef4444";
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#16845b";
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 4]);
       if (alignmentGuides.x !== null) {
