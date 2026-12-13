@@ -26,7 +26,7 @@
     <app-sidebar></app-sidebar>
     <main>
       <script type="application/json" id="tool-settings">{ "tool-fullscreen": true }</script>
-      <article class="tool-container">
+      <article class="tool-container image-editor-container">
         <header class="tool-header">
           <h1><i class="tool-icon" data-lucide="image"></i><span class="tool-name">画像編集</span></h1>
           <p class="tool-lead">画像・テキスト・図形を組み合わせてデザインを作成できます。</p>
@@ -39,8 +39,7 @@
         <div id="tool" class="image-editor">
           <header class="editor-menubar">
             <div class="editor-brand">
-              <span class="editor-brand-icon"><i data-lucide="image"></i></span>
-              <div><strong>画像編集</strong><span>Untitled design</span></div>
+              <div class="editor-document-title"><strong>画像編集</strong><span>Untitled design</span></div>
             </div>
             <div class="editor-document-actions">
               <span id="editor-status" role="status">キャンバスを準備しています</span>
@@ -48,8 +47,8 @@
                 <button id="editor-undo" type="button" disabled aria-label="元に戻す" title="元に戻す (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
                 <button id="editor-redo" type="button" disabled aria-label="やり直す" title="やり直す (Ctrl+Shift+Z)"><i data-lucide="redo-2"></i></button>
                 <span class="editor-action-divider"></span>
-                <button class="editor-panel-toggle" id="toggle-layers" type="button" aria-pressed="false" title="レイヤーパネルを表示"><i data-lucide="layers"></i> レイヤー</button>
-                <button class="editor-panel-toggle" id="toggle-properties" type="button" aria-pressed="false" title="プロパティパネルを表示"><i data-lucide="sliders-horizontal"></i> プロパティ</button>
+                <button class="editor-panel-toggle nostyle" id="toggle-layers" type="button" aria-label="レイヤーパネル" aria-pressed="false" title="レイヤーパネル"><i data-lucide="layers"></i></button>
+                <button class="editor-panel-toggle nostyle" id="toggle-properties" type="button" aria-label="プロパティパネル" aria-pressed="false" title="プロパティ"><i data-lucide="sliders-horizontal"></i></button>
                 <span class="editor-action-divider"></span>
                 <details class="editor-settings">
                   <summary aria-label="設定" title="設定"><i data-lucide="settings"></i></summary>
@@ -79,8 +78,8 @@
                     </div>
                   </div>
                 </details>
-                <button id="editor-reset" type="button">リセット</button>
-                <button id="editor-export" type="button" class="editor-primary"><i data-lucide="download"></i> PNGを書き出す</button>
+                <button id="editor-reset" class="nostyle editor-icon-action" type="button" aria-label="リセット" title="リセット"><i data-lucide="rotate-ccw"></i></button>
+                <button id="editor-export" type="button" class="editor-primary"><i data-lucide="download"></i><span>書き出す</span></button>
                 <button id="editor-apply" type="button" class="editor-primary" hidden><i data-lucide="check"></i> 元のツールに適用</button>
               </div>
             </div>
@@ -89,7 +88,7 @@
           <div class="editor-body" id="editor-body">
             <aside class="editor-toolbar" aria-label="編集ツール">
               <div class="editor-tool-group">
-                <span class="editor-group-label">追加</span>
+                
                 <label class="editor-tool-button nostyle" for="image-file" title="画像を追加">
                   <i data-lucide="image-plus"></i>
                 </label>
@@ -103,7 +102,7 @@
               </div>
               <div class="editor-tool-separator"></div>
               <div class="editor-tool-group">
-                <span class="editor-group-label">編集</span>
+                
                 <button class="editor-tool-button nostyle is-active" id="select-tool" type="button" title="選択ツール" aria-label="選択ツール" aria-pressed="true">
                   <i data-lucide="mouse-pointer-2"></i>
                 </button>
@@ -117,7 +116,7 @@
                   <i data-lucide="trash-2"></i>
                 </button>
               </div>
-              <div class="editor-toolbar-foot"><i data-lucide="mouse-pointer-2"></i><span>空白からドラッグで<br>範囲選択</span></div>
+              
             </aside>
 
             <section class="editor-workspace" aria-label="編集キャンバス">
