@@ -32,8 +32,19 @@ const init = () => {
   let history = [];
   let historyIndex = -1;
   let applyingHistory = false;
+  let cleanSnapshot = null;
+  let unregisterBeforeEach = null;
 
   const selected = () => items.find(item => item.id === selectedId) || null;
+  const membersOf = item => item?.groupId ? items.filter(layer => layer.groupId === item.groupId) : item ? [item] : [];
+  const selectItem = (item, additive = false) => {
+    const ids = membersOf(item).map(layer => layer.id);
+    if (additive) {
+      const allSelected = ids.every(id => selectedIds.has(id));
+      for (const id of ids) allSelected ? selectedIds.delete(id) : selectedIds.add(id);
+    } else selectedIds = new Set(ids);
+    selectedId = selectedIds.has(item?.id) ? item.id : ([...selectedIds].at(-1) ?? null);
+  };
   const inspector = $id("editor-inspector");
   const panelButtons = {
     layers: $id("toggle-layers"),
@@ -206,7 +217,7 @@ const init = () => {
       details.className = "layer-details";
       details.append(name,type);
       select.append(typeIcon,details);
-      select.addEventListener("click",event => { if (event.shiftKey) { if (selectedIds.has(item.id)) selectedIds.delete(item.id); else selectedIds.add(item.id); selectedId=selectedIds.has(item.id)?item.id:([...selectedIds].at(-1)??null); } else { selectedIds=new Set([item.id]); selectedId=item.id; } renderAll(); },{signal});
+      select.addEventListener("click",event => { selectItem(item,event.shiftKey); renderAll(); },{signal});
 
       const visibility = document.createElement("button");
       visibility.type = "button";
@@ -234,7 +245,9 @@ const init = () => {
 
   const updateProperties = () => {
     const item = selected();
-    $id("delete-item").disabled = !item || item.locked;
+    $id("delete-item").disabled = !selectedIds.size || [...selectedIds].every(id => items.find(layer => layer.id === id)?.locked);
+    $id("group-items").disabled = selectedIds.size < 2 || [...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
+    $id("ungroup-items").disabled = ![...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
     $id("selection-empty").hidden = !!item;
     $id("property-name").disabled = !item || item.locked;
     $id("property-text").disabled = !item || item.type !== "text" || item.locked;
@@ -384,8 +397,7 @@ const init = () => {
   const showContextMenu = (event, item = null) => {
     event.preventDefault();
     if (item) {
-      selectedId = item.id;
-      selectedIds = new Set([item.id]);
+      selectItem(item);
       renderAll();
     } else {
       selectedId = null;
@@ -402,6 +414,9 @@ const init = () => {
       }));
     } else {
       const index = items.findIndex(layer => layer.id === item.id);
+      if (selectedIds.size > 1) addMenuItem("グループ化", groupSelected);
+      if (item.groupId) addMenuItem("グループ解除", ungroupSelected);
+      addMenuSeparator();
       addMenuItem("複製", duplicateSelected, {disabled:item.locked});
       addMenuSeparator();
       addMenuItem("最前面へ移動", () => moveLayer(item.id, items.length - 1), {disabled:index === items.length - 1});
@@ -465,12 +480,7 @@ const init = () => {
       }
     }
     if (hit) {
-      if (event.shiftKey) {
-        if (selectedIds.has(hit.id)) selectedIds.delete(hit.id); else selectedIds.add(hit.id);
-        selectedId=selectedIds.has(hit.id) ? hit.id : ([...selectedIds].at(-1) ?? null);
-      } else if (!selectedIds.has(hit.id)) {
-        selectedIds=new Set([hit.id]); selectedId=hit.id;
-      } else selectedId=hit.id;
+      selectItem(hit,event.shiftKey);
       const movable=[...selectedIds].map(id=>items.find(layer=>layer.id===id)).filter(item=>item && !item.locked);
       gesture=!event.shiftKey && movable.length ? {kind:"move-group",startX:point.x,startY:point.y,origins:movable.map(item=>({id:item.id,x:item.x,y:item.y})),changed:false} : null;
     } else {
@@ -549,6 +559,8 @@ const init = () => {
   },{signal});
 
   $id("select-tool").addEventListener("click",()=>setStatus("選択ツール：クリックで選択、ドラッグで範囲選択"),{signal});
+  $id("group-items").addEventListener("click",groupSelected,{signal});
+  $id("ungroup-items").addEventListener("click",ungroupSelected,{signal});
   $id("add-text").addEventListener("click",()=>{
     addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
     $id("property-text").focus();
@@ -575,6 +587,21 @@ const init = () => {
   $id("editor-undo").addEventListener("click",()=>restore(historyIndex-1),{signal});
   $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
   const isEditingField = target => target?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target?.tagName);
+  function groupSelected() {
+    const selectedLayers = items.filter(item => selectedIds.has(item.id));
+    if (selectedLayers.length < 2 || selectedLayers.some(item => item.groupId)) return;
+    const groupId = "group-" + nextId++;
+    for (const item of selectedLayers) item.groupId = groupId;
+    selectedId = selectedLayers[0].id;
+    selectedIds = new Set(selectedLayers.map(item => item.id));
+    saveHistory(); renderAll(); setStatus(`${selectedLayers.length}個のレイヤーをグループ化しました`);
+  }
+  function ungroupSelected() {
+    const groupIds = new Set([...selectedIds].map(id => items.find(item => item.id === id)?.groupId).filter(Boolean));
+    if (!groupIds.size) return;
+    for (const item of items) if (groupIds.has(item.groupId)) delete item.groupId;
+    saveHistory(); renderAll(); setStatus("グループを解除しました");
+  }
   function deleteSelected() {
     const targets=selectedIds.size?selectedIds:new Set(selectedId?[selectedId]:[]);
     if (!targets.size) return;
@@ -641,6 +668,7 @@ const init = () => {
     storage.delete("imageEditor:handoff");
     const returnTo=handoff.returnTo;
     handoff=null;
+    cleanSnapshot = JSON.stringify(snapshot());
     setStatus("編集結果を元のツールに返しています");
     window.spaRouter?.navigate(returnTo);
   },{signal});
@@ -657,6 +685,7 @@ const init = () => {
       items.push(item);
     }
     selectedId=null;
+    selectedIds.clear();
     saveHistory();
     renderAll();
     return true;
@@ -678,10 +707,26 @@ const init = () => {
       setStatus("画像やテキストを追加して編集を始めましょう");
     }
     if(!history.length) saveHistory();
+    cleanSnapshot = JSON.stringify(snapshot());
     renderAll();
   })();
 
-  cleanup=()=>controller.abort();
+  const isDirty = () => cleanSnapshot !== null && JSON.stringify(snapshot()) !== cleanSnapshot;
+  const beforeNavigate = () => !isDirty() || window.confirm("編集内容が保存されていません。このページを離れますか？");
+  unregisterBeforeEach = window.spaRouter?.beforeEach(beforeNavigate, location.pathname) || null;
+  const beforeUnload = event => {
+    if (!isDirty()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  };
+  window.addEventListener("beforeunload", beforeUnload);
+
+  cleanup=()=>{
+    controller.abort();
+    unregisterBeforeEach?.();
+    unregisterBeforeEach=null;
+    window.removeEventListener("beforeunload", beforeUnload);
+  };
 };
 
 const unmount=()=>{ cleanup?.(); cleanup=null; };
