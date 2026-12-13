@@ -635,7 +635,8 @@ const init = () => {
   let inlineTextEditor = null;
   const finishInlineTextEdit = (cancel = false) => {
     if (!inlineTextEditor) return;
-    const {element,item,originalText} = inlineTextEditor;
+    const {element,item,originalText,sync} = inlineTextEditor;
+    if (!cancel) sync();
     inlineTextEditor = null;
     if (cancel) {
       item.text = originalText;
@@ -730,7 +731,9 @@ const init = () => {
       if (event.key==="Enter" && (event.ctrlKey||event.metaKey)) {
         event.preventDefault();
         editor.blur();
-      } else if (event.key==="Enter") {
+      } else if (event.key==="Enter" && !event.shiftKey) {
+        event.preventDefault();
+      } else if (event.key==="Enter" && event.shiftKey) {
         event.preventDefault();
         const selection=window.getSelection();
         if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return;
