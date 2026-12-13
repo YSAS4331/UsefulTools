@@ -546,3 +546,86 @@
   border-color: color-mix(in srgb, var(--accent) 22%, var(--editor-line));
   background: color-mix(in srgb, var(--accent) 5%, var(--bg));
 }
+
+
+/* Property inspector: grouped, compact controls with clear hierarchy. */
+#tool.image-editor .editor-properties {
+  overflow-y: auto;
+  padding: 0 1rem 1.25rem;
+}
+#tool.image-editor .editor-properties .inspector-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -1rem .85rem;
+  padding: .9rem 1rem .75rem;
+  border-bottom: 1px solid var(--editor-line);
+  background: var(--editor-panel);
+}
+#tool.image-editor .property-group {
+  padding: .2rem 0 .95rem;
+  margin: 0 0 .8rem;
+  border-bottom: 1px solid var(--editor-line);
+}
+#tool.image-editor .property-group:last-child { border-bottom: 0; }
+#tool.image-editor .property-group > h3 {
+  margin: 0 0 .65rem;
+  color: var(--editor-muted);
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+#tool.image-editor .property-field {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: .45rem .75rem;
+  margin: .75rem 0 0;
+  color: var(--text-secondary);
+  font-size: .68rem;
+  font-weight: 550;
+}
+#tool.image-editor .property-field > input:not([type="range"]),
+#tool.image-editor .property-field > select {
+  grid-column: 1 / -1;
+  min-height: 2.35rem;
+  padding: .45rem .6rem;
+  border: 1px solid var(--editor-line);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 400;
+}
+#tool.image-editor .property-field > input[type="color"] {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .2rem;
+  cursor: pointer;
+}
+#tool.image-editor .property-field > input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: .2rem 0 .1rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+#tool.image-editor .property-field > output {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: .67rem;
+  font-variant-numeric: tabular-nums;
+}
+#tool.image-editor .property-field :disabled { opacity: .42; cursor: not-allowed; }
+#tool.image-editor .property-check {
+  min-height: 2rem;
+  margin: .75rem 0 .25rem;
+  color: var(--text-primary);
+  font-size: .68rem;
+}
+#tool.image-editor .property-check input { accent-color: var(--accent); }
+#tool.image-editor .property-field > input:focus-visible,
+#tool.image-editor .property-field > select:focus-visible {
+  outline: 2px solid color-mix(in srgb,var(--accent) 65%,transparent);
+  outline-offset: 1px;
+}
