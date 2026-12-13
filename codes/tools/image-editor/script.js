@@ -9,272 +9,367 @@ const init = () => {
   const storage = window.spaRouter?.commonStorage;
   const canvas = $("#editor-canvas", root);
   const ctx = canvas.getContext("2d");
-  const status = $("#editor-status", root);
-  const imageInput = $("#image-file", root);
-  const addTextButton = $("#add-text", root);
-  const addRectButton = $("#add-rect", root);
-  const deleteButton = $("#delete-item", root);
-  const resetButton = $("#editor-reset", root);
-  const exportButton = $("#editor-export", root);
-  const applyButton = $("#editor-apply", root);
-  const textInput = $("#property-text", root);
-  const colorInput = $("#property-color", root);
-  const sizeInput = $("#property-size", root);
-  const emptySelection = $("#selection-empty", root);
+  const $id = id => $("#" + id, root);
+  const status = $id("editor-status");
   const controller = new AbortController();
   const {signal} = controller;
-
   const W = canvas.width, H = canvas.height;
   const items = [];
+  const imageCache = new Map();
   let selectedId = null;
   let nextId = 1;
-  let drag = null;
-  let backgroundImage = null;
+  let gesture = null;
   let handoff = storage?.get("imageEditor:handoff") || null;
-  let destroyed = false;
+  let history = [];
+  let historyIndex = -1;
+  let applyingHistory = false;
 
   const selected = () => items.find(item => item.id === selectedId) || null;
   const setStatus = message => { status.textContent = message; };
+  const makeId = () => "layer-" + nextId++;
+  const labelFor = item => item.name || ({image:"画像",text:"テキスト",rect:"長方形"}[item.type] || "レイヤー");
+  const snapshot = () => ({
+    version:1, width:W, height:H, background:"#ffffff",
+    layers:items.map(({image,...item}) => ({...item}))
+  });
 
-  const draw = () => {
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, W, H);
-    if (backgroundImage) {
-      const scale = Math.min(W / backgroundImage.width, H / backgroundImage.height);
-      const width = backgroundImage.width * scale;
-      const height = backgroundImage.height * scale;
-      ctx.drawImage(backgroundImage, (W - width) / 2, (H - height) / 2, width, height);
-    }
-    for (const item of items) {
-      if (item.type === "text") {
-        ctx.font = `600 ${item.size}px system-ui, sans-serif`;
-        ctx.textBaseline = "top";
-        ctx.fillStyle = item.color;
-        ctx.fillText(item.text, item.x, item.y, Math.max(20, W - item.x));
-      } else if (item.type === "rect") {
-        ctx.fillStyle = item.color;
-        ctx.fillRect(item.x, item.y, item.width, item.height);
-      } else if (item.type === "image" && item.image) {
-        ctx.drawImage(item.image, item.x, item.y, item.width, item.height);
-      }
-      if (item.id === selectedId) {
-        const bounds = getBounds(item);
-        ctx.save();
-        ctx.strokeStyle = "#16845b";
-        ctx.lineWidth = 3;
-        ctx.setLineDash([9, 6]);
-        ctx.strokeRect(bounds.x - 5, bounds.y - 5, bounds.width + 10, bounds.height + 10);
-        ctx.restore();
-      }
-    }
+  const saveHistory = () => {
+    if (applyingHistory) return;
+    history = history.slice(0,historyIndex + 1);
+    history.push(JSON.stringify(snapshot()));
+    if (history.length > 80) history.shift();
+    historyIndex = history.length - 1;
+    updateHistoryButtons();
   };
 
-  const getBounds = item => {
+  const updateHistoryButtons = () => {
+    $id("editor-undo").disabled = historyIndex <= 0;
+    $id("editor-redo").disabled = historyIndex >= history.length - 1;
+  };
+
+  const restore = async index => {
+    if (index < 0 || index >= history.length) return;
+    applyingHistory = true;
+    const data = JSON.parse(history[index]);
+    items.length = 0;
+    for (const layer of data.layers || []) {
+      const item = {...layer};
+      if (item.src) item.image = await getImage(item.src);
+      items.push(item);
+    }
+    selectedId = items.some(item => item.id === selectedId) ? selectedId : null;
+    nextId = Math.max(0,...items.map(item => Number(String(item.id).split("-").pop()) || 0)) + 1;
+    historyIndex = index;
+    applyingHistory = false;
+    renderAll();
+    updateHistoryButtons();
+  };
+
+  const getImage = src => {
+    if (imageCache.has(src)) return imageCache.get(src);
+    const promise = new Promise((resolve,reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = src;
+    });
+    imageCache.set(src,promise);
+    return promise;
+  };
+
+  const bounds = item => {
     if (item.type === "text") {
-      ctx.font = `600 ${item.size}px system-ui, sans-serif`;
-      return {x:item.x,y:item.y,width:Math.max(30,ctx.measureText(item.text).width),height:item.size * 1.25};
+      ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
+      return {x:item.x,y:item.y,width:Math.max(24,ctx.measureText(item.text || "").width),height:item.size * 1.3};
     }
     return {x:item.x,y:item.y,width:item.width,height:item.height};
   };
 
+  const drawItem = item => {
+    if (!item.visible) return;
+    const b = bounds(item);
+    ctx.save();
+    ctx.globalAlpha = item.opacity ?? 1;
+    if (item.type === "text") {
+      ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
+      ctx.textBaseline = "top";
+      ctx.fillStyle = item.color || "#17212b";
+      ctx.fillText(item.text || "",item.x,item.y);
+    } else if (item.type === "rect") {
+      ctx.fillStyle = item.color || "#16845b";
+      ctx.fillRect(item.x,item.y,item.width,item.height);
+    } else if (item.type === "image" && item.image) {
+      ctx.drawImage(item.image,item.x,item.y,item.width,item.height);
+    }
+    ctx.restore();
+    if (item.id === selectedId) {
+      ctx.save();
+      ctx.strokeStyle = "#16845b";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7,5]);
+      ctx.strokeRect(b.x,b.y,b.width,b.height);
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "#16845b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(b.x+b.width-6,b.y+b.height-6,12,12);
+      ctx.strokeRect(b.x+b.width-6,b.y+b.height-6,12,12);
+      ctx.restore();
+    }
+  };
+
+  const draw = () => {
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0,0,W,H);
+    for (const item of items) drawItem(item);
+  };
+
+  const renderLayers = () => {
+    const list = $id("layer-list");
+    list.replaceChildren();
+    $id("layer-count").textContent = String(items.length);
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.className = "panel-empty";
+      empty.textContent = "レイヤーはありません";
+      list.append(empty);
+      return;
+    }
+    [...items].reverse().forEach(item => {
+      const row = document.createElement("div");
+      row.className = "layer-row" + (item.id === selectedId ? " is-selected" : "");
+      const select = document.createElement("button");
+      select.type = "button";
+      select.className = "layer-select";
+      select.textContent = labelFor(item);
+      select.title = labelFor(item);
+      select.addEventListener("click",() => { selectedId=item.id; renderAll(); },{signal});
+      const visibility = document.createElement("button");
+      visibility.type = "button";
+      visibility.className = "layer-action";
+      visibility.textContent = item.visible ? "◉" : "○";
+      visibility.title = item.visible ? "非表示にする" : "表示する";
+      visibility.setAttribute("aria-pressed",String(!!item.visible));
+      visibility.addEventListener("click",() => { item.visible=!item.visible; saveHistory(); renderAll(); },{signal});
+      const lock = document.createElement("button");
+      lock.type = "button";
+      lock.className = "layer-action";
+      lock.textContent = item.locked ? "🔒" : "◇";
+      lock.title = item.locked ? "ロック解除" : "ロック";
+      lock.setAttribute("aria-pressed",String(!item.locked));
+      lock.addEventListener("click",() => { item.locked=!item.locked; saveHistory(); renderAll(); },{signal});
+      row.append(select,visibility,lock);
+      list.append(row);
+    });
+  };
+
   const updateProperties = () => {
     const item = selected();
-    deleteButton.disabled = !item;
-    textInput.disabled = !item || item.type !== "text";
-    colorInput.disabled = !item;
-    sizeInput.disabled = !item || item.type !== "text";
-    emptySelection.hidden = !!item;
+    $id("delete-item").disabled = !item || item.locked;
+    $id("selection-empty").hidden = !!item;
+    $id("property-name").disabled = !item || item.locked;
+    $id("property-text").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-color").disabled = !item || item.type === "image" || item.locked;
+    $id("property-size").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-opacity").disabled = !item || item.locked;
     if (!item) return;
-    textInput.value = item.type === "text" ? item.text : "";
-    colorInput.value = item.color || "#16845b";
-    sizeInput.value = item.size || 48;
+    $id("property-name").value = item.name || "";
+    $id("property-text").value = item.type === "text" ? item.text : "";
+    $id("property-color").value = item.color || "#16845b";
+    $id("property-size").value = item.size || 48;
+    $id("property-opacity").value = Math.round((item.opacity ?? 1)*100);
   };
 
+  const renderAll = () => { draw(); renderLayers(); updateProperties(); };
   const addItem = item => {
-    item.id = nextId++;
+    item.id = makeId();
+    item.name ||= labelFor(item);
+    item.visible = true;
+    item.locked = false;
+    item.opacity = 1;
     items.push(item);
     selectedId = item.id;
-    updateProperties();
-    draw();
-  };
-
-  const loadImage = source => new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = source;
-  });
-
-  const loadSource = async source => {
-    if (!source) return;
-    try {
-      backgroundImage = await loadImage(source);
-      setStatus("連携元の画像を読み込みました");
-      draw();
-    } catch {
-      setStatus("画像を読み込めませんでした");
-    }
+    saveHistory();
+    renderAll();
   };
 
   const toPoint = event => {
     const rect = canvas.getBoundingClientRect();
-    return {x:(event.clientX - rect.left) * W / rect.width,y:(event.clientY - rect.top) * H / rect.height};
+    return {x:(event.clientX-rect.left)*W/rect.width,y:(event.clientY-rect.top)*H/rect.height};
   };
-
   const hitTest = point => {
-    for (let index = items.length - 1; index >= 0; index--) {
-      const item = items[index];
-      const bounds = getBounds(item);
-      if (point.x >= bounds.x - 8 && point.x <= bounds.x + bounds.width + 8 && point.y >= bounds.y - 8 && point.y <= bounds.y + bounds.height + 8) return item;
+    for (let i=items.length-1;i>=0;i--) {
+      const item=items[i];
+      if (!item.visible) continue;
+      const b=bounds(item);
+      if (point.x>=b.x-5 && point.x<=b.x+b.width+5 && point.y>=b.y-5 && point.y<=b.y+b.height+5) return item;
     }
     return null;
   };
 
-  canvas.addEventListener("pointerdown", event => {
-    const point = toPoint(event);
-    const item = hitTest(point);
-    selectedId = item?.id ?? null;
-    drag = item ? {id:item.id,dx:point.x-item.x,dy:point.y-item.y} : null;
-    if (drag) canvas.setPointerCapture(event.pointerId);
-    updateProperties();
-    draw();
-  }, {signal});
-
-  canvas.addEventListener("pointermove", event => {
-    if (!drag) return;
-    const item = selected();
-    if (!item || item.id !== drag.id) return;
-    const point = toPoint(event);
-    item.x = Math.max(0,Math.min(W-20,point.x-drag.dx));
-    item.y = Math.max(0,Math.min(H-20,point.y-drag.dy));
-    draw();
-  }, {signal});
-
-  const stopDrag = () => { drag = null; };
-  canvas.addEventListener("pointerup", stopDrag, {signal});
-  canvas.addEventListener("pointercancel", stopDrag, {signal});
-
-  imageInput.addEventListener("change", async () => {
-    const file = imageInput.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setStatus("画像ファイルを選択してください");
-      return;
+  canvas.addEventListener("pointerdown",event => {
+    const point=toPoint(event);
+    const item=selected();
+    if (item && !item.locked) {
+      const b=bounds(item);
+      if (Math.abs(point.x-(b.x+b.width))<16 && Math.abs(point.y-(b.y+b.height))<16) {
+        gesture={kind:"resize",id:item.id,startX:point.x,startY:point.y,width:item.width || b.width,height:item.height || b.height,size:item.size};
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
     }
-    try {
-      const url = URL.createObjectURL(file);
-      const image = await loadImage(url);
-      URL.revokeObjectURL(url);
-      const scale = Math.min(700/image.width,500/image.height,1);
-      addItem({type:"image",image,x:250,y:125,width:image.width*scale,height:image.height*scale,color:"#16845b"});
-      setStatus("画像を追加しました");
-    } catch {
-      setStatus("画像を読み込めませんでした");
-    }
-    imageInput.value = "";
-  }, {signal});
+    const hit=hitTest(point);
+    selectedId=hit?.id ?? null;
+    gesture=hit && !hit.locked ? {kind:"move",id:hit.id,dx:point.x-hit.x,dy:point.y-hit.y,changed:false} : null;
+    if (gesture) canvas.setPointerCapture(event.pointerId);
+    renderAll();
+  },{signal});
 
-  addTextButton.addEventListener("click", () => {
-    addItem({type:"text",text:"テキスト",x:100,y:100,size:54,color:"#17212b"});
-    textInput.focus();
-    textInput.select();
-  }, {signal});
-
-  addRectButton.addEventListener("click", () => {
-    addItem({type:"rect",x:120,y:120,width:260,height:150,color:"#16845b"});
-  }, {signal});
-
-  deleteButton.addEventListener("click", () => {
-    const index = items.findIndex(item => item.id === selectedId);
-    if (index < 0) return;
-    items.splice(index,1);
-    selectedId = null;
-    updateProperties();
-    draw();
-  }, {signal});
-
-  textInput.addEventListener("input", () => {
-    const item = selected();
-    if (!item || item.type !== "text") return;
-    item.text = textInput.value;
-    draw();
-  }, {signal});
-
-  colorInput.addEventListener("input", () => {
-    const item = selected();
+  canvas.addEventListener("pointermove",event => {
+    if (!gesture) return;
+    const item=items.find(layer=>layer.id===gesture.id);
     if (!item) return;
-    item.color = colorInput.value;
+    const point=toPoint(event);
+    if (gesture.kind==="move") {
+      item.x=Math.max(0,Math.min(W-12,point.x-gesture.dx));
+      item.y=Math.max(0,Math.min(H-12,point.y-gesture.dy));
+    } else {
+      const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      if (item.type==="text") item.size=Math.max(12,Math.min(180,gesture.size+dy*.35));
+      else {
+        item.width=Math.max(12,Math.min(W-item.x,gesture.width+dx));
+        item.height=Math.max(12,Math.min(H-item.y,gesture.height+dy));
+      }
+    }
+    gesture.changed=true;
     draw();
-  }, {signal});
+  },{signal});
 
-  sizeInput.addEventListener("input", () => {
-    const item = selected();
-    if (!item || item.type !== "text") return;
-    item.size = Number(sizeInput.value);
-    draw();
-  }, {signal});
-
-  const exportPng = () => {
-    selectedId = null;
-    draw();
-    return canvas.toDataURL("image/png");
+  const finishGesture=()=>{
+    if (gesture?.changed) { saveHistory(); renderAll(); }
+    gesture=null;
   };
+  canvas.addEventListener("pointerup",finishGesture,{signal});
+  canvas.addEventListener("pointercancel",finishGesture,{signal});
 
-  exportButton.addEventListener("click", () => {
-    const link = document.createElement("a");
-    link.download = "image.png";
-    link.href = exportPng();
-    link.click();
-    updateProperties();
+  const fileToDataURL = file => new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=reject;
+    reader.readAsDataURL(file);
+  });
+
+  $id("image-file").addEventListener("change",async event=>{
+    const file=event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setStatus("画像ファイルを選択してください"); return; }
+    try {
+      const src=await fileToDataURL(file);
+      const image=await getImage(src);
+      const scale=Math.min(700/image.width,500/image.height,1);
+      addItem({type:"image",name:file.name.replace(/\.[^.]+$/,"") || "画像",src,image,x:250,y:125,width:image.width*scale,height:image.height*scale});
+      setStatus("画像を追加しました");
+    } catch { setStatus("画像を読み込めませんでした"); }
+    event.target.value="";
+  },{signal});
+
+  $id("add-text").addEventListener("click",()=>{
+    addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:600});
+    $id("property-text").focus();
+    $id("property-text").select();
+  },{signal});
+  $id("add-rect").addEventListener("click",()=>addItem({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"}),{signal});
+  $id("delete-item").addEventListener("click",()=>{
+    const index=items.findIndex(item=>item.id===selectedId);
+    if(index<0 || items[index].locked) return;
+    items.splice(index,1); selectedId=null; saveHistory(); renderAll();
+  },{signal});
+
+  const bindProperty=(id,property,convert=value=>value)=>{
+    $id(id).addEventListener("input",event=>{
+      const item=selected();
+      if(!item || item.locked) return;
+      item[property]=convert(event.target.value);
+      draw();
+    },{signal});
+    $id(id).addEventListener("change",()=>saveHistory(),{signal});
+  };
+  bindProperty("property-name","name");
+  bindProperty("property-text","text");
+  bindProperty("property-color","color");
+  bindProperty("property-size","size",Number);
+  bindProperty("property-opacity","opacity",value=>Number(value)/100);
+
+  $id("editor-undo").addEventListener("click",()=>restore(historyIndex-1),{signal});
+  $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
+  root.addEventListener("keydown",event=>{
+    if (!(event.ctrlKey||event.metaKey) || event.key.toLowerCase()!=="z") return;
+    if (["INPUT","TEXTAREA"].includes(document.activeElement?.tagName)) return;
+    event.preventDefault();
+    restore(event.shiftKey?historyIndex+1:historyIndex-1);
+  },{signal});
+
+  const exportPng=()=>{
+    const old=selectedId;
+    selectedId=null; draw();
+    const data=canvas.toDataURL("image/png");
+    selectedId=old; draw();
+    return data;
+  };
+  $id("editor-export").addEventListener("click",()=>{
+    const link=document.createElement("a");
+    link.download="image.png"; link.href=exportPng(); link.click();
     setStatus("PNGを書き出しました");
-  }, {signal});
-
-  applyButton.addEventListener("click", () => {
-    if (!handoff?.returnTo || !storage) return;
-    const result = exportPng();
-    const returnTo = handoff.returnTo;
-    storage.set("imageEditor:result", {
-      target: handoff.target || "business-card-maker",
-      dataUrl: result,
-      createdAt: Date.now()
-    });
+  },{signal});
+  $id("editor-apply").addEventListener("click",()=>{
+    if(!handoff?.returnTo || !storage) return;
+    storage.set("imageEditor:result",{target:handoff.target || "business-card-maker",dataUrl:exportPng(),document:snapshot(),createdAt:Date.now()});
     storage.delete("imageEditor:handoff");
-    handoff = null;
+    const returnTo=handoff.returnTo;
+    handoff=null;
     setStatus("編集結果を元のツールに返しています");
     window.spaRouter?.navigate(returnTo);
-  }, {signal});
+  },{signal});
+  $id("editor-reset").addEventListener("click",()=>{
+    items.length=0; selectedId=null; saveHistory(); renderAll(); setStatus("キャンバスをリセットしました");
+  },{signal});
 
-  resetButton.addEventListener("click", () => {
-    items.length = 0;
-    selectedId = null;
-    backgroundImage = null;
-    updateProperties();
-    draw();
-    setStatus("キャンバスをリセットしました");
-  }, {signal});
-
-  if (handoff) {
-    applyButton.hidden = !handoff.returnTo;
-    exportButton.textContent = "PNGを書き出す";
-    loadSource(handoff.source);
-  } else {
-    applyButton.hidden = true;
-    setStatus("画像を追加して編集を始めましょう");
-  }
-
-  updateProperties();
-  draw();
-  cleanup = () => {
-    destroyed = true;
-    controller.abort();
-    // handoffはキャンセル時も保持し、呼び出し元が再度開けるようにする。
+  const loadDocument=async documentData=>{
+    if(!documentData?.layers) return false;
+    items.length=0;
+    for(const layer of documentData.layers){
+      const item={...layer};
+      if(item.src) item.image=await getImage(item.src);
+      items.push(item);
+    }
+    selectedId=null;
+    saveHistory();
+    renderAll();
+    return true;
   };
+
+  (async()=>{
+    if(handoff){
+      $id("editor-apply").hidden=!handoff.returnTo;
+      if(handoff.document) await loadDocument(handoff.document);
+      else if(handoff.source){
+        try {
+          const image=await getImage(handoff.source);
+          const scale=Math.min(1100/image.width,650/image.height,1);
+          addItem({type:"image",name:"元画像",src:handoff.source,image,x:(W-image.width*scale)/2,y:(H-image.height*scale)/2,width:image.width*scale,height:image.height*scale});
+        } catch { setStatus("連携元の画像を読み込めませんでした"); }
+      }
+    } else {
+      $id("editor-apply").hidden=true;
+      setStatus("画像やテキストを追加して編集を始めましょう");
+    }
+    if(!history.length) saveHistory();
+    renderAll();
+  })();
+
+  cleanup=()=>controller.abort();
 };
 
-const unmount = () => {
-  cleanup?.();
-  cleanup = null;
-};
-
-export {init, unmount};
+const unmount=()=>{ cleanup?.(); cleanup=null; };
+export {init,unmount};
