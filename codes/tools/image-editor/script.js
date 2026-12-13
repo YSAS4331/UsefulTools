@@ -199,14 +199,19 @@ const init = () => {
       try { box = clone.getBBox(); } finally { probe.remove(); }
       return {x:box.x,y:box.y,width:box.width,height:box.height};
     };
-    const walk = async (element, inherited = {}, groupId = null) => {
+    const walk = async (element, inherited = {}, groupId = null, transform = {x:0,y:0}) => {
       const tag = element.localName;
       if (["script","foreignObject","style","defs","title","desc","metadata","clipPath","mask","filter"].includes(tag)) return;
       const style = svgStyle(element,inherited);
       if (tag === "g") {
         const children = [...element.children].filter(child => !["title","desc"].includes(child.localName));
         const nestedGroup = children.length > 1 ? "svg-group-" + (++groupCounter) : groupId;
-        for (const child of children) await walk(child,style,nestedGroup);
+        const translate = /translate\(\s*([-+\d.eE]+)(?:[ ,]+([-+\d.eE]+))?\s*\)/.exec(element.getAttribute("transform") || "");
+        const nextTransform = {
+          x: transform.x + (translate ? Number(translate[1]) || 0 : 0),
+          y: transform.y + (translate ? Number(translate[2]) || 0 : 0)
+        };
+        for (const child of children) await walk(child,style,nestedGroup,nextTransform);
         return;
       }
       const fillValue=style.fill || "#000000";
@@ -227,7 +232,7 @@ const init = () => {
         const image=await getImage(href);
         const x=parseFloat(element.getAttribute("x"))||0,y=parseFloat(element.getAttribute("y"))||0;
         const w=parseFloat(element.getAttribute("width"))||image.width,h=parseFloat(element.getAttribute("height"))||image.height;
-        imported.push({type:"image",name:element.getAttribute("id")||"SVG画像",src:href,image,x:offsetX+(x-originX)*scaleX,y:offsetY+(y-originY)*scaleY,width:w*scaleX,height:h*scaleY,opacity,groupId});
+        imported.push({type:"image",name:element.getAttribute("id")||"SVG画像",src:href,image,x:offsetX+(x+transform.x-originX)*scaleX,y:offsetY+(y+transform.y-originY)*scaleY,width:w*scaleX,height:h*scaleY,opacity,groupId});
         return;
       }
       if (tag === "text") {
@@ -239,7 +244,7 @@ const init = () => {
         const anchor = style["text-anchor"];
         ctx.save(); ctx.font = `${style["font-weight"] || 400} ${fontSize*scaleY}px ${style["font-family"] || "sans-serif"}`;
         const measured = ctx.measureText(text).width; ctx.restore();
-        imported.push({type:"text",name:text.slice(0,32),text,x:offsetX+(x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:offsetY+(y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,gradient,groupId});
+        imported.push({type:"text",name:text.slice(0,32),text,x:offsetX+(x+transform.x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:offsetY+(y+transform.y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,gradient,groupId});
         return;
       }
       const allowed = ["rect","circle","ellipse","line","polygon","polyline","path"];
@@ -272,7 +277,7 @@ const init = () => {
       }
       if(!(box.width>=0&&box.height>=0) || (box.width===0&&box.height===0)) return;
       box.width=Math.max(1,box.width); box.height=Math.max(1,box.height);
-      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:offsetX+(box.x-originX)*scaleX,y:offsetY+(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,gradient,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
+      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:offsetX+(box.x+transform.x-originX)*scaleX,y:offsetY+(box.y+transform.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,gradient,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
     };
     const rootStyle=svgStyle(svg);
     for(const child of svg.children) await walk(child,rootStyle);
