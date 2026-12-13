@@ -139,7 +139,7 @@ const init = () => {
     $id("layer-count").textContent = String(items.length);
     if (!items.length) {
       const empty = document.createElement("p");
-      empty.className = "panel-empty";
+      empty.className = "panel-empty layer-empty";
       empty.textContent = "レイヤーはありません";
       list.append(empty);
       return;
@@ -147,26 +147,50 @@ const init = () => {
     [...items].reverse().forEach(item => {
       const row = document.createElement("div");
       row.className = "layer-row" + (item.id === selectedId ? " is-selected" : "");
+
       const select = document.createElement("button");
       select.type = "button";
       select.className = "layer-select";
-      select.textContent = labelFor(item);
       select.title = labelFor(item);
+      select.setAttribute("aria-pressed", String(item.id === selectedId));
+
+      const typeIcon = document.createElement("span");
+      typeIcon.className = "layer-type-icon layer-type-" + item.type;
+      typeIcon.setAttribute("aria-hidden", "true");
+      typeIcon.textContent = ({image:"IMG",text:"T",rect:"▧"}[item.type] || "•");
+
+      const name = document.createElement("span");
+      name.className = "layer-name";
+      name.textContent = labelFor(item);
+
+      const type = document.createElement("span");
+      type.className = "layer-type-label";
+      type.textContent = ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー");
+
+      const details = document.createElement("span");
+      details.className = "layer-details";
+      details.append(name,type);
+      select.append(typeIcon,details);
       select.addEventListener("click",() => { selectedId=item.id; renderAll(); },{signal});
+
       const visibility = document.createElement("button");
       visibility.type = "button";
-      visibility.className = "layer-action";
+      visibility.className = "layer-action layer-visibility";
       visibility.textContent = item.visible ? "◉" : "○";
       visibility.title = item.visible ? "非表示にする" : "表示する";
+      visibility.setAttribute("aria-label", visibility.title);
       visibility.setAttribute("aria-pressed",String(!!item.visible));
       visibility.addEventListener("click",() => { item.visible=!item.visible; saveHistory(); renderAll(); },{signal});
+
       const lock = document.createElement("button");
       lock.type = "button";
-      lock.className = "layer-action";
-      lock.textContent = item.locked ? "🔒" : "◇";
+      lock.className = "layer-action layer-lock";
+      lock.textContent = item.locked ? "▣" : "◇";
       lock.title = item.locked ? "ロック解除" : "ロック";
-      lock.setAttribute("aria-pressed",String(!item.locked));
+      lock.setAttribute("aria-label", lock.title);
+      lock.setAttribute("aria-pressed",String(!!item.locked));
       lock.addEventListener("click",() => { item.locked=!item.locked; saveHistory(); renderAll(); },{signal});
+
       row.append(select,visibility,lock);
       list.append(row);
     });
