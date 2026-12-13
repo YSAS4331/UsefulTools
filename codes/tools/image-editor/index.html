@@ -47,8 +47,8 @@
                 <button id="editor-undo" type="button" disabled aria-label="元に戻す" title="元に戻す (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
                 <button id="editor-redo" type="button" disabled aria-label="やり直す" title="やり直す (Ctrl+Shift+Z)"><i data-lucide="redo-2"></i></button>
                 <span class="editor-action-divider"></span>
-                <button class="editor-panel-toggle nostyle" id="toggle-layers" type="button" role="tab" aria-controls="layers-panel" aria-selected="false" tabindex="-1" aria-label="レイヤー" title="レイヤー"><i data-lucide="layers"></i></button>
-                <button class="editor-panel-toggle nostyle" id="toggle-properties" type="button" role="tab" aria-controls="properties-panel" aria-selected="false" tabindex="-1" aria-label="プロパティ" title="プロパティ"><i data-lucide="sliders-horizontal"></i></button>
+                <button class="editor-panel-toggle nostyle" id="toggle-layers" type="button" aria-pressed="false" aria-label="レイヤーパネル" title="レイヤーパネル"><i data-lucide="layers"></i></button>
+                <button class="editor-panel-toggle nostyle" id="toggle-properties" type="button" aria-pressed="false" aria-label="プロパティパネル" title="プロパティ"><i data-lucide="sliders-horizontal"></i></button>
                 <span class="editor-action-divider"></span>
                 <button id="editor-fullscreen" class="nostyle editor-icon-action" type="button" aria-label="全画面表示" title="全画面表示"><i data-lucide="maximize-2"></i></button>
                 <details class="editor-settings">
@@ -137,22 +137,31 @@
             </section>
 
             <aside class="editor-inspector" id="editor-inspector" aria-label="編集パネル" hidden>
-              <section class="inspector-section editor-layers" id="layers-panel" role="tabpanel" aria-labelledby="toggle-layers" hidden>
+              <section class="inspector-section editor-layers" id="layers-panel" hidden>
                 <div class="inspector-heading"><h2>レイヤー</h2><span id="layer-count">0</span></div>
                 <div id="layer-list" class="layer-list" aria-live="polite"><p class="panel-empty">レイヤーはありません</p></div>
               </section>
-              <section class="inspector-section editor-properties" id="properties-panel" role="tabpanel" aria-labelledby="toggle-properties" hidden>
+              <section class="inspector-section editor-properties" id="properties-panel" aria-label="選択中のアイテム" hidden>
                 <div class="inspector-heading"><h2>プロパティ</h2></div>
                 <p id="selection-empty" class="panel-empty">レイヤーを選択すると、ここで編集できます。</p>
-                <label class="property-field">名前<input id="property-name" type="text" disabled></label>
-                <label class="property-field">テキスト<input id="property-text" type="text" disabled></label>
-                <label class="property-field">カラー<input id="property-color" type="color" value="#16845b" disabled></label>
-                <label class="property-check"><input id="property-gradient" type="checkbox" disabled><span>グラデーション</span></label>
-                <label class="property-field">終了色<input id="property-gradient-color" type="color" value="#ffffff" disabled></label>
-                <label class="property-field">方向<select id="property-gradient-direction" disabled><option value="0">左 → 右</option><option value="45">左上 → 右下</option><option value="90">上 → 下</option><option value="135">右上 → 左下</option><option value="180">右 → 左</option><option value="225">右下 → 左上</option><option value="270">下 → 上</option><option value="315">左下 → 右上</option><option value="custom">カスタム</option></select></label>
-                <label class="property-field">角度 <output id="property-gradient-angle-value">0°</output><input id="property-gradient-angle" type="range" min="0" max="360" value="0" disabled></label>
-                <label class="property-field">サイズ<input id="property-size" type="range" min="12" max="180" value="48" disabled></label>
-                <label class="property-field">不透明度<input id="property-opacity" type="range" min="0" max="100" value="100" disabled></label>
+                <div class="property-group">
+                  <h3>基本</h3>
+                  <label class="property-field">名前<input id="property-name" type="text" disabled></label>
+                  <label class="property-field">テキスト<input id="property-text" type="text" disabled></label>
+                </div>
+                <div class="property-group">
+                  <h3>塗り</h3>
+                  <label class="property-field">カラー<input id="property-color" type="color" value="#16845b" disabled></label>
+                  <label class="property-check"><input id="property-gradient" type="checkbox" disabled><span>グラデーションを使用</span></label>
+                  <label class="property-field">終了色<input id="property-gradient-color" type="color" value="#ffffff" disabled></label>
+                  <label class="property-field">方向<select id="property-gradient-direction" disabled><option value="0">左 → 右</option><option value="45">左上 → 右下</option><option value="90">上 → 下</option><option value="135">右上 → 左下</option><option value="180">右 → 左</option><option value="225">右下 → 左上</option><option value="270">下 → 上</option><option value="315">左下 → 右上</option><option value="custom">カスタム</option></select></label>
+                  <label class="property-field">角度 <output id="property-gradient-angle-value">0°</output><input id="property-gradient-angle" type="range" min="0" max="360" value="0" disabled></label>
+                </div>
+                <div class="property-group">
+                  <h3>調整</h3>
+                  <label class="property-field">サイズ<input id="property-size" type="range" min="12" max="180" value="48" disabled></label>
+                  <label class="property-field">不透明度 <output id="property-opacity-value">100%</output><input id="property-opacity" type="range" min="0" max="100" value="100" disabled></label>
+                </div>
               </section>
             </aside>
           </div>
