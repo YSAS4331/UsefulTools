@@ -461,13 +461,19 @@ const init = () => {
     contextMenu.querySelector("button:not(:disabled)")?.focus();
   };
   const moveLayer = (id, targetIndex) => {
-    const index = items.findIndex(item => item.id === id);
-    if (index < 0) return;
-    const [item] = items.splice(index, 1);
-    const nextIndex = Math.max(0, Math.min(targetIndex, items.length));
-    items.splice(nextIndex, 0, item);
-    selectedId = id;
-    selectedIds = new Set([id]);
+    const item=items.find(layer=>layer.id===id);
+    if(!item) return;
+    const moving=item.groupId ? items.filter(layer=>layer.groupId===item.groupId) : [item];
+    const movingIds=new Set(moving.map(layer=>layer.id));
+    const remaining=items.filter(layer=>!movingIds.has(layer.id));
+    const originalIndex=items.findIndex(layer=>layer.id===id);
+    const beforeCount=items.slice(0,originalIndex).filter(layer=>!movingIds.has(layer.id)).length;
+    let insertAt=Math.max(0,Math.min(targetIndex>=originalIndex ? targetIndex-moving.length+1 : targetIndex,remaining.length));
+    if(targetIndex===originalIndex) return;
+    remaining.splice(insertAt,0,...moving);
+    items.splice(0,items.length,...remaining);
+    selectedId=id;
+    selectedIds=new Set(moving.map(layer=>layer.id));
     saveHistory();
     renderAll();
   };
