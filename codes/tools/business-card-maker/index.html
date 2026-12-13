@@ -66,6 +66,44 @@
             </div>
           </section>
 
+          <section class="card-design" aria-label="デザイン設定">
+            <div class="section-heading">
+              <h2>デザイン</h2>
+              <p>テンプレートと配色を選べます。</p>
+            </div>
+            <div class="design-group">
+              <h3>テンプレート</h3>
+              <div class="template-list" role="group" aria-label="テンプレート">
+                <button class="template-option is-active" type="button" data-template="minimal" aria-pressed="true">
+                  <span class="template-sample sample-minimal" aria-hidden="true"></span>
+                  <span>ミニマル</span>
+                </button>
+                <button class="template-option" type="button" data-template="corporate" aria-pressed="false">
+                  <span class="template-sample sample-corporate" aria-hidden="true"></span>
+                  <span>ビジネス</span>
+                </button>
+                <button class="template-option" type="button" data-template="modern" aria-pressed="false">
+                  <span class="template-sample sample-modern" aria-hidden="true"></span>
+                  <span>モダン</span>
+                </button>
+                <button class="template-option" type="button" data-template="creator" aria-pressed="false">
+                  <span class="template-sample sample-creator" aria-hidden="true"></span>
+                  <span>クリエイター</span>
+                </button>
+              </div>
+            </div>
+            <div class="design-group">
+              <h3>配色</h3>
+              <div class="palette-list" role="group" aria-label="配色">
+                <button class="palette-option is-active" type="button" data-palette="green" aria-label="グリーン" aria-pressed="true"><span style="--swatch:#16845b"></span></button>
+                <button class="palette-option" type="button" data-palette="navy" aria-label="ネイビー" aria-pressed="false"><span style="--swatch:#294b73"></span></button>
+                <button class="palette-option" type="button" data-palette="terracotta" aria-label="テラコッタ" aria-pressed="false"><span style="--swatch:#b65f48"></span></button>
+                <button class="palette-option" type="button" data-palette="violet" aria-label="バイオレット" aria-pressed="false"><span style="--swatch:#7656a8"></span></button>
+                <button class="palette-option" type="button" data-palette="mono" aria-label="モノクロ" aria-pressed="false"><span style="--swatch:#343a40"></span></button>
+              </div>
+            </div>
+          </section>
+
           <section class="card-preview-section" aria-label="名刺プレビュー">
             <div class="section-heading">
               <h2>プレビュー</h2>
@@ -73,8 +111,9 @@
             </div>
             <div class="card-preview">
               <svg id="card-preview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 910 550" role="img" aria-label="名刺のプレビュー">
-                <rect width="910" height="550" rx="18" fill="#ffffff"/>
-                <rect x="0" y="0" width="18" height="550" fill="#16a36a"/>
+                <rect id="preview-background" width="910" height="550" rx="18" fill="#ffffff"/>
+                <rect id="preview-accent" x="0" y="0" width="18" height="550" fill="#16845b"/>
+                <rect id="preview-decoration" x="72" y="150" width="48" height="5" rx="2.5" fill="#16845b"/>
                 <text id="preview-organization" x="72" y="112" fill="#64748b" font-size="28">会社・所属</text>
                 <text id="preview-name" x="72" y="250" fill="#17212b" font-size="64" font-weight="700">あなたの名前</text>
                 <text id="preview-role" x="74" y="302" fill="#64748b" font-size="27">役職・肩書き</text>
