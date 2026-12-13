@@ -113,7 +113,6 @@ const init = () => {
 
   const bounds = item => {
     if (item.type === "text") {
-      if (inlineTextEditor?.item === item) { ctx.restore(); return; }
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       return {x:item.x,y:item.y,width:Math.max(24,ctx.measureText(item.text || "").width),height:item.size * 1.3};
     }
@@ -129,7 +128,7 @@ const init = () => {
       ctx.font = `${item.weight || 600} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
       ctx.textBaseline = "top";
       ctx.fillStyle = item.color || "#17212b";
-      ctx.fillText(item.text || "",item.x,item.y);
+      if (inlineTextEditor?.item !== item) ctx.fillText(item.text || "",item.x,item.y);
     } else if (item.type === "rect") {
       ctx.fillStyle = item.color || "#16845b";
       ctx.fillRect(item.x,item.y,item.width,item.height);
