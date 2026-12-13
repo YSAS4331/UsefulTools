@@ -48,6 +48,9 @@
                 <button id="editor-undo" type="button" disabled aria-label="元に戻す" title="元に戻す (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
                 <button id="editor-redo" type="button" disabled aria-label="やり直す" title="やり直す (Ctrl+Shift+Z)"><i data-lucide="redo-2"></i></button>
                 <span class="editor-action-divider"></span>
+                <button class="editor-panel-toggle" id="toggle-layers" type="button" aria-pressed="false" title="レイヤーパネルを表示"><i data-lucide="layers"></i> レイヤー</button>
+                <button class="editor-panel-toggle" id="toggle-properties" type="button" aria-pressed="false" title="プロパティパネルを表示"><i data-lucide="sliders-horizontal"></i> プロパティ</button>
+                <span class="editor-action-divider"></span>
                 <details class="editor-settings">
                   <summary aria-label="設定" title="設定"><i data-lucide="settings"></i></summary>
                   <div class="editor-settings-panel">
@@ -79,7 +82,7 @@
             </div>
           </header>
 
-          <div class="editor-body">
+          <div class="editor-body" id="editor-body">
             <aside class="editor-toolbar" aria-label="編集ツール">
               <div class="editor-tool-group">
                 <span class="editor-group-label">追加</span>
@@ -120,12 +123,12 @@
               </footer>
             </section>
 
-            <aside class="editor-inspector" aria-label="レイヤーとプロパティ">
-              <section class="inspector-section editor-layers">
+            <aside class="editor-inspector" id="editor-inspector" aria-label="パネル" hidden>
+              <section class="inspector-section editor-layers" id="layers-panel" hidden>
                 <div class="inspector-heading"><h2>レイヤー</h2><span id="layer-count">0</span></div>
                 <div id="layer-list" class="layer-list" aria-live="polite"><p class="panel-empty">レイヤーはありません</p></div>
               </section>
-              <section class="inspector-section editor-properties" aria-label="選択中のアイテム">
+              <section class="inspector-section editor-properties" id="properties-panel" aria-label="選択中のアイテム" hidden>
                 <div class="inspector-heading"><h2>プロパティ</h2></div>
                 <p id="selection-empty" class="panel-empty">レイヤーを選択すると、ここで編集できます。</p>
                 <label class="property-field">名前<input id="property-name" type="text" disabled></label>
