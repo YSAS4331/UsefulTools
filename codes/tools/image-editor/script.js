@@ -778,7 +778,7 @@ const init = () => {
     if (pinchGesture) return;
     const point=toPoint(event);
     if(activeTool==="freehand"){
-      const item={type:"path",name:"フリーハンド",path:"M "+point.x+" "+point.y,color:null,stroke:"#16845b",strokeWidth:4,x:0,y:0,width:W,height:H,pathBounds:{x:0,y:0,width:W,height:1},visible:true,locked:false,opacity:1};
+      const item={type:"path",name:"フリーハンド",path:"M "+point.x+" "+point.y,color:null,stroke:"#16845b",strokeWidth:4,x:0,y:0,width:W,height:H,pathBounds:{x:0,y:0,width:W,height:H},visible:true,locked:false,opacity:1};
       item.id=makeId();items.push(item);selectedId=item.id;selectedIds=new Set([item.id]);
       gesture={kind:"freehand",item,points:[point]};
       canvas.setPointerCapture(event.pointerId);renderAll();return;
