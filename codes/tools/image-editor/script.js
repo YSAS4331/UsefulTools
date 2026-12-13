@@ -56,23 +56,30 @@ const init = () => {
     layers: $id("layers-panel"),
     properties: $id("properties-panel")
   };
-  const setPanelVisible = (name, visible) => {
-    panelElements[name].hidden = !visible;
-    panelButtons[name].setAttribute("aria-pressed", String(visible));
-    panelButtons[name].title = (visible ? "レイヤーパネルを非表示" : "レイヤーパネルを表示");
-    if (name === "properties") {
-      panelButtons[name].title = visible ? "プロパティパネルを非表示" : "プロパティパネルを表示";
+  let activePanel = null;
+  const setPanelVisible = name => {
+    activePanel = name;
+    for (const key of Object.keys(panelElements)) {
+      const active = key === name;
+      panelElements[key].hidden = !active;
+      panelButtons[key].setAttribute("aria-selected", String(active));
+      panelButtons[key].tabIndex = active ? 0 : -1;
+      panelButtons[key].title = key === "layers" ? "レイヤー" : "プロパティ";
     }
-    const anyVisible = Object.values(panelElements).some(panel => !panel.hidden);
-    inspector.hidden = !anyVisible;
-    $id("editor-body").classList.toggle("has-inspector", anyVisible);
+    inspector.hidden = !name;
+    $id("editor-body").classList.toggle("has-inspector", Boolean(name));
   };
-  panelButtons.layers.addEventListener("click", () => {
-    setPanelVisible("layers", panelElements.layers.hidden);
-  }, {signal});
-  panelButtons.properties.addEventListener("click", () => {
-    setPanelVisible("properties", panelElements.properties.hidden);
-  }, {signal});
+  panelButtons.layers.addEventListener("click", () => setPanelVisible("layers"), {signal});
+  panelButtons.properties.addEventListener("click", () => setPanelVisible("properties"), {signal});
+  for (const [name, button] of Object.entries(panelButtons)) {
+    button.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const next = name === "layers" ? "properties" : "layers";
+      setPanelVisible(next);
+      panelButtons[next].focus();
+    }, {signal});
+  }
   const setStatus = message => { status.textContent = message; };
   const makeId = () => "layer-" + nextId++;
   const labelFor = item => item.name || ({image:"画像",text:"テキスト",rect:"長方形"}[item.type] || "レイヤー");
