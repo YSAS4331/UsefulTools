@@ -503,8 +503,13 @@ const init = () => {
         if (!layer.visible) continue;
         const b=bounds(layer);
         if (b.x<=right && b.x+b.width>=left && b.y<=bottom && b.y+b.height>=top) {
-          if (layer.groupId) for (const member of items) if (member.groupId === layer.groupId) selectedIds.add(member.id);
-          else selectedIds.add(layer.id);
+          if (layer.groupId) {
+            for (const member of items) {
+              if (member.groupId === layer.groupId) selectedIds.add(member.id);
+            }
+          } else {
+            selectedIds.add(layer.id);
+          }
         }
       }
       selectedId=[...selectedIds].at(-1) ?? null; draw(); return;
