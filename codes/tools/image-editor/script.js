@@ -754,6 +754,7 @@ const init = () => {
     const selection=window.getSelection();
     const range=document.createRange();
     range.selectNodeContents(editor);
+    range.collapse(false);
     selection.removeAllRanges();
     selection.addRange(range);
   };
