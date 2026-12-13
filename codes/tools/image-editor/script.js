@@ -182,7 +182,10 @@ const init = () => {
     const height = hasViewBox ? viewBox[3] : parseFloat(svg.getAttribute("height")) || H;
     const originX = hasViewBox ? viewBox[0] : 0;
     const originY = hasViewBox ? viewBox[1] : 0;
-    const scaleX = W / Math.max(1,width), scaleY = H / Math.max(1,height);
+    const scale = Math.min(W / Math.max(1,width), H / Math.max(1,height));
+    const scaleX = scale, scaleY = scale;
+    const offsetX = (W - width * scale) / 2;
+    const offsetY = (H - height * scale) / 2;
     const imported = [];
     let groupCounter = 0;
     const getPathBounds = element => {
@@ -224,7 +227,7 @@ const init = () => {
         const image=await getImage(href);
         const x=parseFloat(element.getAttribute("x"))||0,y=parseFloat(element.getAttribute("y"))||0;
         const w=parseFloat(element.getAttribute("width"))||image.width,h=parseFloat(element.getAttribute("height"))||image.height;
-        imported.push({type:"image",name:element.getAttribute("id")||"SVG画像",src:href,image,x:(x-originX)*scaleX,y:(y-originY)*scaleY,width:w*scaleX,height:h*scaleY,opacity,groupId});
+        imported.push({type:"image",name:element.getAttribute("id")||"SVG画像",src:href,image,x:offsetX+(x-originX)*scaleX,y:offsetY+(y-originY)*scaleY,width:w*scaleX,height:h*scaleY,opacity,groupId});
         return;
       }
       if (tag === "text") {
@@ -236,7 +239,7 @@ const init = () => {
         const anchor = style["text-anchor"];
         ctx.save(); ctx.font = `${style["font-weight"] || 400} ${fontSize*scaleY}px ${style["font-family"] || "sans-serif"}`;
         const measured = ctx.measureText(text).width; ctx.restore();
-        imported.push({type:"text",name:text.slice(0,32),text,x:(x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:(y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,gradient,groupId});
+        imported.push({type:"text",name:text.slice(0,32),text,x:offsetX+(x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:offsetY+(y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,gradient,groupId});
         return;
       }
       const allowed = ["rect","circle","ellipse","line","polygon","polyline","path"];
@@ -269,7 +272,7 @@ const init = () => {
       }
       if(!(box.width>=0&&box.height>=0) || (box.width===0&&box.height===0)) return;
       box.width=Math.max(1,box.width); box.height=Math.max(1,box.height);
-      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:(box.x-originX)*scaleX,y:(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,gradient,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
+      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:offsetX+(box.x-originX)*scaleX,y:offsetY+(box.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,gradient,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
     };
     const rootStyle=svgStyle(svg);
     for(const child of svg.children) await walk(child,rootStyle);
