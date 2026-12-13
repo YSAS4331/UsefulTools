@@ -788,6 +788,21 @@ const init = () => {
   bindProperty("property-size","size",Number);
   bindProperty("property-opacity","opacity",value=>Number(value)/100);
 
+  const fullscreenButton=$id("editor-fullscreen");
+  const syncFullscreenButton=()=>{
+    const active=document.fullscreenElement===root;
+    fullscreenButton.innerHTML=active?'<i data-lucide="minimize-2"></i>':'<i data-lucide="maximize-2"></i>';
+    fullscreenButton.title=active?"全画面を終了":"全画面表示";
+    fullscreenButton.setAttribute("aria-label",fullscreenButton.title);
+    window.spaRouter?.commonStorage?.get("createIcons")?.({icons:window.spaRouter?.commonStorage?.get("lucideIcons")});
+  };
+  fullscreenButton.addEventListener("click",async()=>{
+    try {
+      if(document.fullscreenElement===root) await document.exitFullscreen();
+      else if(!document.fullscreenElement) await root.requestFullscreen();
+    } catch { setStatus("全画面表示に切り替えられませんでした"); }
+  },{signal});
+  document.addEventListener("fullscreenchange",syncFullscreenButton,{signal});
   $id("editor-undo").addEventListener("click",()=>restore(historyIndex-1),{signal});
   $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
   const isEditingField = target => target?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target?.tagName);
