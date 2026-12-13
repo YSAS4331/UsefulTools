@@ -679,15 +679,14 @@ const init = () => {
         if (previous && JSON.stringify(Object.fromEntries(Object.entries(previous).filter(([key])=>key!=="text"))) === JSON.stringify(style)) previous.text += value;
         else runs.push({...style,text:value});
       };
-      const appendNewline = style => {
-        if (!runs.length || !runs.at(-1).text.endsWith("\n")) append("\n",style);
-      };
+      const appendNewline = style => append("\n",style);
       const walk = (node, inherited = {}) => {
         if (node.nodeType === Node.TEXT_NODE) { append(node.nodeValue,inherited); return; }
         if (node.nodeType !== Node.ELEMENT_NODE) return;
         if (node.tagName === "BR") { appendNewline(inherited); return; }
         const isBlock = ["DIV","P"].includes(node.tagName);
-        if (isBlock && runs.length) appendNewline(inherited);
+        const startsWithBreak = node.firstChild?.nodeType === Node.ELEMENT_NODE && node.firstChild.tagName === "BR";
+        if (isBlock && runs.length && !runs.at(-1).text.endsWith("\n") && !startsWithBreak) appendNewline(inherited);
         const style = {...inherited};
         if (node.dataset?.color) style.color = node.dataset.color;
         if (node.dataset?.gradient) { try { style.gradient = JSON.parse(node.dataset.gradient); } catch {} }
@@ -731,6 +730,19 @@ const init = () => {
       if (event.key==="Enter" && (event.ctrlKey||event.metaKey)) {
         event.preventDefault();
         editor.blur();
+      } else if (event.key==="Enter") {
+        event.preventDefault();
+        const selection=window.getSelection();
+        if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return;
+        const range=selection.getRangeAt(0);
+        range.deleteContents();
+        const lineBreak=document.createElement("br");
+        range.insertNode(lineBreak);
+        range.setStartAfter(lineBreak);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        syncEditorModel();
       } else if (event.key==="Escape") {
         event.preventDefault();
         finishInlineTextEdit(true);
