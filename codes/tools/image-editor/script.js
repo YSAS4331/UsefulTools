@@ -245,7 +245,8 @@ const init = () => {
       else {
         const width=Math.max(12,gesture.width+dx);
         const height=Math.max(12,gesture.height+dy);
-        if (event.shiftKey ? false : preserveAspectRatioByDefault) {
+        const preserveAspectRatio = event.shiftKey ? !preserveAspectRatioByDefault : preserveAspectRatioByDefault;
+        if (preserveAspectRatio) {
           if (Math.abs(dx/gesture.width) >= Math.abs(dy/gesture.height)) {
             item.width=width;
             item.height=Math.max(12,width/gesture.aspectRatio);
