@@ -728,3 +728,58 @@
     font-size: 16px;
   }
 }
+
+
+/* Keep primary export action visible at every viewport width. */
+#tool.image-editor .editor-document-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#tool.image-editor .editor-action-group {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+#tool.image-editor #editor-export {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: max-content;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  #tool.image-editor .editor-document-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .5rem;
+  }
+  #tool.image-editor .editor-action-group {
+    width: 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  #tool.image-editor #editor-export {
+    margin-left: auto;
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+  }
+}
+@media (max-width: 520px) {
+  #tool.image-editor .editor-action-group {
+    display: grid;
+    grid-template-columns: repeat(6,minmax(2rem,1fr));
+    gap: .2rem;
+  }
+  #tool.image-editor .editor-action-divider { display: none; }
+  #tool.image-editor .editor-settings { display: flex; justify-content: center; }
+  #tool.image-editor .editor-settings > summary { width: 100%; }
+  #tool.image-editor #editor-export {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: .25rem 0 0;
+  }
+  #tool.image-editor #editor-apply {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
