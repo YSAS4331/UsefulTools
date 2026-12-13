@@ -385,9 +385,11 @@ const init = () => {
     event.preventDefault();
     if (item) {
       selectedId = item.id;
+      selectedIds = new Set([item.id]);
       renderAll();
     } else {
       selectedId = null;
+      selectedIds.clear();
       renderAll();
     }
     contextMenu.replaceChildren();
@@ -431,6 +433,7 @@ const init = () => {
     const nextIndex = Math.max(0, Math.min(targetIndex, items.length));
     items.splice(nextIndex, 0, item);
     selectedId = id;
+    selectedIds = new Set([id]);
     saveHistory();
     renderAll();
   };
