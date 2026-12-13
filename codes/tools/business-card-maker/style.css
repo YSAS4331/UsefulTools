@@ -171,3 +171,17 @@
     grid-row:auto;
   }
 }
+
+.preview-actions { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; }
+#open-image-editor {
+  min-height:2.25rem;
+  padding:.4rem .7rem;
+  border:1px solid var(--border-color);
+  border-radius:var(--radius);
+  background:var(--bg);
+  color:var(--text-primary);
+  font:inherit;
+  font-size:.78rem;
+  cursor:pointer;
+}
+#open-image-editor:hover { border-color:var(--accent-border-strong); }
