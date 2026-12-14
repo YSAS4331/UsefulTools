@@ -44,6 +44,37 @@ function renderSection(tools) {
   return '<div class="tool-grid">\n' + tools.map(renderTool).join("\n") + '\n</div>';
 }
 
+function renderCategories(genres, tools) {
+  const entries = Object.entries(genres || {}).map(([id, genre]) => {
+    const members = tools
+      .filter((tool) => Array.isArray(tool.genres) && tool.genres.includes(id))
+      .sort((a, b) => a.title.localeCompare(b.title, "ja"));
+
+    return { id, ...genre, tools: members };
+  });
+
+  if (!entries.length) {
+    return '<p class="tools-empty">カテゴリはまだありません。</p>';
+  }
+
+  return '<div class="category-grid">\n' + entries.map((genre) => [
+    '<article class="category-card">',
+    '  <div class="category-card-header">',
+    '    <span class="category-card-icon"><i data-lucide="' + escapeHtml(genre.icon || "folder") + '"></i></span>',
+    '    <div class="category-card-heading">',
+    '      <h3>' + escapeHtml(genre.label || genre.id) + '</h3>',
+    '      <span>' + genre.tools.length + ' tools</span>',
+    '    </div>',
+    '  </div>',
+    genre.tools.length
+      ? '  <ul class="category-tool-list">\n' + genre.tools.map((tool) =>
+        '    <li><a href="' + escapeHtml(tool.url) + '">' + escapeHtml(tool.title) + '</a></li>',
+      ).join("\n") + '\n  </ul>'
+      : '  <p class="tools-empty">ツールはまだありません。</p>',
+    '</article>',
+  ].join("\n")).join("\n") + '\n</div>';
+}
+
 if (!fs.existsSync(TOOLS_FILE) || !fs.existsSync(ANALYTICS_FILE)) {
   throw new Error("tools.json または analytics.json が見つかりません");
 }
@@ -82,7 +113,12 @@ function replaceSection(source, id, content) {
 }
 
 html = replaceSection(html, "popular-tools", renderSection(popular));
+html = replaceSection(html, "categories", renderCategories(metadata.genres, tools));
 html = replaceSection(html, "all-tools", renderSection(allTools));
 
 fs.writeFileSync(INDEX_FILE, html, "utf8");
-console.log("トップページを生成しました: 人気 " + popular.length + "件 / 全ツール " + allTools.length + "件");
+console.log(
+  "トップページを生成しました: 人気 " + popular.length +
+  "件 / カテゴリ " + Object.keys(metadata.genres || {}).length +
+  "件 / 全ツール " + allTools.length + "件",
+);
