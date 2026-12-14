@@ -140,8 +140,14 @@
 
             <section class="editor-workspace" aria-label="編集キャンバス">
               <div class="canvas-heading">
-                <div><span class="canvas-heading-title">キャンバス</span><span class="canvas-heading-meta">1200 × 750 px</span></div>
+                <div><span class="canvas-heading-title">キャンバス</span><span class="canvas-heading-meta" id="canvas-dimensions">1200 × 750 px</span></div>
                 <div class="canvas-heading-tools">
+                  <div class="canvas-size-controls" id="canvas-size-controls" role="group" aria-label="キャンバスサイズ">
+                    <label>幅 <input id="canvas-width" type="number" min="1" max="10000" value="1200" inputmode="numeric"> px</label>
+                    <span>×</span>
+                    <label>高さ <input id="canvas-height" type="number" min="1" max="10000" value="750" inputmode="numeric"> px</label>
+                    <button id="apply-canvas-size" type="button">適用</button>
+                  </div>
                   <div class="canvas-zoom-controls" role="group" aria-label="キャンバスのズーム">
                     <button class="nostyle zoom-control" id="zoom-out" type="button" aria-label="縮小" title="縮小">−</button>
                     <button class="nostyle zoom-value" id="zoom-reset" type="button" title="クリックで100%に戻す">100%</button>
@@ -157,7 +163,7 @@
               </div>
               <footer class="editor-statusbar">
                 <span><i data-lucide="info"></i> 編集内容はこのブラウザ内で処理されます</span>
-                <span>PNG · 1200 × 750</span>
+                <span id="canvas-export-dimensions">PNG · 1200 × 750</span>
               </footer>
             </section>
 
