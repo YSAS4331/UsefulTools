@@ -37,7 +37,7 @@ a:not(.nostyle) {
 }
 a:not(.nostyle):hover { text-decoration:underline; }
 
-button:not(.nostyle) {
+button:not(.nostyle):not(#tool button) {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -61,18 +61,18 @@ button:not(.nostyle) {
   user-select:none;
   -webkit-user-select:none;
 }
-button:not(.nostyle):hover {
+button:not(.nostyle):not(#tool button):hover {
   border-color:var(--accent-border-strong);
   background:color-mix(in srgb,var(--accent) 8%,var(--surface,var(--bg-2)));
   color:var(--accent-strong);
   box-shadow:none;
 }
-button:not(.nostyle):active { transform:translateY(1px); }
-button:not(.nostyle):focus-visible {
+button:not(.nostyle):not(#tool button):active { transform:translateY(1px); }
+button:not(.nostyle):not(#tool button):focus-visible {
   outline:2px solid var(--accent-strong);
   outline-offset:2px;
 }
-button:not(.nostyle):disabled {
+button:not(.nostyle):not(#tool button):disabled {
   opacity:.48;
   cursor:not-allowed;
   transform:none;
@@ -115,7 +115,7 @@ app-sidebar {
     padding:1rem;
     scrollbar-gutter:auto;
   }
-  button:not(.nostyle) {
+  button:not(.nostyle):not(#tool button) {
     min-height:2.5rem;
     padding:.6rem .85rem;
     font-size:var(--font-size-sm,.875rem);
