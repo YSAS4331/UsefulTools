@@ -969,7 +969,20 @@
   text-align: left;
   cursor: pointer;
 }
-#tool.image-editor .editor-export-options button:hover { background: var(--surface-muted); }
+#tool.image-editor .editor-export-options button {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  transition: none;
+}
+#tool.image-editor .editor-export-options button:hover,
+#tool.image-editor .editor-export-options button:active {
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  box-shadow: none;
+  transform: none;
+}
 #tool.image-editor .editor-export-options button i { width: 1rem; height: 1rem; }
 @media (max-width: 520px) {
   #tool.image-editor .editor-export-menu { grid-column: 1 / -1; width: 100%; margin-top: .25rem; }
