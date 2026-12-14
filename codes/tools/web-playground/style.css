@@ -25,7 +25,7 @@
 }
 .web-playground button:hover { background:var(--surface-hover); color:var(--text-primary); }
 .web-playground button:disabled { opacity:.4; cursor:default; }
-.web-playground button.primary { background:var(--accent)!important; color:white!important; }
+.web-playground button.primary:not(.tool-button-primary) { background:var(--accent)!important; color:white!important; }
 .playground-toolbar,.playground-footer,.pane-heading,.console-heading,.editor-status {
   display:flex;
   align-items:center;
