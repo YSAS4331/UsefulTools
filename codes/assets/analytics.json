@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T05:40:30.434766+00:00",
+  "generated_at": "2026-12-14T15:55:26.264055+00:00",
   "period": {
     "start": "2026-12-08",
     "end": "2026-12-14",
@@ -7,24 +7,24 @@
   },
   "host": "ysas4331.pages.dev",
   "summary": {
-    "pageviews": 512,
-    "visits": 250,
-    "sample_interval": 1.0178926441351888
+    "pageviews": 526,
+    "visits": 256,
+    "sample_interval": 1.0174081237911026
   },
   "pages": [
     {
       "path": "/tools/image-editor/",
-      "pageviews": 160,
-      "visits": 94
+      "pageviews": 166,
+      "visits": 95
     },
     {
       "path": "/",
-      "pageviews": 129,
-      "visits": 62
+      "pageviews": 132,
+      "visits": 64
     },
     {
       "path": "/tools/business-card-maker/",
-      "pageviews": 78,
+      "pageviews": 79,
       "visits": 17
     },
     {
@@ -39,8 +39,8 @@
     },
     {
       "path": "/tools/media-player/",
-      "pageviews": 17,
-      "visits": 8
+      "pageviews": 21,
+      "visits": 11
     },
     {
       "path": "/sitemap/",
@@ -101,8 +101,8 @@
     },
     {
       "date": "2026-12-14",
-      "pageviews": 140,
-      "visits": 68
+      "pageviews": 154,
+      "visits": 74
     }
   ]
 }
