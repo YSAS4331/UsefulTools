@@ -165,7 +165,7 @@
   outline:2px solid var(--accent-strong);
   outline-offset:2px;
 }
-#tool .editor-action-group button:not(.tool-action-primary) {
+#tool .editor-action-group button:not(.tool-action-primary):not(.nostyle) {
   min-height:2.5rem;
   padding:.6rem .85rem;
   border:1px solid var(--border-color);
@@ -175,7 +175,7 @@
   font-size:var(--font-size-sm);
   font-weight:600;
 }
-#tool .editor-action-group button:not(.tool-action-primary):hover:not(:disabled) {
+#tool .editor-action-group button:not(.tool-action-primary):not(.nostyle):hover:not(:disabled) {
   border-color:var(--accent-border-strong);
   background:color-mix(in srgb,var(--accent) 8%,var(--surface));
   color:var(--accent-strong);
