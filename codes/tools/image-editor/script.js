@@ -1677,7 +1677,7 @@ const init = () => {
   },{signal});
   $id("editor-apply").addEventListener("click",()=>{
     if(!handoff?.returnTo || !storage) return;
-    storage.set("imageEditor:result",{target:handoff.target || "business-card-maker",dataUrl:exportPng(),document:snapshot(),createdAt:Date.now()});
+    storage.set("imageEditor:result",{target:handoff.target || "image-editor",dataUrl:exportPng(),document:snapshot(),createdAt:Date.now()});
     storage.delete("imageEditor:handoff");
     const returnTo=handoff.returnTo;
     handoff=null;
