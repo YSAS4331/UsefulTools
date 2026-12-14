@@ -13,7 +13,7 @@ const init = () => {
   const status = $id("editor-status");
   const controller = new AbortController();
   const {signal} = controller;
-  const W = canvas.width, H = canvas.height;
+  let W = canvas.width, H = canvas.height;
   const canvasStage = $id("editor-body").querySelector(".canvas-stage");
   const canvasBoard = $id("editor-body").querySelector(".canvas-board");
   const zoomValue = $id("zoom-reset");
@@ -125,10 +125,48 @@ const init = () => {
     $id("editor-redo").disabled = historyIndex >= history.length - 1;
   };
 
+  const updateCanvasSizeUI = () => {
+    $id("canvas-width").value = W;
+    $id("canvas-height").value = H;
+    $id("canvas-dimensions").textContent = `${W} × ${H} px`;
+    $id("canvas-export-dimensions").textContent = `PNG · ${W} × ${H}`;
+    canvasBoard.style.aspectRatio = `${W} / ${H}`;
+    updateZoomLayout();
+  };
+  const applyCanvasSize = () => {
+    const width = Number($id("canvas-width").value);
+    const height = Number($id("canvas-height").value);
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 10000 || height > 10000) {
+      setStatus("幅と高さは1〜10000の整数で指定してください");
+      updateCanvasSizeUI();
+      return;
+    }
+    if (width === W && height === H) return;
+    W = width;
+    H = height;
+    canvas.width = W;
+    canvas.height = H;
+    updateCanvasSizeUI();
+    saveHistory();
+    renderAll();
+    setStatus(`キャンバスサイズを ${W} × ${H} px に変更しました`);
+  };
+  $id("apply-canvas-size").addEventListener("click", applyCanvasSize, {signal});
+  for (const id of ["canvas-width","canvas-height"]) {
+    $id(id).addEventListener("keydown", event => {
+      if (event.key === "Enter") applyCanvasSize();
+    }, {signal});
+  }
+
   const restore = async index => {
     if (index < 0 || index >= history.length) return;
     applyingHistory = true;
     const data = JSON.parse(history[index]);
+    W = Math.max(1, Math.min(10000, Number(data.width) || 1200));
+    H = Math.max(1, Math.min(10000, Number(data.height) || 750));
+    canvas.width = W;
+    canvas.height = H;
+    updateCanvasSizeUI();
     backgroundColor = data.background || "#ffffff";
     $id("background-color").value = backgroundColor;
     items.length = 0;
@@ -1654,6 +1692,11 @@ const init = () => {
   const loadDocument=async documentData=>{
     if(!documentData?.layers) return false;
     items.length=0;
+    W = Math.max(1, Math.min(10000, Number(documentData.width) || W));
+    H = Math.max(1, Math.min(10000, Number(documentData.height) || H));
+    canvas.width = W;
+    canvas.height = H;
+    updateCanvasSizeUI();
     backgroundColor=documentData.background || "#ffffff";
     $id("background-color").value=backgroundColor;
     for(const layer of documentData.layers){
@@ -1671,6 +1714,7 @@ const init = () => {
 
   (async()=>{
     if(handoff){
+      $id("canvas-size-controls").hidden = true;
       $id("editor-apply").hidden=!handoff.returnTo;
       if(handoff.document) await loadDocument(handoff.document);
       else if(handoff.source){
@@ -1681,9 +1725,11 @@ const init = () => {
         } catch { setStatus("連携元の画像を読み込めませんでした"); }
       }
     } else {
+      $id("canvas-size-controls").hidden = false;
       $id("editor-apply").hidden=true;
       setStatus("画像やテキストを追加して編集を始めましょう");
     }
+    updateCanvasSizeUI();
     if(!history.length) saveHistory();
     cleanSnapshot = JSON.stringify(snapshot());
     renderAll();
