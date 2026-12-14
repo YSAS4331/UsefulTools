@@ -81,7 +81,7 @@
 .related-list { display:flex; flex-direction:column; }
 .library-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
 .library-heading p { margin-top:.35rem; color:var(--text-tertiary); font-size:.8rem; }
-.primary-button { padding:.65rem .9rem!important; border-color:var(--accent-border-strong)!important; background:var(--accent)!important; color:var(--button-primary-text)!important; }
+.primary-button:not(.tool-button-primary) { padding:.65rem .9rem!important; border-color:var(--accent-border-strong)!important; background:var(--accent)!important; color:var(--button-primary-text)!important; }
 .library-list { border:1px solid var(--border-subtle); border-radius:12px; overflow:hidden; }
 .library-copy { flex:1; }
 .library-actions { display:flex; gap:.35rem; }
