@@ -62,7 +62,7 @@
   font-size:var(--font-size-sm);
   white-space:nowrap;
 }
-.tool-buttons .tool-favorite.is-favorite {
+.tool-buttons button.tool-favorite.is-favorite:not(#tool button) {
   border-color:var(--accent-border-strong);
   background:color-mix(in srgb,var(--accent) 10%,var(--surface));
   color:var(--accent-strong);
