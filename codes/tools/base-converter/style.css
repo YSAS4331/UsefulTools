@@ -84,7 +84,7 @@
   background:var(--surface-muted);
   color:var(--text-primary);
 }
-.add-base-row button {
+.add-base-row button:not(.tool-button-primary) {
   padding:.55em .8em!important;
   border:0!important;
   box-shadow:none!important;
