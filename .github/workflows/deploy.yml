@@ -76,6 +76,8 @@ jobs:
           cp -r codes/* build/
           rm -f build/assets/analytics.json
 
+          node .github/scripts/generate-structured-data.js build
+
           find build -type f -name "*.html" | while read file; do
             html-minifier-terser \
               --collapse-whitespace \
