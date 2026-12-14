@@ -74,19 +74,19 @@
             <div class="design-group">
               <h3>テンプレート</h3>
               <div class="template-list" role="group" aria-label="テンプレート">
-                <button class="template-option is-active" type="button" data-template="minimal" aria-pressed="true">
+                <button class="template-option nostyle is-active" type="button" data-template="minimal" aria-pressed="true">
                   <span class="template-sample sample-minimal" aria-hidden="true"></span>
                   <span>ミニマル</span>
                 </button>
-                <button class="template-option" type="button" data-template="corporate" aria-pressed="false">
+                <button class="template-option nostyle" type="button" data-template="corporate" aria-pressed="false">
                   <span class="template-sample sample-corporate" aria-hidden="true"></span>
                   <span>ビジネス</span>
                 </button>
-                <button class="template-option" type="button" data-template="modern" aria-pressed="false">
+                <button class="template-option nostyle" type="button" data-template="modern" aria-pressed="false">
                   <span class="template-sample sample-modern" aria-hidden="true"></span>
                   <span>モダン</span>
                 </button>
-                <button class="template-option" type="button" data-template="creator" aria-pressed="false">
+                <button class="template-option nostyle" type="button" data-template="creator" aria-pressed="false">
                   <span class="template-sample sample-creator" aria-hidden="true"></span>
                   <span>クリエイター</span>
                 </button>
@@ -95,11 +95,11 @@
             <div class="design-group">
               <h3>配色</h3>
               <div class="palette-list" role="group" aria-label="配色">
-                <button class="palette-option is-active" type="button" data-palette="green" aria-label="グリーン" aria-pressed="true"><span></span></button>
-                <button class="palette-option" type="button" data-palette="navy" aria-label="ネイビー" aria-pressed="false"><span></span></button>
-                <button class="palette-option" type="button" data-palette="terracotta" aria-label="テラコッタ" aria-pressed="false"><span></span></button>
-                <button class="palette-option" type="button" data-palette="violet" aria-label="バイオレット" aria-pressed="false"><span></span></button>
-                <button class="palette-option" type="button" data-palette="mono" aria-label="モノクロ" aria-pressed="false"><span></span></button>
+                <button class="palette-option nostyle is-active" type="button" data-palette="green" aria-label="グリーン" aria-pressed="true"><span class="palette-swatches"><i></i><i></i><i></i></span><span class="palette-name">グリーン</span><span class="palette-check" aria-hidden="true">✓</span></button>
+                <button class="palette-option nostyle" type="button" data-palette="navy" aria-label="ネイビー" aria-pressed="false"><span class="palette-swatches"><i></i><i></i><i></i></span><span class="palette-name">ネイビー</span><span class="palette-check" aria-hidden="true">✓</span></button>
+                <button class="palette-option nostyle" type="button" data-palette="terracotta" aria-label="テラコッタ" aria-pressed="false"><span class="palette-swatches"><i></i><i></i><i></i></span><span class="palette-name">テラコッタ</span><span class="palette-check" aria-hidden="true">✓</span></button>
+                <button class="palette-option nostyle" type="button" data-palette="violet" aria-label="バイオレット" aria-pressed="false"><span class="palette-swatches"><i></i><i></i><i></i></span><span class="palette-name">バイオレット</span><span class="palette-check" aria-hidden="true">✓</span></button>
+                <button class="palette-option nostyle" type="button" data-palette="mono" aria-label="モノクロ" aria-pressed="false"><span class="palette-swatches"><i></i><i></i><i></i></span><span class="palette-name">モノクロ</span><span class="palette-check" aria-hidden="true">✓</span></button>
               </div>
             </div>
           </section>
@@ -107,7 +107,7 @@
           <section class="card-preview-section" aria-label="名刺プレビュー">
             <div class="section-heading">
               <h2>プレビュー</h2>
-              <div class="preview-actions"><span class="size-label">日本標準サイズ · 91 × 55 mm</span><button id="open-image-editor" type="button">画像編集ツールで自由に編集</button></div>
+              <div class="preview-actions"><span class="size-label">日本標準サイズ · 91 × 55 mm</span><button id="open-image-editor" class="nostyle" type="button">自由にカスタマイズ <span aria-hidden="true">→</span></button></div>
             </div>
             <div class="card-preview">
               <svg id="card-preview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 910 550" role="img" aria-label="名刺のプレビュー">
