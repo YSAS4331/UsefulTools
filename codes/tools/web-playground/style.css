@@ -7,7 +7,7 @@
   overflow:hidden;
   border:1px solid var(--border-subtle);
 }
-.web-playground button {
+.web-playground button:not(.tool-button-primary) {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -23,7 +23,7 @@
   font-size:.82em;
   cursor:pointer;
 }
-.web-playground button:hover { background:var(--surface-hover); color:var(--text-primary); }
+.web-playground button:not(.tool-button-primary):hover { background:var(--surface-hover); color:var(--text-primary); }
 .web-playground button:disabled { opacity:.4; cursor:default; }
 .web-playground button.primary:not(.tool-button-primary) { background:var(--accent)!important; color:white!important; }
 .playground-toolbar,.playground-footer,.pane-heading,.console-heading,.editor-status {
