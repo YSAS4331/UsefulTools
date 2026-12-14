@@ -136,7 +136,7 @@
 
 
 /* Shared action-button language across tools. */
-#tool button.tool-action-primary {
+#tool button:is(.tool-button-primary,.tool-action-primary) {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -155,13 +155,13 @@
   cursor:pointer;
   transition:background-color .18s ease,border-color .18s ease,transform .18s ease;
 }
-#tool button.tool-action-primary:hover:not(:disabled) {
+#tool button:is(.tool-button-primary,.tool-action-primary):hover:not(:disabled) {
   border-color:var(--accent-strong);
   background:var(--accent-strong);
   color:#fff;
 }
-#tool button.tool-action-primary:active:not(:disabled) { transform:translateY(1px); }
-#tool button.tool-action-primary:focus-visible {
+#tool button:is(.tool-button-primary,.tool-action-primary):active:not(:disabled) { transform:translateY(1px); }
+#tool button:is(.tool-button-primary,.tool-action-primary):focus-visible {
   outline:2px solid var(--accent-strong);
   outline-offset:2px;
 }
