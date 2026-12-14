@@ -77,6 +77,7 @@ const init = () => {
   const savedState = storage?.get("businessCardMaker:state");
   let selectedTemplate = savedState?.template || "minimal";
   let selectedPalette = savedState?.palette || "green";
+  let editedDocument = savedState?.editedDocument || storage?.get("businessCardMaker:editedDocument") || null;
 
   if (savedState?.fields) {
     for (const [key, value] of Object.entries(savedState.fields)) {
@@ -87,6 +88,8 @@ const init = () => {
 
   const pendingResult = storage?.get("imageEditor:result");
   if (pendingResult?.target === "business-card-maker" && pendingResult.dataUrl) {
+    editedDocument = pendingResult.document || editedDocument;
+    if (editedDocument) storage?.set("businessCardMaker:editedDocument", editedDocument);
     let image = $("#card-artwork", svg);
     if (!image) {
       image = document.createElementNS("http://www.w3.org/2000/svg", "image");
@@ -95,11 +98,11 @@ const init = () => {
       image.setAttribute("y", "0");
       image.setAttribute("width", "910");
       image.setAttribute("height", "550");
-      image.setAttribute("preserveAspectRatio", "xMidYMid slice");
-      svg.insertBefore(image, accent);
+      image.setAttribute("preserveAspectRatio", "none");
+      svg.append(image);
     }
     image.setAttribute("href", pendingResult.dataUrl);
-    window.spaRouter.commonStorage.delete("imageEditor:result");
+    storage?.delete("imageEditor:result");
   }
 
   const updateContent = () => {
@@ -137,32 +140,93 @@ const init = () => {
     });
   };
 
+  const buildEditableDocument = () => {
+    const template = templates[selectedTemplate];
+    const palette = palettes[selectedPalette];
+    const scale = 1200 / 910;
+    const offsetY = (750 - 550 * scale) / 2;
+    const point = (x, y) => ({x:x * scale, y:y * scale + offsetY});
+    const layers = [];
+    const shape = template.accentShape;
+    layers.push({
+      id:"layer-1", type:"rect", name:"アクセント",
+      x:shape.x * scale, y:shape.y * scale + offsetY,
+      width:shape.width * scale, height:shape.height * scale,
+      color:palette.accent, opacity:1, visible:true, locked:false
+    });
+    const line = template.decoration;
+    layers.push({
+      id:"layer-2", type:"rect", name:"装飾ライン",
+      x:line.x * scale, y:line.y * scale + offsetY,
+      width:line.width * scale, height:line.height * scale,
+      color:palette.accent, opacity:1, visible:true, locked:false
+    });
+    const fontSizes = {organization:28,name:64,role:27,email:25,social:25};
+    const fontColors = {
+      organization:template.secondary,
+      name:template.primary,
+      role:template.secondary,
+      email:"#334155",
+      social:"#334155"
+    };
+    for (const key of Object.keys(fields)) {
+      const position = template[key];
+      const size = fontSizes[key];
+      const {x,y} = point(position.x, position.y - size * .8);
+      layers.push({
+        id:"layer-" + (layers.length + 1),
+        type:"text",
+        name:({organization:"会社・所属",name:"名前",role:"役職・肩書き",email:"メールアドレス",social:"SNS・Webサイト"})[key],
+        text:fields[key].value.trim() || placeholders[key],
+        x,y,size:size * scale,color:fontColors[key],
+        weight:key === "name" ? 700 : 400,
+        fontFamily:"system-ui, sans-serif",
+        opacity:1,visible:true,locked:false
+      });
+    }
+    return {version:1,width:1200,height:750,background:template.background,layers};
+  };
+
+  const clearEditedPreview = () => {
+    $("#card-artwork", svg)?.remove();
+    editedDocument = null;
+    storage?.delete("businessCardMaker:editedDocument");
+  };
+
   openImageEditor?.addEventListener("click", () => {
     const storage = window.spaRouter?.commonStorage;
     const navigate = window.spaRouter?.navigate;
     if (!storage || !navigate) return;
+    const documentData = editedDocument || buildEditableDocument();
     storage.set("businessCardMaker:state", {
       template: selectedTemplate,
       palette: selectedPalette,
-      fields: Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value]))
+      fields: Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value])),
+      editedDocument:documentData
     });
     storage.set("imageEditor:handoff", {
-      target: "business-card-maker",
-      returnTo: location.pathname + location.search
+      target:"business-card-maker",
+      returnTo:location.pathname + location.search,
+      document:documentData
     });
     navigate("/tools/image-editor/");
   }, {signal});
 
-  Object.values(fields).forEach(input => input.addEventListener("input", updateContent, {signal}));
+  Object.values(fields).forEach(input => input.addEventListener("input", () => {
+    clearEditedPreview();
+    updateContent();
+  }, {signal}));
   root.querySelectorAll("[data-template]").forEach(button => {
     button.addEventListener("click", () => {
       selectedTemplate = button.dataset.template;
+      clearEditedPreview();
       updateDesign();
     }, {signal});
   });
   root.querySelectorAll("[data-palette]").forEach(button => {
     button.addEventListener("click", () => {
       selectedPalette = button.dataset.palette;
+      clearEditedPreview();
       updateDesign();
     }, {signal});
   });
