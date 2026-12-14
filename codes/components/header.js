@@ -23,6 +23,7 @@ a.header-brand {
   align-items: center;
   gap: 10px;
   text-decoration: none;
+  color: var(--text-primary);
   font-size: 1rem;
   font-weight: 650;
   letter-spacing: -.02em;
