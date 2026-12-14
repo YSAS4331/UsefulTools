@@ -1,8 +1,8 @@
 #tool.character-counter {
   display:flex;
   flex-direction:column;
-  gap:1.5rem;
-  padding:1.25rem;
+  gap:var(--space-6);
+  padding:var(--space-5);
   color:var(--text-primary);
 }
 .editor-section,.statistics-section { min-width:0; }
@@ -10,7 +10,7 @@
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:1rem;
+  gap:var(--space-4);
   margin-bottom:.65rem;
 }
 .editor-heading label,.statistics-heading h2 {
@@ -32,7 +32,7 @@
   font-weight:500!important;
 }
 .subtle-action:hover:not(:disabled) {
-  background:var(--bg-hover)!important;
+  background:var(--surface-hover)!important;
   color:var(--accent-strong)!important;
 }
 .subtle-action i { width:1rem; height:1rem; }
@@ -43,10 +43,10 @@
   min-height:clamp(220px,34vh,390px);
   resize:vertical;
   padding:1rem;
-  border:1px solid var(--border-color);
-  border-radius:var(--radius);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-md);
   outline:none;
-  background:var(--bg);
+  background:var(--surface-muted);
   color:var(--text-primary);
   font-family:inherit;
   font-size:1rem;
@@ -59,7 +59,7 @@
 .editor-footer {
   display:flex;
   justify-content:space-between;
-  gap:1rem;
+  gap:var(--space-4);
   padding:.5rem .15rem 0;
   color:var(--text-tertiary);
   font-size:.78rem;
@@ -78,9 +78,9 @@
   min-width:0;
   gap:.3rem;
   padding:1rem;
-  border:1px solid var(--border-color);
-  border-radius:var(--radius);
-  background:var(--bg);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-md);
+  background:var(--surface-muted);
 }
 .stat-card > span { color:var(--text-secondary); font-size:.82rem; }
 .stat-card strong {
@@ -93,7 +93,7 @@
   text-overflow:ellipsis;
 }
 .stat-card small { color:var(--text-tertiary); font-size:.72rem; line-height:1.45; }
-.stat-primary { border-color:var(--accent-border); background:color-mix(in srgb,var(--accent) 6%,var(--bg)); }
+.stat-primary { border-color:var(--accent-border); background:color-mix(in srgb,var(--accent) 6%,var(--surface-muted)); }
 .stat-primary strong { color:var(--accent-strong); }
 @media(max-width:620px) {
   #tool.character-counter { padding:.85rem; gap:1.25rem; }
