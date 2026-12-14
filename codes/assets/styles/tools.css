@@ -135,53 +135,35 @@
 }
 
 
-/* Shared action-button language across tools. */
+/* Shared tool primary buttons — matched to Image Editor's Export button. */
 #tool button:is(.tool-button-primary,.tool-action-primary) {
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:var(--space-2);
-  min-height:2.5rem;
-  padding:.6rem .9rem;
-  border:1px solid var(--accent-border-strong);
-  border-radius:var(--radius-md);
+  gap:.4rem;
+  min-height:2.25rem;
+  padding:.4rem .85rem;
+  border:1px solid var(--accent);
+  border-radius:7px;
   background:var(--accent);
   color:#fff;
   font:inherit;
-  font-size:var(--font-size-sm);
-  font-weight:650;
+  font-size:.76rem;
+  font-weight:600;
   line-height:1.25;
-  box-shadow:none;
   cursor:pointer;
-  transition:background-color .18s ease,border-color .18s ease,transform .18s ease;
+  transition:color 120ms ease,background-color 120ms ease,border-color 120ms ease;
 }
 #tool button:is(.tool-button-primary,.tool-action-primary):hover:not(:disabled) {
-  border-color:var(--accent-strong);
-  background:var(--accent-strong);
+  border-color:color-mix(in srgb,var(--accent) 90%,#000);
+  background:color-mix(in srgb,var(--accent) 90%,#000);
   color:#fff;
 }
-#tool button:is(.tool-button-primary,.tool-action-primary):active:not(:disabled) { transform:translateY(1px); }
+#tool button:is(.tool-button-primary,.tool-action-primary):active:not(:disabled) { transform:none; }
 #tool button:is(.tool-button-primary,.tool-action-primary):focus-visible {
-  outline:2px solid var(--accent-strong);
+  outline:2px solid var(--accent);
   outline-offset:2px;
 }
-#tool .editor-action-group button:not(.tool-action-primary):not(.tool-button-primary):not(.nostyle) {
-  min-height:2.5rem;
-  padding:.6rem .85rem;
-  border:1px solid var(--border-color);
-  border-radius:var(--radius-md);
-  background:var(--surface);
-  color:var(--text-secondary);
-  font-size:var(--font-size-sm);
-  font-weight:600;
-}
-#tool .editor-action-group button:not(.tool-action-primary):not(.tool-button-primary):not(.nostyle):hover:not(:disabled) {
-  border-color:var(--accent-border-strong);
-  background:color-mix(in srgb,var(--accent) 8%,var(--surface));
-  color:var(--accent-strong);
-}
-
-
 /* Compact square controls for icon-only actions such as Undo and Redo. */
 #tool button.tool-action-icon {
   display:inline-grid;
