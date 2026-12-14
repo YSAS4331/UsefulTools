@@ -135,6 +135,21 @@
   background: var(--editor-panel);
 }
 .canvas-heading > div { display: flex; align-items: baseline; gap: .6rem; }
+.canvas-heading-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.8rem; }
+.canvas-size-controls { display:flex; align-items:center; gap:.35rem; color:var(--text-secondary); font-size:.68rem; }
+.canvas-size-controls label { display:inline-flex; align-items:center; gap:.25rem; }
+.canvas-size-controls input {
+  box-sizing:border-box; width:4.6rem; min-height:1.85rem; padding:.25rem .35rem;
+  border:1px solid var(--editor-line); border-radius:5px; background:var(--surface);
+  color:var(--text-primary); font:inherit; font-variant-numeric:tabular-nums;
+}
+.canvas-size-controls button {
+  min-height:1.85rem; padding:.25rem .55rem; border:1px solid var(--editor-line);
+  border-radius:5px; background:var(--surface); color:var(--text-primary);
+  font:inherit; cursor:pointer;
+}
+.canvas-size-controls button:hover { background:var(--surface-hover); }
+.canvas-size-controls[hidden] { display:none; }
 .canvas-heading-title { font-size: .78rem; font-weight: 650; }
 .canvas-heading-meta,.canvas-hint { color: var(--editor-muted); font-size: .68rem; }
 .canvas-stage {
@@ -266,6 +281,9 @@
   .editor-properties { max-height: 18rem; }
   .canvas-stage { min-height: 15rem; padding: .75rem; }
   .canvas-hint { display: none; }
+  .canvas-heading { align-items:flex-start; flex-direction:column; }
+  .canvas-heading-tools { width:100%; justify-content:space-between; gap:.5rem; }
+  .canvas-size-controls { flex-wrap:wrap; }
 }
 @media (max-width: 480px) {
   .editor-document-actions { align-items: flex-start; flex-direction: column; }
