@@ -143,22 +143,22 @@ const init = () => {
   const buildEditableDocument = () => {
     const template = templates[selectedTemplate];
     const palette = palettes[selectedPalette];
-    const scale = 1200 / 910;
-    const offsetY = (750 - 550 * scale) / 2;
-    const point = (x, y) => ({x:x * scale, y:y * scale + offsetY});
+    const scaleX = 1200 / 910;
+    const scaleY = 750 / 550;
+    const point = (x, y) => ({x:x * scaleX, y:y * scaleY});
     const layers = [];
     const shape = template.accentShape;
     layers.push({
       id:"layer-1", type:"rect", name:"アクセント",
-      x:shape.x * scale, y:shape.y * scale + offsetY,
-      width:shape.width * scale, height:shape.height * scale,
+      x:shape.x * scaleX, y:shape.y * scaleY,
+      width:shape.width * scaleX, height:shape.height * scaleY,
       color:palette.accent, opacity:1, visible:true, locked:false
     });
     const line = template.decoration;
     layers.push({
       id:"layer-2", type:"rect", name:"装飾ライン",
-      x:line.x * scale, y:line.y * scale + offsetY,
-      width:line.width * scale, height:line.height * scale,
+      x:line.x * scaleX, y:line.y * scaleY,
+      width:line.width * scaleX, height:line.height * scaleY,
       color:palette.accent, opacity:1, visible:true, locked:false
     });
     const fontSizes = {organization:28,name:64,role:27,email:25,social:25};
@@ -178,7 +178,7 @@ const init = () => {
         type:"text",
         name:({organization:"会社・所属",name:"名前",role:"役職・肩書き",email:"メールアドレス",social:"SNS・Webサイト"})[key],
         text:fields[key].value.trim() || placeholders[key],
-        x,y,size:size * scale,color:fontColors[key],
+        x,y,size:size * scaleY,color:fontColors[key],
         weight:key === "name" ? 700 : 400,
         fontFamily:"system-ui, sans-serif",
         opacity:1,visible:true,locked:false
