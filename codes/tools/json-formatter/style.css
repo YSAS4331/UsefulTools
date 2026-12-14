@@ -52,14 +52,14 @@
 #tool.json-formatter button:not(.nostyle):active {
   transform:none;
 }
-.formatter-actions button {
+.formatter-actions button:not(.tool-button-primary) {
   min-height:2.55rem;
   padding:.55rem 1rem!important;
   border:0!important;
   box-shadow:none!important;
   font-size:.88rem!important;
 }
-.formatter-actions .action-primary {
+.formatter-actions .action-primary:not(.tool-button-primary) {
   background:var(--accent)!important;
   color:white!important;
 }
