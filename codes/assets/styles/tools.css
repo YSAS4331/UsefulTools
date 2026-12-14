@@ -133,3 +133,50 @@
   .tool-details h2 { font-size:var(--font-size-md); }
   .tool-buttons button:not(.nostyle) { min-height:2.35rem; padding:.55rem .75rem; font-size:var(--font-size-xs); }
 }
+
+
+/* Shared action-button language across tools. */
+#tool button.tool-action-primary {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-2);
+  min-height:2.5rem;
+  padding:.6rem .9rem;
+  border:1px solid var(--accent-border-strong);
+  border-radius:var(--radius-md);
+  background:var(--accent);
+  color:#fff;
+  font:inherit;
+  font-size:var(--font-size-sm);
+  font-weight:650;
+  line-height:1.25;
+  box-shadow:none;
+  cursor:pointer;
+  transition:background-color .18s ease,border-color .18s ease,transform .18s ease;
+}
+#tool button.tool-action-primary:hover:not(:disabled) {
+  border-color:var(--accent-strong);
+  background:var(--accent-strong);
+  color:#fff;
+}
+#tool button.tool-action-primary:active:not(:disabled) { transform:translateY(1px); }
+#tool button.tool-action-primary:focus-visible {
+  outline:2px solid var(--accent-strong);
+  outline-offset:2px;
+}
+#tool .editor-action-group button:not(.tool-action-primary) {
+  min-height:2.5rem;
+  padding:.6rem .85rem;
+  border:1px solid var(--border-color);
+  border-radius:var(--radius-md);
+  background:var(--surface);
+  color:var(--text-secondary);
+  font-size:var(--font-size-sm);
+  font-weight:600;
+}
+#tool .editor-action-group button:not(.tool-action-primary):hover:not(:disabled) {
+  border-color:var(--accent-border-strong);
+  background:color-mix(in srgb,var(--accent) 8%,var(--surface));
+  color:var(--accent-strong);
+}
