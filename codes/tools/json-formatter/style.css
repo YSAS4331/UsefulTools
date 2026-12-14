@@ -63,7 +63,7 @@
   background:var(--accent)!important;
   color:white!important;
 }
-.formatter-actions .action-secondary {
+.formatter-actions .action-secondary:not(.tool-button-primary) {
   background:var(--surface-hover)!important;
   color:var(--text-primary)!important;
 }
