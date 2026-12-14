@@ -43,6 +43,9 @@ function collectHtmlFiles(directory) {
     }
 
     const content = fs.readFileSync(fullPath, "utf8");
+    if (content.includes('<meta name="robots" content="noindex,follow">')) {
+      continue;
+    }
     if (/google-site-verification\s*:/i.test(content)) {
       continue;
     }
