@@ -544,7 +544,7 @@ const init = async () => {
         : htmlTag.test(outputHtml)
           ? outputHtml.replace(htmlTag, match => match + "<head>" + injected + "</head>")
           : "<!doctype html><html><head>" + injected + "</head><body>" + outputHtml + "</body></html>";
-      const previewPanel = frame.closest('[data-panel="preview"]");
+      const previewPanel = frame.closest('[data-panel="preview"]');
       if (previewPanel?.hidden) {
         previewNeedsVisibleRender = true;
         setStatus("プレビュータブを開くと実行します");
