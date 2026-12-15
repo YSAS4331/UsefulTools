@@ -24,8 +24,9 @@ main {
   flex:1;
   width:0;
   min-width:0;
+  height:100%;
   min-height:100%;
-  padding:clamp(1rem,3vw,2.5rem);
+  padding:0;
   overflow-y:auto;
   background:var(--bg);
   scrollbar-gutter:stable;
@@ -112,7 +113,7 @@ app-sidebar {
   app-sidebar.open { transform:translateX(0); }
   main {
     width:100%;
-    padding:1rem;
+    padding:0;
     scrollbar-gutter:auto;
   }
   button:not(.nostyle):not(#tool button) {
