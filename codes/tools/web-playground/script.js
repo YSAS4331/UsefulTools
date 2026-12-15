@@ -330,20 +330,21 @@ const init = async () => {
         button.draggable = true;
         const spacer = document.createElement("span");
         spacer.className = "file-tree-chevron-spacer";
-        const icon = document.createElement("i");
         const extension = file.label.split(".").pop().toLowerCase();
         const languageIcons = {
           html: "file-code", htm: "file-code", css: "palette",
-          js: "file-json", mjs: "file-json", cjs: "file-json",
-          ts: "file-code", tsx: "file-code", jsx: "file-code",
-          json: "braces", md: "file-text", txt: "file-text",
-          svg: "image", png: "image", jpg: "image", jpeg: "image",
-          py: "file-code", xml: "file-code", yaml: "file-code", yml: "file-code"
+          js: "file-json", mjs: "file-json", json: "braces"
         };
-        icon.setAttribute("data-lucide", languageIcons[extension] || "file");
+        const iconName = languageIcons[extension];
         const label = document.createElement("span");
         label.textContent = file.label;
-        button.append(spacer, icon, label);
+        button.append(spacer);
+        if (iconName) {
+          const icon = document.createElement("i");
+          icon.setAttribute("data-lucide", iconName);
+          button.append(icon);
+        }
+        button.append(label);
         button.addEventListener("click", () => switchFile(file.name), { signal });
         container.append(button);
       }
@@ -553,6 +554,48 @@ const init = async () => {
     return;
   }
 
+  const uploadInput = $("#upload-file-input", root);
+  const uploadFiles = async fileList => {
+    const selected = [...fileList];
+    if (!selected.length) return;
+    let added = 0;
+    const skipped = [];
+    for (const file of selected) {
+      const name = file.name;
+      if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) ||
+          [...folderPaths].some(path => path.startsWith(name + "/"))) {
+        skipped.push(name);
+        continue;
+      }
+      try {
+        const content = await file.text();
+        const extension = name.split(".").pop().toLowerCase();
+        const lang = extension === "html" || extension === "htm" ? "html"
+          : extension === "js" || extension === "mjs" ? "javascript"
+          : extension === "css" ? "css"
+          : extension === "json" ? "json" : "plain";
+        files.set(name, { lang, content });
+        await writeVfsFile(name, content);
+        added++;
+      } catch (error) {
+        files.delete(name);
+        skipped.push(name);
+        console.error("[web-playground] File upload failed", name, error);
+      }
+    }
+    if (added) {
+      renderTabs();
+      await switchFile([...files.keys()].at(-1));
+    }
+    setStatus(skipped.length
+      ? `${added}件を追加、${skipped.length}件をスキップしました（同名・非対応のパスなど）`
+      : `${added}件のファイルを追加しました`, skipped.length > 0);
+  };
+  uploadInput.addEventListener("change", () => {
+    uploadFiles(uploadInput.files);
+    uploadInput.value = "";
+  }, { signal });
+
   root.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
@@ -560,6 +603,7 @@ const init = async () => {
     if (button.id === "run-project") { run(); setView("preview"); }
     if (button.id === "refresh-preview") run();
     if (button.id === "clear-console") consoleOutput.replaceChildren();
+    if (button.id === "upload-files") { uploadInput.click(); return; }
     if (button.id === "add-file") {
       const name = prompt("ファイルパスを入力してください（例: src/helper.js）");
       if (!name) return;
