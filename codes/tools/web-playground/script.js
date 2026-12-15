@@ -801,9 +801,10 @@ const init = async () => {
       } catch (error) {
         status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
       }
+      if (data.runId !== runId) return;
       frame.contentWindow.postMessage({
         __webPlaygroundFetch: true,
-        runId,
+        runId: data.runId,
         id: data.id,
         status,
         body,
