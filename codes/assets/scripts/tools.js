@@ -176,7 +176,7 @@ const init = async () => {
   activeCleanup = null;
   const token = ++lifecycle;
 
-  const setting = $("#tool-settings, #page-settings");
+  const setting = $("#tool-settings");
   let settings = {};
   if (setting) {
     try {
