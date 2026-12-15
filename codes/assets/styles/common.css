@@ -28,7 +28,7 @@ main {
   min-height:100%;
   padding:0;
   overflow-y:auto;
-  background:color-mix(in srgb,var(--bg) 94%,#000);
+  background:var(--main-bg,var(--bg));
   scrollbar-gutter:stable;
 }
 
