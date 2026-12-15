@@ -32,6 +32,12 @@ main {
   scrollbar-gutter:stable;
 }
 
+/* Page content spacing: keep the homepage full-bleed. */
+main:has(> article > header),
+main:has(> article.tool-container) {
+  padding:clamp(24px,3vw,40px);
+}
+
 a:not(.nostyle) {
   color:var(--link-color);
   text-decoration:none;
@@ -113,8 +119,11 @@ app-sidebar {
   app-sidebar.open { transform:translateX(0); }
   main {
     width:100%;
-    padding:0;
     scrollbar-gutter:auto;
+  }
+  main:has(> article > header),
+  main:has(> article.tool-container) {
+    padding:24px 16px 48px;
   }
   button:not(.nostyle):not(#tool button) {
     min-height:2.5rem;
