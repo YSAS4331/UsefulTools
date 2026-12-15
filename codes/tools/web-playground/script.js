@@ -988,7 +988,43 @@ const init = async () => {
 
   root.addEventListener("click", event => {
     const button = event.target.closest("button");
-    if (!button) return;
+    if (!button) {
+      if (!event.target.closest(".file-tree-menu")) {
+        tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.remove());
+        tabs.querySelectorAll(".file-tree-menu-button").forEach(item => item.setAttribute("aria-expanded", "false"));
+      }
+      return;
+    }
+    if (button.dataset.fileAction) {
+      const menu = button.closest(".file-tree-menu");
+      const row = button.closest(".file-tree-row");
+      const itemPath = row?.dataset.treePath;
+      const itemType = row?.dataset.treeType;
+      const action = button.dataset.fileAction;
+      menu?.remove();
+      row?.querySelector(".file-tree-menu-button")?.setAttribute("aria-expanded", "false");
+      if (action === "rename") {
+        renameTreeItem(itemPath, itemType).catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
+      } else if (action === "copy") {
+        navigator.clipboard.writeText(itemPath)
+          .then(() => setStatus("パスをコピーしました"))
+          .catch(error => setStatus("コピーできませんでした: " + error.message, true));
+      } else if (action === "download" && itemType === "file") {
+        (async () => {
+          const metadata = files.get(itemPath);
+          const bytes = await fs.readFile("/" + vfsPath(itemPath));
+          const blob = new Blob([bytes], { type: metadata?.mime || "application/octet-stream" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = itemPath.split("/").pop();
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setStatus("ファイルをダウンロードしました");
+        })().catch(error => setStatus("ダウンロードできませんでした: " + error.message, true));
+      }
+      return;
+    }
     if (button.classList.contains("view-tab")) { setView(button.dataset.view); return; }
     if (button.id === "run-project") { setView("preview", false); run(); }
     if (button.id === "refresh-preview") run();
