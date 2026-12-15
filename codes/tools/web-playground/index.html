@@ -31,7 +31,7 @@
   "tool-fullscreen": true,
   "sidebar-swipe": false,
   "pc-recommended": true,
-  "components": ["tool-tooltip"]
+  "components": ["tool-tooltip", "tool-status"]
 }
       </script>
       <article class="tool-container">
@@ -71,7 +71,7 @@
               </div>
             </section>
           </div>
-          <div class="playground-footer"><span id="project-status" role="status">準備完了</span><span>ES Modules · iframe</span></div>
+          <div class="playground-footer"><tool-status id="project-status" live="polite">準備完了</tool-status><span>ES Modules · iframe</span></div>
         </div>
         <footer class="tool-details">
           <section>
