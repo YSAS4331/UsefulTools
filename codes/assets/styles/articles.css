@@ -72,10 +72,6 @@ article > footer {
 }
 
 @media (max-width: 700px) {
-  main:has(article) {
-    padding: 24px 16px 48px;
-  }
-
   article {
     gap: 24px;
   }
