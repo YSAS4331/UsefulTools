@@ -107,3 +107,9 @@
 .file-tree-menu { position:absolute; z-index:20; top:calc(100% - .15em); right:.25em; display:flex; flex-direction:column; min-width:10em; padding:.3em; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--surface); box-shadow:0 5px 18px #0002; }
 .file-tree-menu .file-tree-menu-item { display:flex!important; justify-content:flex-start!important; width:100%; min-height:2.3em!important; padding:.4em .55em!important; text-align:left; }
 .file-tree-menu-item i { width:1em; height:1em; }
+
+.file-tree-row > .file-tree-menu-button:hover,
+.file-tree-row > .file-tree-menu-button:focus-visible {
+  background:transparent!important;
+  color:var(--text-secondary)!important;
+}
