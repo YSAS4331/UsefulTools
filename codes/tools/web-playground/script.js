@@ -457,22 +457,26 @@ const init = async () => {
     if (button.id === "run-project" || button.id === "refresh-preview") run();
     if (button.id === "clear-console") consoleOutput.replaceChildren();
     if (button.id === "add-file") {
-      const name = prompt("ファイル名を入力してください（例: helper.js）");
+      const name = prompt("ファイルパスを入力してください（例: src/helper.js）");
       if (!name) return;
-      if (name.includes("/") || name.includes("\\") || name.startsWith(".") || files.has(name) || !/^[\w.-]+$/.test(name)) {
-        setStatus("使用できないファイル名です", true);
-        return;
-      }
+      if (!isValidProjectPath(name) || files.has(name)) { setStatus("使用できないファイルパスです", true); return; }
       const extension = name.split(".").pop().toLowerCase();
       const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
       writeVfsFile(name, "").then(() => {
         persist();
+        const parent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+        if (parent) expandedFolders.add(parent);
         switchFile(name);
-      }).catch(error => {
-        files.delete(name);
-        setStatus("ファイルを作成できませんでした: " + error.message, true);
-      });
+      }).catch(error => { files.delete(name); setStatus("ファイルを作成できませんでした: " + error.message, true); });
+    }
+    if (button.id === "add-folder") {
+      const path = prompt("フォルダパスを入力してください（例: src/components）");
+      if (!path) return;
+      if (!isValidProjectPath(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
+      fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
+      fsWriteQueue.then(() => { expandedFolders.add(path); renderTabs(); setStatus("フォルダを作成しました"); })
+        .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
     }
   }, { signal });
 
