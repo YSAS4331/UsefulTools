@@ -349,7 +349,11 @@ const init = async () => {
       }
     };
     renderNode(tree, tabs);
-    window.lucide?.createIcons?.();
+    const storage = window.spaRouter?.commonStorage;
+    storage?.get("createIcons")?.({
+      icons: storage.get("lucideIcons"),
+      root: tabs
+    });
   };
   const moveTreeItem = async (source, type, destination) => {
     if (!source || destination === source || destination.startsWith(source + "/")) return false;
