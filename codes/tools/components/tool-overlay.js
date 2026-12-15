@@ -153,10 +153,14 @@ class ToolOverlay extends HTMLElement {
     this.dispatchEvent(new CustomEvent("open", { bubbles: true, composed: true }));
   }
 
-  close() {
+  close(reason = "dismiss") {
     if (!this.isOpen) return;
     this.removeAttribute("open");
-    this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+    this.dispatchEvent(new CustomEvent("close", {
+      bubbles: true,
+      composed: true,
+      detail: { reason }
+    }));
   }
 
   sync() {
