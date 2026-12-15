@@ -898,7 +898,7 @@ const init = async () => {
           const isNamedRoot = /^vfs:\\/\\//i.test(raw);
           if (!isNamedRoot && /^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(raw)) return nativeFetch(input, init);
           const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
-          if (method !== "GET" && method !== "HEAD") return nativeFetch(input, init);
+          if (method !== "GET" && method !== "HEAD") return isNamedRoot ? Promise.resolve(new Response(null, { status: 405 })) : nativeFetch(input, init);
           const id = ++nextVfsFetchId;
           return new Promise((resolve, reject) => {
             pendingVfsFetches.set(id, { resolve, reject });
@@ -1447,7 +1447,7 @@ const init = async () => {
           rootName = target.hostname;
           if (!projects.has(rootName)) {
             status = 404;
-            throw new Error("VFS root not found");
+            throw new TypeError("VFS root not found");
           }
         } else if (target.origin !== "https://playground.local" || target.username || target.password) {
           throw new Error("Invalid VFS path");
