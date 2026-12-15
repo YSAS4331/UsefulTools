@@ -801,6 +801,51 @@ const init = async () => {
     uploadInput.value = "";
   }, { signal });
 
+  const downloadProjectButton = $("#download-project", root);
+  downloadProjectButton?.addEventListener("click", async () => {
+    if (!window.JSZip) {
+      setStatus("ZIPライブラリを読み込めませんでした。ページを再読み込みしてください", true);
+      return;
+    }
+    const originalLabel = downloadProjectButton.title;
+    downloadProjectButton.disabled = true;
+    downloadProjectButton.setAttribute("aria-busy", "true");
+    try {
+      saveCurrent();
+      await fsWriteQueue;
+      const zip = new window.JSZip();
+      const encoder = new TextEncoder();
+      const directories = [...folderPaths].sort((a, b) => a.length - b.length);
+      for (const directory of directories) {
+        zip.file(directory.replace(/\\/g, "/").replace(/\/$/, "") + "/", new Uint8Array(0), { dir: true });
+      }
+      for (const [name] of files) {
+        const bytes = await fs.readFile("/" + name);
+        zip.file(name, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+      }
+      const blob = await zip.generateAsync({
+        type: "blob",
+        compression: "DEFLATE",
+        compressionOptions: { level: 6 },
+        mimeType: "application/zip"
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "web-playground.zip";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus(`プロジェクトをZIPでダウンロードしました（${files.size}ファイル）`);
+    } catch (error) {
+      console.error("[web-playground] ZIP generation failed", error);
+      setStatus("ZIPを生成できませんでした: " + error.message, true);
+    } finally {
+      downloadProjectButton.disabled = false;
+      downloadProjectButton.removeAttribute("aria-busy");
+      downloadProjectButton.title = originalLabel;
+    }
+  }, { signal });
+
   root.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
