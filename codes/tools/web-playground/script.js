@@ -532,7 +532,7 @@ const init = async () => {
             value: `<script type="module">import ${JSON.stringify(`__playground__/${target}`)};</script>`
           });
         } else {
-          const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\/script");
+          const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\\/script");
           replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
         }
       }
@@ -542,7 +542,7 @@ const init = async () => {
         catch { continue; }
         const file = projectFiles[target];
         if (!file || !/\.css$/i.test(target)) continue;
-        const safeCss = (file.content ?? "").replace(/<\/style/gi, "<\/style");
+        const safeCss = (await rewriteCssUrls(file.content ?? "", target)).replace(/<\/style/gi, "<\\/style");
         replacements.push({
           start: entry.start,
           end: entry.end,
