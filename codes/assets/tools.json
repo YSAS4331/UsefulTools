@@ -78,7 +78,7 @@
       "title": "JSON 整形ツール",
       "description": "JSONを見やすく整形・圧縮し、構文エラーも確認できます。",
       "url": "/tools/json-formatter/",
-      "icon": "file-text",
+      "icon": "braces",
       "keywords": [
         "JSON",
         "JSON formatter",
