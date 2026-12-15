@@ -295,7 +295,7 @@ const init = async () => {
     }
     host.replaceChildren(next);
     editor = next;
-    const html = files.get("index.html")?.content ?? "";
+    const html = files.has("index.html") ? await readVfsFile("index.html") : "";
     const scriptEntries = readScriptEntries(html);
     const moduleEntry = scriptEntries.find(entry => {
       if (!entry.module) return false;
@@ -347,7 +347,7 @@ const init = async () => {
         let target;
         try { target = pathNormalize(entry.raw, "index.html"); }
         catch { continue; }
-        const file = files.get(target);
+        const file = projectFiles[target];
         if (!file || !/\.css$/i.test(target)) continue;
         const safeCss = (file.content ?? "").replace(/<\/style/gi, "<\\/style");
         replacements.push({
