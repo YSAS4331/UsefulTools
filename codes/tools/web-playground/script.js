@@ -249,6 +249,16 @@ const init = async () => {
     if (error) status.setAttribute("state", "error");
     else status.removeAttribute("state");
   };
+  const setView = view => {
+    root.querySelectorAll(".view-tab").forEach(button => {
+      const active = button.dataset.view === view;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    root.querySelectorAll("[data-panel]").forEach(panel => {
+      panel.hidden = panel.dataset.panel !== view;
+    });
+  };
   const log = (level, values) => {
     const line = document.createElement("div");
     line.className = `console-line ${level}`;
@@ -473,7 +483,9 @@ const init = async () => {
   root.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (button.id === "run-project" || button.id === "refresh-preview") run();
+    if (button.classList.contains("view-tab")) { setView(button.dataset.view); return; }
+    if (button.id === "run-project") { run(); setView("preview"); }
+    if (button.id === "refresh-preview") run();
     if (button.id === "clear-console") consoleOutput.replaceChildren();
     if (button.id === "add-file") {
       const name = prompt("ファイルパスを入力してください（例: src/helper.js）");
