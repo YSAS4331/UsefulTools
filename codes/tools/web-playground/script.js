@@ -294,6 +294,9 @@ const init = async () => {
         const expanded = expandedFolders.has(child.path);
         button.setAttribute("aria-expanded", String(expanded));
         button.title = child.path;
+        button.dataset.treePath = child.path;
+        button.dataset.treeType = "folder";
+        button.draggable = true;
         const chevron = document.createElement("i");
         chevron.setAttribute("data-lucide", expanded ? "chevron-down" : "chevron-right");
         const icon = document.createElement("i");
@@ -322,11 +325,22 @@ const init = async () => {
         button.setAttribute("role", "treeitem");
         button.setAttribute("aria-selected", String(file.name === activeFile));
         button.title = file.name;
+        button.dataset.treePath = file.name;
+        button.dataset.treeType = "file";
+        button.draggable = true;
         const spacer = document.createElement("span");
         spacer.className = "file-tree-chevron-spacer";
         const icon = document.createElement("i");
         const extension = file.label.split(".").pop().toLowerCase();
-        icon.setAttribute("data-lucide", extension === "html" ? "file-code" : extension === "css" ? "file-code-2" : extension === "js" || extension === "mjs" ? "file-json" : "file");
+        const languageIcons = {
+          html: "file-code", htm: "file-code", css: "palette",
+          js: "file-json", mjs: "file-json", cjs: "file-json",
+          ts: "file-code", tsx: "file-code", jsx: "file-code",
+          json: "braces", md: "file-text", txt: "file-text",
+          svg: "image", png: "image", jpg: "image", jpeg: "image",
+          py: "file-code", xml: "file-code", yaml: "file-code", yml: "file-code"
+        };
+        icon.setAttribute("data-lucide", languageIcons[extension] || "file");
         const label = document.createElement("span");
         label.textContent = file.label;
         button.append(spacer, icon, label);
@@ -336,6 +350,52 @@ const init = async () => {
     };
     renderNode(tree, tabs);
     window.lucide?.createIcons?.();
+  };
+  const moveTreeItem = async (source, type, destination) => {
+    if (!source || destination === source || destination.startsWith(source + "/")) return false;
+    const target = destination ? destination + "/" + source.split("/").pop() : source.split("/").pop();
+    if (target === source) return false;
+    const conflicts = type === "file"
+      ? files.has(target) || folderPaths.has(target)
+      : files.has(target) || folderPaths.has(target) || [...files.keys()].some(name => name.startsWith(target + "/"));
+    if (conflicts) {
+      setStatus("移動先に同じ名前の項目があります", true);
+      return false;
+    }
+    const oldPrefix = source + "/";
+    const newFiles = [...files.entries()].filter(([name]) => type === "file" ? name === source : name.startsWith(oldPrefix));
+    const newFolders = [...folderPaths].filter(path => type === "folder" ? path === source || path.startsWith(oldPrefix) : false);
+    if (type === "file" && !files.has(source)) return false;
+    if (type === "folder" && !folderPaths.has(source) && !newFiles.length) return false;
+    await fsWriteQueue;
+    await fs.rename("/" + source, "/" + target);
+    const remap = path => path === source ? target : target + path.slice(source.length);
+    for (const [name, metadata] of newFiles) {
+      files.delete(name);
+      files.set(remap(name), metadata);
+      const instance = editorInstances.get(name);
+      if (instance) {
+        editorInstances.delete(name);
+        editorInstances.set(remap(name), instance);
+      }
+    }
+    for (const path of newFolders) folderPaths.delete(path);
+    for (const path of newFolders) folderPaths.add(remap(path));
+    for (const path of [...expandedFolders]) {
+      if (path === source || path.startsWith(oldPrefix)) {
+        expandedFolders.delete(path);
+        expandedFolders.add(remap(path));
+      }
+    }
+    if (activeFile === source || activeFile.startsWith(oldPrefix)) {
+      activeFile = remap(activeFile);
+      await switchFile(activeFile);
+    } else {
+      renderTabs();
+    }
+    expandFolderPath(destination);
+    setStatus("項目を移動しました");
+    return true;
   };
   const saveCurrent = () => {
     if (!editor || !files.has(activeFile)) return;
@@ -519,6 +579,44 @@ const init = async () => {
     }
   }, { signal });
 
+  tabs.addEventListener("dragstart", event => {
+    const item = event.target.closest("[data-tree-path]");
+    if (!item) return;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("application/x-playground-item", JSON.stringify({
+      path: item.dataset.treePath,
+      type: item.dataset.treeType
+    }));
+    item.classList.add("is-dragging");
+  }, { signal });
+  tabs.addEventListener("dragend", event => {
+    tabs.querySelectorAll(".is-dragging,.is-drop-target").forEach(item => item.classList.remove("is-dragging", "is-drop-target"));
+  }, { signal });
+  tabs.addEventListener("dragover", event => {
+    const target = event.target.closest("[data-tree-type='folder']");
+    if (!event.dataTransfer.types.includes("application/x-playground-item")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    tabs.querySelectorAll(".is-drop-target").forEach(item => item.classList.remove("is-drop-target"));
+    target?.classList.add("is-drop-target");
+  }, { signal });
+  tabs.addEventListener("dragleave", event => {
+    const item = event.target.closest(".file-tree-item");
+    if (item && !item.contains(event.relatedTarget)) item.classList.remove("is-drop-target");
+  }, { signal });
+  tabs.addEventListener("drop", async event => {
+    if (!event.dataTransfer.types.includes("application/x-playground-item")) return;
+    event.preventDefault();
+    tabs.querySelectorAll(".is-drop-target").forEach(item => item.classList.remove("is-drop-target"));
+    const target = event.target.closest("[data-tree-type='folder']");
+    const destination = target?.dataset.treePath || "";
+    try {
+      const dragged = JSON.parse(event.dataTransfer.getData("application/x-playground-item"));
+      await moveTreeItem(dragged.path, dragged.type, destination);
+    } catch (error) {
+      setStatus("移動に失敗しました: " + error.message, true);
+    }
+  }, { signal });
   window.addEventListener("message", event => {
     const data = event.data;
     if (event.source !== frame.contentWindow || !data?.__webPlayground || data.runId !== runId) return;
