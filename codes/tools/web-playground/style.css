@@ -64,6 +64,9 @@
 .console-pane { display:flex; flex-direction:column; max-height:190px; min-height:110px; border-top:1px solid var(--border-subtle); background:var(--surface); }
 .console-heading { min-height:2.4em; padding:.25em .7em; color:var(--text-secondary); font-size:.75em; font-weight:650; }
 .console-heading button { min-height:1.8em; font-size:inherit; }
+.console-actions { display:flex; align-items:center; gap:.25em; }
+.console-pane.is-collapsed { max-height:none; min-height:0; }
+.console-pane.is-collapsed #console-output { display:none; }
 #console-output { overflow:auto; padding:.35em .7em .65em; color:var(--text-secondary); font:.75em/1.55 ui-monospace,SFMono-Regular,Consolas,monospace; }
 .console-line { padding:.12em 0; white-space:pre-wrap; overflow-wrap:anywhere; }
 .console-line.error { color:var(--danger,#d34b4b); }
