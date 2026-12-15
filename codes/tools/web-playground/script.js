@@ -223,6 +223,7 @@ const init = async () => {
   const status = $("#project-status", root);
   const activeName = $("#active-file-name", root);
   const projectSelect = $("#project-root-select", root);
+  const addProjectRootButton = $("#add-project-root", root);
   const statusMessage = $("#editor-status-message", root);
   const frame = $("#playground-preview", root);
   const consoleOutput = $("#console-output", root);
@@ -548,6 +549,20 @@ const init = async () => {
       option.selected = name === activeRoot;
       projectSelect.append(option);
     }
+  };
+  const createProjectRoot = async name => {
+    const normalized = String(name || "").trim().toLowerCase();
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalized)) {
+      throw new Error("ルート名は英小文字・数字・ハイフンで入力してください（先頭と末尾は英数字）。");
+    }
+    if (projects.has(normalized)) throw new Error(`ルート「${normalized}」は既に存在します`);
+    await fsWriteQueue;
+    await fs.mkdir("/" + normalized);
+    saveProjectState();
+    projects.set(normalized, { files: new Map(), folders: new Set() });
+    await switchProjectRoot(normalized);
+    refreshProjectSelect();
+    setStatus(`ルート「${normalized}」を作成しました`);
   };
   const switchProjectRoot = async name => {
     if (!projects.has(name) || name === activeRoot) return;
@@ -880,7 +895,8 @@ const init = async () => {
         });
         window.fetch = (input, init) => {
           const raw = input instanceof Request ? input.url : String(input);
-          if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(raw)) return nativeFetch(input, init);
+          const isNamedRoot = /^vfs:\\/\\//i.test(raw);
+          if (!isNamedRoot && /^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(raw)) return nativeFetch(input, init);
           const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
           if (method !== "GET" && method !== "HEAD") return nativeFetch(input, init);
           const id = ++nextVfsFetchId;
@@ -894,7 +910,7 @@ const init = async () => {
           constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; }
           open(method,url,async=true) {
             this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
-            if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(this._url)) {
+            if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(this._url) && !/^vfs:\\/\\//i.test(this._url)) {
               this._native=new NativeXHR(); this._native.open(method,url,async);
               for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
             }
@@ -1367,6 +1383,11 @@ const init = async () => {
     renameTreeItem(item.dataset.treePath, item.dataset.treeType)
       .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
   }, { signal });
+  addProjectRootButton?.addEventListener("click", () => {
+    const name = prompt("新しいルート名を入力してください（例: api）");
+    if (name === null || !name.trim()) return;
+    createProjectRoot(name).catch(error => setStatus("ルートを作成できませんでした: " + error.message, true));
+  }, { signal });
   projectSelect?.addEventListener("change", () => {
     switchProjectRoot(projectSelect.value).catch(error => setStatus("ルートを切り替えられませんでした: " + error.message, true));
   }, { signal });
@@ -1416,18 +1437,31 @@ const init = async () => {
       let body = null;
       let mime = "application/octet-stream";
       try {
+        const namedRootRequest = /^vfs:\/\//i.test(data.path);
         const target = new URL(data.path, "https://playground.local/");
-        if (target.origin !== "https://playground.local" || target.username || target.password) {
+        let rootName = activeRoot;
+        if (namedRootRequest) {
+          if (target.protocol !== "vfs:" || !target.hostname || target.username || target.password || target.port) {
+            throw new Error("Invalid named VFS URL");
+          }
+          rootName = target.hostname;
+          if (!projects.has(rootName)) {
+            status = 404;
+            throw new Error("VFS root not found");
+          }
+        } else if (target.origin !== "https://playground.local" || target.username || target.password) {
           throw new Error("Invalid VFS path");
         }
-        const name = decodeURIComponent(target.pathname).replace(/^\/+/, "");
+        const name = decodeURIComponent(target.pathname).replace(/^\\/+/, "");
         const normalized = pathNormalize(name, "index.html");
         await fsWriteQueue;
-        const metadata = files.get(normalized);
+        const project = rootName === activeRoot ? { files } : projects.get(rootName);
+        const metadata = project?.files.get(normalized);
         if (!metadata) {
           status = 404;
         } else {
-          const bytes = await fs.readFile("/" + vfsPath(normalized));
+          const fullPath = [rootName, normalized].filter(Boolean).join("/");
+          const bytes = await fs.readFile("/" + fullPath);
           body = data.method === "HEAD" ? null : bytes;
           const extension = normalized.split(".").pop().toLowerCase();
           const mimeTypes = {
