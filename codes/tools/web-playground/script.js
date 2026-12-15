@@ -746,45 +746,67 @@ const init = async () => {
   }
 
   const uploadInput = $("#upload-file-input", root);
+  const storeUploadedFile = async (name, bytes, mime = "") => {
+    if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) ||
+        [...folderPaths].some(path => path.startsWith(name + "/")) ||
+        [...files.keys()].some(path => path.startsWith(name + "/"))) return false;
+    const extension = name.split(".").pop().toLowerCase();
+    const isText = /^(?:html?|css|m?js|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(extension) ||
+      /^(?:text\/|application\/(?:json|xml|javascript)|image\/svg\+xml)/i.test(mime);
+    const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+    if (directory) await ensureVfsDirectory(directory);
+    if (isText) {
+      const content = new TextDecoder().decode(bytes);
+      files.set(name, { lang: extension === "html" || extension === "htm" ? "html"
+        : extension === "js" || extension === "mjs" ? "javascript"
+        : extension === "css" ? "css" : extension === "json" ? "json" : "plain", content });
+      await writeVfsFile(name, content);
+    } else {
+      files.set(name, { lang: "plain", content: "", binary: true, mime: mime || "application/octet-stream" });
+      await fsWriteQueue.catch(() => {});
+      fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => fs.writeFile("/" + name, bytes));
+      await fsWriteQueue;
+    }
+    return true;
+  };
   const uploadFiles = async fileList => {
     const selected = [...fileList];
     if (!selected.length) return;
     let added = 0;
     const skipped = [];
     for (const file of selected) {
-      const name = file.name;
-      if (!name || name === "." || name === ".." || /[\\/]/.test(name) ||
-          files.has(name) || folderPaths.has(name) || [...folderPaths].some(path => path.startsWith(name + "/"))) {
-        skipped.push(name || "(unknown)");
-        continue;
-      }
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const isText = !file.type || file.type.startsWith("text/") ||
-          /(?:javascript|json|xml|svg|yaml|toml)/i.test(file.type) ||
-          /\.(?:html?|css|m?js|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(name);
-        const extension = name.split(".").pop().toLowerCase();
-        const lang = extension === "html" || extension === "htm" ? "html"
-          : extension === "js" || extension === "mjs" ? "javascript"
-          : extension === "css" ? "css"
-          : extension === "json" ? "json" : "plain";
-        if (isText) {
-          const content = new TextDecoder().decode(bytes);
-          files.set(name, { lang, content });
-          await writeVfsFile(name, content);
-        } else {
-          files.set(name, { lang: "plain", content: "", binary: true, mime: file.type || "application/octet-stream" });
-          await fsWriteQueue.catch(() => {});
-          fsWriteQueue = fsWriteQueue.catch(() => {}).then(async () => {
-            await fs.writeFile("/" + name, bytes);
-          });
-          await fsWriteQueue;
+        if (/\.zip$/i.test(file.name)) {
+          if (!window.JSZip) throw new Error("ZIPライブラリを読み込めませんでした");
+          const archive = await window.JSZip.loadAsync(file);
+          const entries = Object.values(archive.files).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+          for (const entry of entries) {
+            if (entry.dir) {
+              const folder = entry.name.replace(/\\/g, "/").replace(/\/$/, "");
+              if (!folder || folder.startsWith("/") || folder.split("/").some(part => !part || part === "." || part === "..")) {
+                skipped.push(entry.name);
+                continue;
+              }
+              if (files.has(folder)) { skipped.push(entry.name); continue; }
+              await ensureVfsDirectory(folder);
+              continue;
+            }
+            const name = entry.name.replace(/\\/g, "/");
+            if (!isValidProjectPath(name)) { skipped.push(entry.name); continue; }
+            const bytes = await entry.async("uint8array");
+            if (await storeUploadedFile(name, bytes)) added++;
+            else skipped.push(entry.name);
+          }
+          continue;
         }
-        added++;
+        const name = file.name;
+        if (!name || /[\\/]/.test(name)) { skipped.push(name || "(unknown)"); continue; }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (await storeUploadedFile(name, bytes, file.type)) added++;
+        else skipped.push(name);
       } catch (error) {
-        files.delete(name);
-        skipped.push(name);
-        console.error("[web-playground] File upload failed", name, error);
+        skipped.push(file.name || "(unknown)");
+        console.error("[web-playground] Upload failed", file.name, error);
       }
     }
     if (added) {
@@ -793,7 +815,7 @@ const init = async () => {
       if (lastTextFile) await switchFile(lastTextFile);
     }
     setStatus(skipped.length
-      ? `${added}件を追加、${skipped.length}件をスキップしました（同名ファイルなど）`
+      ? `${added}件を追加、${skipped.length}件をスキップしました（同名ファイル・不正なパスなど）`
       : `${added}件のファイルを追加しました`, skipped.length > 0);
   };
   uploadInput.addEventListener("change", () => {
