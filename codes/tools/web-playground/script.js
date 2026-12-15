@@ -3,7 +3,6 @@ import { createModuleCompletionExtension } from "./module-completion.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
 let cleanup = null;
 
 const DEFAULT_FILES = {
@@ -170,21 +169,8 @@ const init = async () => {
   if (!root) return;
   const controller = new AbortController();
   const { signal } = controller;
-  let initialFiles = DEFAULT_FILES;
-  let initialFolders = [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
-      initialFolders = Array.isArray(saved.__folders) ? saved.__folders.filter(isValidProjectPath) : [];
-      const valid = Object.entries(saved).filter(([name, file]) =>
-        name !== "importmap.json" && isValidProjectPath(name) && file && typeof file.content === "string" &&
-        typeof file.lang === "string"
-      );
-      if (valid.length) initialFiles = Object.fromEntries(valid);
-    }
-  } catch (error) {
-    console.warn("[web-playground] 保存データを読み込めませんでした。", error);
-  }
+  const initialFiles = DEFAULT_FILES;
+  const initialFolders = [];
   const fs = new VFS();
   await fs.ready;
   const files = new Map();
@@ -224,10 +210,6 @@ const init = async () => {
       snapshot[name] = { lang: metadata.lang, content };
     }
     return snapshot;
-  };
-  const persist = () => {
-    try { const saved = Object.fromEntries(files); saved.__folders = [...folderPaths]; localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); }
-    catch (error) { console.warn("[web-playground] 自動保存に失敗しました。", error); }
   };
   const host = $("#editor-host", root);
   const tabs = $("#file-tabs", root);
@@ -278,52 +260,79 @@ const init = async () => {
   const renderTabs = () => {
     tabs.replaceChildren();
     const tree = { folders: new Map(), files: [], path: "" };
-    const ensureTreeFolder = path => {
-      let node = tree;
-      let current = "";
-      for (const part of path.split("/").filter(Boolean)) {
-        current = current ? current + "/" + part : part;
-        if (!node.folders.has(part)) node.folders.set(part, { folders: new Map(), files: [], path: current });
-        node = node.folders.get(part);
-      }
+    const makeFolder = (parent, name, path) => {
+      if (!parent.folders.has(name)) parent.folders.set(name, { folders: new Map(), files: [], path });
+      return parent.folders.get(name);
     };
-    for (const folder of folderPaths) ensureTreeFolder(folder);
+    for (const folder of folderPaths) {
+      let node = tree;
+      let path = "";
+      for (const part of folder.split("/").filter(Boolean)) {
+        path = path ? path + "/" + part : part;
+        node = makeFolder(node, part, path);
+      }
+    }
     for (const name of files.keys()) {
       const parts = name.split("/");
       let node = tree;
+      let path = "";
       for (const part of parts.slice(0, -1)) {
-        if (!node.folders.has(part)) node.folders.set(part, { folders: new Map(), files: [], path: node.path ? node.path + "/" + part : part });
-        node = node.folders.get(part);
+        path = path ? path + "/" + part : part;
+        node = makeFolder(node, part, path);
       }
-      node.files.push({ name, label: parts[parts.length - 1] });
+      node.files.push({ name, label: parts.at(-1) });
     }
-    const renderNode = (node, depth = 0) => {
-      for (const [folder, child] of [...node.folders].sort(([a], [b]) => a.localeCompare(b))) {
+    const renderNode = (node, container) => {
+      const folders = [...node.folders].sort(([a], [b]) => a.localeCompare(b, "ja"));
+      for (const [folder, child] of folders) {
+        const item = document.createElement("div");
+        item.className = "file-tree-group";
         const button = document.createElement("button");
-        button.type = "button"; button.className = "file-tree-item file-tree-folder";
-        button.style.paddingLeft = (depth * 14 + 8) + "px";
-        button.setAttribute("aria-expanded", String(expandedFolders.has(child.path)));
-        const icon = document.createElement("i"); icon.setAttribute("data-lucide", expandedFolders.has(child.path) ? "chevron-down" : "chevron-right");
-        const folderIcon = document.createElement("i"); folderIcon.setAttribute("data-lucide", "folder");
-        const label = document.createElement("span"); label.textContent = folder;
-        button.append(icon, folderIcon, label);
-        button.addEventListener("click", () => { expandedFolders.has(child.path) ? expandedFolders.delete(child.path) : expandedFolders.add(child.path); renderTabs(); }, { signal });
-        tabs.append(button);
-        if (expandedFolders.has(child.path)) renderNode(child, depth + 1);
+        button.type = "button";
+        button.className = "file-tree-item file-tree-folder";
+        const expanded = expandedFolders.has(child.path);
+        button.setAttribute("aria-expanded", String(expanded));
+        button.title = child.path;
+        const chevron = document.createElement("i");
+        chevron.setAttribute("data-lucide", expanded ? "chevron-down" : "chevron-right");
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", expanded ? "folder-open" : "folder");
+        const label = document.createElement("span");
+        label.textContent = folder;
+        button.append(chevron, icon, label);
+        button.addEventListener("click", () => {
+          expandedFolders.has(child.path) ? expandedFolders.delete(child.path) : expandedFolders.add(child.path);
+          renderTabs();
+        }, { signal });
+        item.append(button);
+        if (expanded) {
+          const children = document.createElement("div");
+          children.className = "file-tree-children";
+          renderNode(child, children);
+          item.append(children);
+        }
+        container.append(item);
       }
-      for (const file of node.files.sort((a, b) => a.label.localeCompare(b.label))) {
+      for (const file of node.files.sort((a, b) => a.label.localeCompare(b.label, "ja"))) {
         const button = document.createElement("button");
-        button.type = "button"; button.className = "file-tree-item file-tree-file";
-        button.style.paddingLeft = (depth * 14 + 26) + "px";
-        button.setAttribute("role", "tab"); button.setAttribute("aria-selected", String(file.name === activeFile));
-        const icon = document.createElement("i"); icon.setAttribute("data-lucide", file.label.endsWith(".html") ? "file-code" : file.label.endsWith(".css") ? "file-code-2" : "file");
-        const label = document.createElement("span"); label.textContent = file.label;
-        button.append(icon, label); button.title = file.name;
-        button.addEventListener("click", () => { switchFile(file.name); }, { signal });
-        tabs.append(button);
+        button.type = "button";
+        button.className = "file-tree-item file-tree-file";
+        button.setAttribute("role", "treeitem");
+        button.setAttribute("aria-selected", String(file.name === activeFile));
+        button.title = file.name;
+        const spacer = document.createElement("span");
+        spacer.className = "file-tree-chevron-spacer";
+        const icon = document.createElement("i");
+        const extension = file.label.split(".").pop().toLowerCase();
+        icon.setAttribute("data-lucide", extension === "html" ? "file-code" : extension === "css" ? "file-code-2" : extension === "js" || extension === "mjs" ? "file-json" : "file");
+        const label = document.createElement("span");
+        label.textContent = file.label;
+        button.append(spacer, icon, label);
+        button.addEventListener("click", () => switchFile(file.name), { signal });
+        container.append(button);
       }
     };
-    renderNode(tree);
+    renderNode(tree, tabs);
     window.lucide?.createIcons?.();
   };
   const saveCurrent = () => {
@@ -333,9 +342,8 @@ const init = async () => {
       console.warn("[web-playground] VFSへの保存に失敗しました。", error);
       setStatus("ファイルの保存に失敗しました", true);
     });
-    persist();
     dirty = true;
-    statusMessage.textContent = "未実行の変更あり";
+    statusMessage.textContent = "未保存の変更";
   };
   const switchFile = async name => {
     saveCurrent();
@@ -358,9 +366,8 @@ const init = async () => {
           console.warn("[web-playground] VFSへの保存に失敗しました。", error);
           setStatus("ファイルの保存に失敗しました", true);
         });
-        persist();
         dirty = true;
-        statusMessage.textContent = "未実行の変更あり";
+        statusMessage.textContent = "未保存の変更";
       }, { signal });
       editorInstances.set(name, next);
     } else {
@@ -461,7 +468,7 @@ const init = async () => {
       frame.srcdoc = documentText;
       if (!runtime.parseErrors.length) setStatus("実行しました");
       dirty = false;
-      statusMessage.textContent = "実行済み";
+      statusMessage.textContent = "実行済み・保存されません";
     } catch (error) {
       log("error", [error.message]);
       setStatus("実行に失敗しました", true);
@@ -495,7 +502,6 @@ const init = async () => {
       const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
       writeVfsFile(name, "").then(() => {
-        persist();
         const parent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
         if (parent) expandFolderPath(parent);
         switchFile(name);
@@ -506,7 +512,7 @@ const init = async () => {
       if (!path) return;
       if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
       fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
-      fsWriteQueue.then(() => { expandFolderPath(path); persist(); renderTabs(); setStatus("フォルダを作成しました"); })
+      fsWriteQueue.then(() => { expandFolderPath(path); renderTabs(); setStatus("フォルダを作成しました"); })
         .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
     }
   }, { signal });
