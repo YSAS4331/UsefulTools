@@ -30,7 +30,9 @@
 .playground-topbar { display:grid; grid-template-columns:minmax(130px,1fr) auto minmax(190px,1fr); align-items:center; gap:1em; min-height:3.6em; padding:.45em .75em; border-bottom:1px solid var(--border-subtle); background:var(--surface-muted); }
 .playground-project-label { display:flex; align-items:center; gap:.6em; min-width:0; color:var(--text-primary); font-size:.85em; font-weight:650; }
 .playground-project-label label { color:var(--text-tertiary); font-size:.82em; font-weight:600; }
-#project-root-select { min-width:0; max-width: min(18em, 55%); padding:.35em .55em; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--surface); color:var(--text-primary); font:inherit; font-size:.82em; }
+#project-root-select { min-width:0; max-width:min(18em,55%); padding:.35em .55em; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--surface); color:var(--text-primary); font:inherit; font-size:.82em; }
+#add-project-root { width:2em; min-width:2em; height:2em; min-height:2em!important; padding:0!important; }
+#add-project-root i { width:1.1em; height:1.1em; }
 .project-dot { width:.55em; height:.55em; flex:0 0 auto; border-radius:50%; background:var(--accent); }
 .playground-view-tabs { display:flex; align-items:center; align-self:stretch; gap:.25em; }
 .view-tab { position:relative; min-width:7.5em; height:100%; border-radius:0!important; color:var(--text-tertiary)!important; }
