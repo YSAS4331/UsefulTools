@@ -12,7 +12,7 @@ const DEFAULT_FILES = {
   }
 };
 
-const isValidProjectPath = value => typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.includes("\\") && !/[\\u0000-\\u001f\\u007f]/.test(value) && value.split("/").every(part => part && part !== "." && part !== ".." && !/[<>:"|?*]/.test(part) && !part.startsWith("."));
+const isValidProjectPath = value => typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.includes("\\") && !/[\u0000-\u001f\u007f]/.test(value) && value.split("/").every(part => part && part !== "." && part !== ".." && !/[<>:"|?*]/.test(part) && !part.startsWith("."));
 
 const pathNormalize = (value, from = "") => {
   const parts = from ? from.split("/").slice(0, -1) : [];
@@ -1040,6 +1040,12 @@ const init = async () => {
     const item = event.target.closest("[data-tree-path]");
     if (!item) return;
     event.preventDefault();
+    renameTreeItem(item.dataset.treePath, item.dataset.treeType)
+      .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
+  }, { signal });
+  tabs.addEventListener("dblclick", event => {
+    const item = event.target.closest("[data-tree-path]");
+    if (!item) return;
     renameTreeItem(item.dataset.treePath, item.dataset.treeType)
       .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
   }, { signal });
