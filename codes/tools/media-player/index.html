@@ -31,7 +31,7 @@
   "tool-fullscreen": true,
   "sidebar-swipe": false,
   "pc-recommended": false,
-  "components": ["tool-tabs", "icon-button"]
+  "components": ["tool-tabs", "icon-button", "tool-toolbar", "tool-select"]
 }
       </script>
       <article class="tool-container">
@@ -74,19 +74,19 @@
                     <input id="seek-bar" class="range-control seek-control" type="range" min="0" max="1000" value="0" aria-label="再生位置" disabled>
                     <span id="duration">0:00</span>
                   </div>
-                  <div class="control-row">
+                  <tool-toolbar class="control-row" aria-label="再生コントロール">
                     <icon-button type="button" class="icon-control" id="shuffle-button" aria-label="シャッフル" aria-pressed="false"><i data-lucide="shuffle"></i></icon-button>
                     <icon-button type="button" class="transport-button" id="previous-button" aria-label="前のファイル" disabled><i data-lucide="skip-back"></i></icon-button>
                     <icon-button type="button" class="play-button" id="play-button" aria-label="再生" disabled><i data-lucide="play"></i></icon-button>
                     <icon-button type="button" class="transport-button" id="next-button" aria-label="次のファイル" disabled><i data-lucide="skip-forward"></i></icon-button>
                     <icon-button type="button" class="icon-control" id="repeat-button" aria-label="リピート" aria-pressed="false"><i data-lucide="repeat-1"></i></icon-button>
-                  </div>
+                  </tool-toolbar>
                   <div class="extra-controls">
                     <label class="volume-control" for="volume-bar"><i data-lucide="volume-2"></i><input id="volume-bar" class="range-control" type="range" min="0" max="1" step="0.01" value="1"></label>
                     <label class="speed-control" for="speed-select">速度
-                      <select id="speed-select">
+                      <tool-select><select id="speed-select">
                         <option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="1.75">1.75x</option><option value="2">2.0x</option>
-                      </select>
+                      </select></tool-select>
                     </label>
                   </div>
                 </div>
