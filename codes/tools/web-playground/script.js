@@ -1,5 +1,6 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
 import { createModuleCompletionExtension } from "./module-completion.js";
+import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const STORAGE_KEY = "UsefulTools.WebPlayground.Project.v1";
@@ -180,7 +181,19 @@ const init = async () => {
   } catch (error) {
     console.warn("[web-playground] 保存データを読み込めませんでした。", error);
   }
-  const files = new Map(Object.entries(initialFiles).map(([name, file]) => [name, { ...file }]));
+  const fs = new VFS();
+  await fs.ready;
+  const files = new Map();
+  for (const [name, file] of Object.entries(initialFiles)) {
+    const normalized = `/${name}`;
+    await fs.writeTextFile(normalized, file.content);
+    files.set(name, { ...file });
+  }
+  let fsWriteQueue = Promise.resolve();
+  const writeVfsFile = (name, content) => {
+    fsWriteQueue = fsWriteQueue.then(() => fs.writeTextFile(`/${name}`, content));
+    return fsWriteQueue;
+  };
   const persist = () => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(files))); }
     catch (error) { console.warn("[web-playground] 自動保存に失敗しました。", error); }
@@ -232,6 +245,10 @@ const init = async () => {
   const saveCurrent = () => {
     if (!editor || !files.has(activeFile)) return;
     files.get(activeFile).content = editor.value;
+    writeVfsFile(activeFile, editor.value).catch(error => {
+      console.warn("[web-playground] VFSへの保存に失敗しました。", error);
+      setStatus("ファイルの保存に失敗しました", true);
+    });
     persist();
     dirty = true;
     statusMessage.textContent = "未実行の変更あり";
@@ -251,6 +268,10 @@ const init = async () => {
       next.value = file.content;
       next.addEventListener("input", () => {
         files.get(name).content = next.value;
+        writeVfsFile(name, next.value).catch(error => {
+          console.warn("[web-playground] VFSへの保存に失敗しました。", error);
+          setStatus("ファイルの保存に失敗しました", true);
+        });
         persist();
         dirty = true;
         statusMessage.textContent = "未実行の変更あり";
@@ -387,8 +408,13 @@ const init = async () => {
       const extension = name.split(".").pop().toLowerCase();
       const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
-      persist();
-      switchFile(name);
+      writeVfsFile(name, "").then(() => {
+        persist();
+        switchFile(name);
+      }).catch(error => {
+        files.delete(name);
+        setStatus("ファイルを作成できませんでした: " + error.message, true);
+      });
     }
   }, { signal });
 
