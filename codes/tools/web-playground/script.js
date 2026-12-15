@@ -235,6 +235,7 @@ const init = async () => {
   let parserTools = null;
   let runId = 0;
   let previewBlobUrls = [];
+  let imagePreviewUrl = null;
   let dirty = false;
   let previewNeedsVisibleRender = false;
 
@@ -395,11 +396,7 @@ const init = async () => {
         label.textContent = file.label;
         button.append(spacer, icon, label);
         button.addEventListener("click", () => {
-          if (files.get(file.name)?.binary) {
-            setStatus("このファイルはバイナリ形式のため、エディターでは開けません");
-            return;
-          }
-          switchFile(file.name);
+          switchFile(file.name).catch(error => setStatus("ファイルを開けませんでした: " + error.message, true));
         }, { signal });
         container.append(row);
       }
@@ -511,13 +508,53 @@ const init = async () => {
     statusMessage.textContent = "未保存の変更";
   };
   const switchFile = async name => {
-    if (!name || !files.has(name) || files.get(name).binary) return;
+    if (!name || !files.has(name)) return;
     saveCurrent();
     editorCleanup?.();
     editorCleanup = null;
+    editor = null;
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+      imagePreviewUrl = null;
+    }
     activeFile = name;
     const file = files.get(name);
     await fsWriteQueue;
+    if (file.binary) {
+      const extension = name.split(".").pop().toLowerCase();
+      const imageMimes = {
+        png: "image/png", apng: "image/apng", jpg: "image/jpeg", jpeg: "image/jpeg",
+        gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
+        svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff"
+      };
+      const mime = file.mime && file.mime.startsWith("image/") ? file.mime : imageMimes[extension];
+      if (!mime) {
+        host.replaceChildren();
+        activeName.textContent = name;
+        statusMessage.textContent = "バイナリファイル";
+        renderTabs();
+        setStatus("このファイル形式はエディターで表示できません");
+        return;
+      }
+      const bytes = await fs.readFile("/" + vfsPath(name));
+      imagePreviewUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      const viewer = document.createElement("div");
+      viewer.className = "file-image-preview";
+      const image = document.createElement("img");
+      image.src = imagePreviewUrl;
+      image.alt = name;
+      image.addEventListener("error", () => setStatus("画像を表示できませんでした", true), { once: true });
+      const caption = document.createElement("div");
+      caption.className = "file-image-preview-caption";
+      caption.textContent = name;
+      viewer.append(image, caption);
+      host.replaceChildren(viewer);
+      activeName.textContent = name;
+      statusMessage.textContent = "画像プレビュー";
+      renderTabs();
+      setStatus("画像をプレビューしています");
+      return;
+    }
     file.content = await readVfsFile(name);
     let next = editorInstances.get(name);
     if (!next) {
@@ -1262,6 +1299,8 @@ const init = async () => {
     frame.srcdoc = "";
     previewBlobUrls.forEach(url => URL.revokeObjectURL(url));
     previewBlobUrls = [];
+    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+    imagePreviewUrl = null;
     editor = null;
     fsWriteQueue.finally(() => fs.close()).catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
   };
