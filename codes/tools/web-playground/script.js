@@ -219,6 +219,8 @@ const init = async () => {
   const statusMessage = $("#editor-status-message", root);
   const frame = $("#playground-preview", root);
   const consoleOutput = $("#console-output", root);
+  const consolePane = $(".console-pane", root);
+  const toggleConsoleButton = $("#toggle-console", root);
   let activeFile = "index.html";
   let editor = null;
   const editorInstances = new Map();
@@ -648,6 +650,11 @@ const init = async () => {
     if (button.id === "run-project") { setView("preview", false); run(); }
     if (button.id === "refresh-preview") run();
     if (button.id === "clear-console") consoleOutput.replaceChildren();
+    if (button.id === "toggle-console") {
+      const collapsed = consolePane.classList.toggle("is-collapsed");
+      toggleConsoleButton.setAttribute("aria-expanded", String(!collapsed));
+      toggleConsoleButton.textContent = collapsed ? "開く" : "閉じる";
+    }
     if (button.id === "upload-files") { uploadInput.click(); return; }
     if (button.id === "add-file") {
       const name = prompt("ファイルパスを入力してください（例: src/helper.js）");
