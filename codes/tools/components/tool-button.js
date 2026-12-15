@@ -48,6 +48,22 @@ class ToolButton extends HTMLElement {
             background: var(--surface);
             color: var(--text-primary);
           }
+          :host([variant="subtle"]) button {
+            min-height: 0;
+            padding: .45rem .55rem;
+            border: 0;
+            border-radius: var(--radius-sm, 6px);
+            background: transparent;
+            color: var(--text-tertiary);
+            font-size: .8rem;
+            font-weight: 500;
+            box-shadow: none;
+          }
+          :host([variant="subtle"]) button:hover:not(:disabled) {
+            border-color: transparent;
+            background: var(--surface-hover);
+            color: var(--accent-strong);
+          }
           button:hover:not(:disabled) {
             border-color: var(--border-strong, var(--border-color));
             background: var(--surface-muted);
