@@ -437,6 +437,11 @@ const init = async () => {
     saveCurrent();
     await fsWriteQueue;
     saveProjectState();
+    editorCleanup?.();
+    editorCleanup = null;
+    editor = null;
+    editorInstances.clear();
+    host.replaceChildren();
     activeRoot = name;
     const next = projects.get(name);
     files.clear();
