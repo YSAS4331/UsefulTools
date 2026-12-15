@@ -226,13 +226,14 @@ const init = async () => {
   let parserTools = null;
   let runId = 0;
   let dirty = false;
+  let previewNeedsVisibleRender = false;
 
   const setStatus = (message, error = false) => {
     status.textContent = message;
     if (error) status.setAttribute("state", "error");
     else status.removeAttribute("state");
   };
-  const setView = view => {
+  const setView = (view, renderPreview = true) => {
     root.querySelectorAll(".view-tab").forEach(button => {
       const active = button.dataset.view === view;
       button.classList.toggle("is-active", active);
@@ -241,6 +242,10 @@ const init = async () => {
     root.querySelectorAll("[data-panel]").forEach(panel => {
       panel.hidden = panel.dataset.panel !== view;
     });
+    if (view === "preview" && previewNeedsVisibleRender) {
+      previewNeedsVisibleRender = false;
+      if (renderPreview) run();
+    }
   };
   const log = (level, values) => {
     const line = document.createElement("div");
@@ -542,6 +547,9 @@ const init = async () => {
       setStatus("実行中…");
       frame.addEventListener("load", () => {
         if (id !== runId) return;
+        if (frame.closest('[data-panel="preview"]')?.hidden) {
+          previewNeedsVisibleRender = true;
+        }
         if (!runtime.parseErrors.length) setStatus("実行しました");
       }, { once: true });
       frame.srcdoc = documentText;
@@ -625,7 +633,7 @@ const init = async () => {
     const button = event.target.closest("button");
     if (!button) return;
     if (button.classList.contains("view-tab")) { setView(button.dataset.view); return; }
-    if (button.id === "run-project") { run(); setView("preview"); }
+    if (button.id === "run-project") { setView("preview", false); run(); }
     if (button.id === "refresh-preview") run();
     if (button.id === "clear-console") consoleOutput.replaceChildren();
     if (button.id === "upload-files") { uploadInput.click(); return; }
