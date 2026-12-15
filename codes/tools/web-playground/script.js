@@ -858,7 +858,7 @@ const init = async () => {
           for (const entry of entries) {
             if (entry.dir) {
               const folder = entry.name.replace(/\\/g, "/").replace(/\/$/, "");
-              if (!folder || folder.startsWith("/") || folder.split("/").some(part => !part || part === "." || part === "..")) {
+              if (!isValidProjectPath(folder)) {
                 skipped.push(entry.name);
                 continue;
               }
