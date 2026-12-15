@@ -746,6 +746,23 @@ class Side extends HTMLElement {
     }
   }
 
+  isInsideHorizontalScrollArea(target) {
+    let element = target instanceof Element ? target : target?.parentElement;
+
+    while (element && element !== document.documentElement) {
+      const style = getComputedStyle(element);
+      const allowsHorizontalScroll = /^(auto|scroll|overlay)$/.test(style.overflowX);
+
+      if (allowsHorizontalScroll && element.scrollWidth > element.clientWidth + 1) {
+        return true;
+      }
+
+      element = element.parentElement;
+    }
+
+    return false;
+  }
+
   onTouchStart(e) {
     if (
       this.getAttribute('data-sidebar-swipe') === 'false' ||
@@ -759,10 +776,11 @@ class Side extends HTMLElement {
     this.isOpen = this.classList.contains('open');
 
     const canOpen = !this.isOpen &&
-      touch.clientX <= window.innerWidth * 0.3;
+      touch.clientX <= window.innerWidth * 0.3 &&
+      !this.isInsideHorizontalScrollArea(e.target);
 
-    const canClose = this.isOpen &&
-      touch.clientX <= this.width;
+    // Closing can start anywhere, including inside horizontally scrollable areas.
+    const canClose = this.isOpen;
 
     if (!canOpen && !canClose) return;
 
