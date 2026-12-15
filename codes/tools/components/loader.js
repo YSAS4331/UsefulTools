@@ -9,7 +9,8 @@ const COMPONENTS = Object.freeze({
   "tool-tabs": "/tools/components/tool-tabs.js",
   "tool-toolbar": "/tools/components/tool-toolbar.js",
   "tool-overlay": "/tools/components/tool-overlay.js",
-  "tool-status": "/tools/components/tool-status.js"
+  "tool-status": "/tools/components/tool-status.js",
+  "tool-tooltip": "/tools/components/tool-tooltip.js"
 });
 
 const moduleCache = new Map();
