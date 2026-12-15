@@ -44,23 +44,28 @@
           </div>
         </header>
         <div id="tool" class="web-playground">
-          <div class="playground-toolbar">
+          <div class="playground-topbar">
             <div class="playground-project-label"><span class="project-dot"></span>Untitled project</div>
+            <div class="playground-view-tabs" role="tablist" aria-label="表示切り替え">
+              <button type="button" class="view-tab is-active" data-view="workspace" role="tab" aria-selected="true"><i data-lucide="code-2"></i>Workspace</button>
+              <button type="button" class="view-tab" data-view="preview" role="tab" aria-selected="false"><i data-lucide="play"></i>実行結果</button>
+            </div>
             <tool-toolbar class="playground-actions">
-              <button type="button" id="add-folder"><i data-lucide="folder-plus"></i>フォルダ追加</button>
-              <button type="button" id="add-file"><i data-lucide="file-plus-2"></i>ファイル追加</button>
+              <button type="button" id="add-folder"><i data-lucide="folder-plus"></i>フォルダ</button>
+              <button type="button" id="add-file"><i data-lucide="file-plus-2"></i>ファイル</button>
               <button type="button" id="run-project" class="primary tool-button-primary"><i data-lucide="play"></i>実行</button>
             </tool-toolbar>
           </div>
           <div class="playground-workspace">
-            <section class="editor-pane" aria-label="コードエディター">
-              <div class="file-tabs" id="file-tabs" role="tablist"></div>
-              <div class="editor-host" id="editor-host">
-                <div class="editor-loading">Editor2を読み込んでいます…</div>
-              </div>
+            <aside class="project-sidebar" aria-label="プロジェクトファイル">
+              <div class="sidebar-heading"><span><i data-lucide="folder-tree"></i>Explorer</span></div>
+              <div class="file-tabs" id="file-tabs" role="tree"></div>
+            </aside>
+            <section class="editor-pane workspace-view" data-panel="workspace" aria-label="コードエディター">
+              <div class="editor-host" id="editor-host"><div class="editor-loading">Editor2を読み込んでいます…</div></div>
               <div class="editor-status"><span id="active-file-name">index.html</span><span id="editor-status-message">変更はこのブラウザに自動保存されます</span></div>
             </section>
-            <section class="preview-pane" aria-label="プレビュー">
+            <section class="preview-pane preview-view" data-panel="preview" aria-label="実行結果" hidden>
               <div class="pane-heading">
                 <span><i data-lucide="monitor"></i>プレビュー</span>
                 <button type="button" id="refresh-preview" title="再実行" aria-label="再実行"><i data-lucide="refresh-cw"></i></button>
