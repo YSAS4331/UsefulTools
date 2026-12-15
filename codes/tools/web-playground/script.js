@@ -344,7 +344,13 @@ const init = async () => {
         };
         addAction("名前を変更", "rename", "pencil");
         addAction("パスをコピー", "copy", "copy");
-        if (type === "file") addAction("ダウンロード", "download", "download");
+        if (type === "file") {
+          const metadata = files.get(path);
+          if (metadata?.mime?.startsWith("image/") || /\.(?:png|apng|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)$/i.test(path)) {
+            addAction("Image Editorで編集", "edit-image", "image");
+          }
+          addAction("ダウンロード", "download", "download");
+        }
         addAction("削除", "delete", "trash-2");
         row.append(menu);
         menuButton.setAttribute("aria-expanded", "true");
@@ -457,6 +463,76 @@ const init = async () => {
   const saveProjectState = () => {
     projects.set(activeRoot, { files: new Map(files), folders: new Set(folderPaths) });
   };
+  const captureWorkspaceState = async () => {
+    saveCurrent();
+    await fsWriteQueue;
+    saveProjectState();
+    const roots = [];
+    for (const [rootName, project] of projects) {
+      const savedFiles = [];
+      for (const [name, metadata] of project.files) {
+        const fullPath = [rootName, name].filter(Boolean).join("/");
+        const copy = { ...metadata };
+        const data = metadata.binary
+          ? new Uint8Array(await fs.readFile("/" + fullPath))
+          : await fs.readTextFile("/" + fullPath);
+        if (!metadata.binary) copy.content = data;
+        savedFiles.push({ name, metadata: copy, data });
+      }
+      roots.push({ name: rootName, folders: [...project.folders], files: savedFiles });
+    }
+    return { activeRoot, activeFile, roots };
+  };
+  const restoreWorkspaceState = async state => {
+    if (!state?.roots?.length) return false;
+    projects.clear();
+    for (const project of state.roots) {
+      const rootName = project.name || "";
+      if (rootName && !(await fs.exists("/" + rootName))) await fs.mkdir("/" + rootName);
+      const savedFiles = new Map();
+      const savedFolders = new Set(project.folders || []);
+      for (const folder of savedFolders) {
+        let current = rootName ? "/" + rootName : "";
+        for (const part of folder.split("/").filter(Boolean)) {
+          current += "/" + part;
+          if (!(await fs.exists(current))) await fs.mkdir(current);
+        }
+      }
+      for (const file of project.files || []) {
+        const metadata = { ...file.metadata };
+        const fullPath = [rootName, file.name].filter(Boolean).join("/");
+        const parent = fullPath.includes("/") ? fullPath.slice(0, fullPath.lastIndexOf("/")) : "";
+        if (parent) {
+          let current = "";
+          for (const part of parent.split("/")) {
+            current += "/" + part;
+            if (!(await fs.exists(current))) await fs.mkdir(current);
+          }
+        }
+        if (metadata.binary) await fs.writeFile("/" + fullPath, new Uint8Array(file.data));
+        else {
+          metadata.content = String(file.data ?? "");
+          await fs.writeTextFile("/" + fullPath, metadata.content);
+        }
+        savedFiles.set(file.name, metadata);
+      }
+      projects.set(rootName, { files: savedFiles, folders: savedFolders });
+    }
+    activeRoot = projects.has(state.activeRoot) ? state.activeRoot : "";
+    const activeProject = projects.get(activeRoot) || projects.get("");
+    files.clear();
+    folderPaths.clear();
+    for (const [name, metadata] of activeProject?.files || []) files.set(name, { ...metadata });
+    for (const folder of activeProject?.folders || []) folderPaths.add(folder);
+    activeFile = files.has(state.activeFile) ? state.activeFile
+      : [...files].find(([, metadata]) => !metadata.binary)?.[0] || "";
+    return true;
+  };
+  const storage = window.spaRouter?.commonStorage;
+  const pendingImageResult = storage?.get("imageEditor:result") || null;
+  if (pendingImageResult?.playgroundState) {
+    await restoreWorkspaceState(pendingImageResult.playgroundState);
+  }
   const refreshProjectSelect = () => {
     if (!projectSelect) return;
     projectSelect.replaceChildren();
@@ -1103,6 +1179,43 @@ const init = async () => {
           .catch(error => setStatus("コピーできませんでした: " + error.message, true));
       } else if (action === "delete") {
         deleteTreeItem(itemPath, itemType).catch(error => setStatus("削除できませんでした: " + error.message, true));
+      } else if (action === "edit-image" && itemType === "file") {
+        (async () => {
+          const metadata = files.get(itemPath);
+          if (!metadata) throw new Error("ファイルが見つかりません");
+          const extension = itemPath.split(".").pop().toLowerCase();
+          const mimeTypes = {
+            png: "image/png", apng: "image/apng", jpg: "image/jpeg", jpeg: "image/jpeg",
+            gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
+            svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff"
+          };
+          const mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
+          let source;
+          let svgSource = null;
+          if (extension === "svg" && !metadata.binary) {
+            svgSource = await readVfsFile(itemPath);
+            source = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgSource);
+          } else {
+            const bytes = await fs.readFile("/" + vfsPath(itemPath));
+            const blob = new Blob([bytes], { type: mime });
+            source = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+          }
+          const playgroundState = await captureWorkspaceState();
+          storage?.set("imageEditor:handoff", {
+            source,
+            svgSource,
+            fileName: itemPath.split("/").pop(),
+            target: { type: "web-playground", root: activeRoot, path: itemPath },
+            returnTo: "/tools/web-playground/",
+            playgroundState
+          });
+          window.spaRouter?.navigate("/tools/image-editor/");
+        })().catch(error => setStatus("Image Editorを開けませんでした: " + error.message, true));
       } else if (action === "download" && itemType === "file") {
         (async () => {
           const metadata = files.get(itemPath);
@@ -1359,6 +1472,38 @@ const init = async () => {
   renderTabs();
   refreshProjectSelect();
   saveProjectState();
+  if (pendingImageResult?.target?.type === "web-playground") {
+    try {
+      const target = pendingImageResult.target;
+      if (target.root !== activeRoot && projects.has(target.root)) await switchProjectRoot(target.root);
+      const sourceName = target.path || "image";
+      const extension = sourceName.split(".").pop().toLowerCase();
+      const isSvg = extension === "svg" && typeof pendingImageResult.svg === "string";
+      const suffix = isSvg ? ".svg" : ".png";
+      const stem = sourceName.replace(/\.[^.]+$/, "");
+      const directory = stem.includes("/") ? stem.slice(0, stem.lastIndexOf("/") + 1) : "";
+      const base = stem.split("/").pop() + "-edited";
+      let outputName = directory + base + suffix;
+      let index = 2;
+      while (files.has(outputName) || folderPaths.has(outputName)) outputName = directory + base + "-" + index++ + suffix;
+      const bytes = isSvg
+        ? new TextEncoder().encode(pendingImageResult.svg)
+        : Uint8Array.from(atob(String(pendingImageResult.dataUrl).split(",")[1] || ""), char => char.charCodeAt(0));
+      const mime = isSvg ? "image/svg+xml" : "image/png";
+      if (await storeUploadedFile(outputName, bytes, mime, false)) {
+        saveProjectState();
+        renderTabs();
+        refreshProjectSelect();
+        await switchFile(outputName);
+        setStatus("編集結果を「" + outputName + "」として保存しました");
+      } else {
+        setStatus("編集結果を保存できませんでした", true);
+      }
+    } catch (error) {
+      setStatus("編集結果の取り込みに失敗しました: " + error.message, true);
+    }
+    storage?.delete("imageEditor:result");
+  }
   run();
 };
 
