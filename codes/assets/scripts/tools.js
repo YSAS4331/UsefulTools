@@ -176,13 +176,12 @@ createUI.pcRecommended = (heading, storage) => {
 
   const badge = c("button");
   badge.type = "button";
-  badge.className = "pc-recommended-badge";
-  badge.setAttribute("aria-label", "PCでの使用を想定したツールです");
+  badge.className = "pc-recommended-badge nostyle";
+  badge.setAttribute("aria-label", "PCでの使用を想定しています");
   badge.setAttribute("aria-expanded", "false");
   badge.setAttribute("aria-describedby", "pc-recommended-tooltip");
   badge.innerHTML = `
     <i data-lucide="monitor" aria-hidden="true"></i>
-    <span class="pc-recommended-label">PC推奨</span>
     <span id="pc-recommended-tooltip" class="pc-recommended-tooltip" role="tooltip">
       PCでの使用を想定しています。
     </span>
