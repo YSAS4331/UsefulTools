@@ -290,6 +290,7 @@ const init = async () => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "file-tree-item file-tree-folder";
+        button.setAttribute("role", "treeitem");
         const expanded = expandedFolders.has(child.path);
         button.setAttribute("aria-expanded", String(expanded));
         button.title = child.path;
@@ -308,6 +309,7 @@ const init = async () => {
         if (expanded) {
           const children = document.createElement("div");
           children.className = "file-tree-children";
+          children.setAttribute("role", "group");
           renderNode(child, children);
           item.append(children);
         }
