@@ -1736,7 +1736,20 @@ const init = () => {
   })();
 
   const isDirty = () => cleanSnapshot !== null && JSON.stringify(snapshot()) !== cleanSnapshot;
-  const beforeNavigate = () => !isDirty() || window.confirm("編集内容が保存されていません。このページを離れますか？");
+  const beforeNavigate = () => {
+    if (!isDirty()) return true;
+    const overlay = $id("unsaved-changes-overlay");
+    return new Promise(resolve => {
+      const handleClose = event => {
+        overlay.removeEventListener("close", handleClose);
+        resolve(event.detail?.reason === "confirm");
+      };
+      overlay.addEventListener("close", handleClose);
+      overlay.open();
+    });
+  };
+  $id("leave-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close("confirm"));
+  $id("stay-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close());
   unregisterBeforeEach = window.spaRouter?.beforeEach(beforeNavigate, location.pathname) || null;
   const beforeUnload = event => {
     if (!isDirty()) return;
