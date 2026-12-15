@@ -202,7 +202,8 @@ const init = async () => {
 
   const setStatus = (message, error = false) => {
     status.textContent = message;
-    status.classList.toggle("is-error", error);
+    if (error) status.setAttribute("state", "error");
+    else status.removeAttribute("state");
   };
   const log = (level, values) => {
     const line = document.createElement("div");
