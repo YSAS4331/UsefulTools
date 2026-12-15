@@ -31,7 +31,7 @@
   "tool-fullscreen": true,
   "sidebar-swipe": false,
   "pc-recommended": true,
-  "components": ["tool-tooltip", "tool-status"]
+  "components": ["tool-tooltip", "tool-status", "tool-toolbar"]
 }
       </script>
       <article class="tool-container">
@@ -46,10 +46,10 @@
         <div id="tool" class="web-playground">
           <div class="playground-toolbar">
             <div class="playground-project-label"><span class="project-dot"></span>Untitled project</div>
-            <div class="playground-actions">
+            <tool-toolbar class="playground-actions">
               <button type="button" id="add-file"><i data-lucide="file-plus-2"></i>ファイル追加</button>
               <button type="button" id="run-project" class="primary tool-button-primary"><i data-lucide="play"></i>実行</button>
-            </div>
+            </tool-toolbar>
           </div>
           <div class="playground-workspace">
             <section class="editor-pane" aria-label="コードエディター">
