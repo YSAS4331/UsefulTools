@@ -1677,7 +1677,14 @@ const init = () => {
   },{signal});
   $id("editor-apply").addEventListener("click",()=>{
     if(!handoff?.returnTo || !storage) return;
-    storage.set("imageEditor:result",{target:handoff.target || "image-editor",dataUrl:exportPng(),document:snapshot(),createdAt:Date.now()});
+    storage.set("imageEditor:result",{
+      target: handoff.target || "image-editor",
+      dataUrl: exportPng(),
+      svg: exportSvg(),
+      document: snapshot(),
+      playgroundState: handoff.playgroundState || null,
+      createdAt: Date.now()
+    });
     storage.delete("imageEditor:handoff");
     const returnTo=handoff.returnTo;
     handoff=null;
@@ -1716,12 +1723,19 @@ const init = () => {
     if(handoff){
       $id("canvas-size-controls").hidden = true;
       $id("editor-apply").hidden=!handoff.returnTo;
+      if (handoff.target?.type === "web-playground") {
+        $id("editor-apply").innerHTML = '<i data-lucide="check"></i> Playgroundに保存';
+      }
       if(handoff.document) await loadDocument(handoff.document);
-      else if(handoff.source){
+      else if (handoff.svgSource) {
+        try {
+          await importSvgFile(new File([handoff.svgSource], handoff.fileName || "image.svg", { type: "image/svg+xml" }));
+        } catch { setStatus("連携元のSVGを読み込めませんでした"); }
+      } else if(handoff.source){
         try {
           const image=await getImage(handoff.source);
           const scale=Math.min(1100/image.width,650/image.height,1);
-          addItem({type:"image",name:"元画像",src:handoff.source,image,x:(W-image.width*scale)/2,y:(H-image.height*scale)/2,width:image.width*scale,height:image.height*scale});
+          addItem({type:"image",name:handoff.fileName || "元画像",src:handoff.source,image,x:(W-image.width*scale)/2,y:(H-image.height*scale)/2,width:image.width*scale,height:image.height*scale});
         } catch { setStatus("連携元の画像を読み込めませんでした"); }
       }
     } else {
