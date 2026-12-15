@@ -5,7 +5,6 @@ const COMPONENTS = Object.freeze({
   "tool-select": "/tools/components/tool-select.js",
   "tool-textarea": "/tools/components/tool-textarea.js",
   "tool-panel": "/tools/components/tool-panel.js",
-  "tool-tab": "/tools/components/tool-tab.js",
   "tool-tabs": "/tools/components/tool-tabs.js",
   "tool-toolbar": "/tools/components/tool-toolbar.js",
   "tool-overlay": "/tools/components/tool-overlay.js",
