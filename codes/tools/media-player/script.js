@@ -406,14 +406,15 @@ const init = () => {
   listen(volume,"input",()=>{audio.volume=Number(volume.value);video.volume=Number(volume.value);engine.volume=Number(volume.value);});
   listen(speed,"change",()=>{audio.playbackRate=Number(speed.value);video.playbackRate=Number(speed.value);engine.playbackRate=Number(speed.value);});
   listen($("#clear-queue-button",root),"click",()=>{for(const id of [...entries.keys()])removeEntry(id);});
+  const tablist=$(".view-navigation",root);
   const switchView=view=>{
     root.dataset.view=view;
-    root.querySelectorAll(".content-tab[data-content-tab]").forEach(item=>{const active=item.dataset.contentTab===view;item.classList.toggle("is-active",active);item.setAttribute("aria-selected",String(active));});
+    root.querySelectorAll(".content-tab[data-content-tab]").forEach(item=>{const active=item.dataset.contentTab===view;item.classList.toggle("is-active",active);item.setAttribute("aria-selected",String(active));item.tabIndex=active?0:-1;});
     root.querySelectorAll(".content-panel").forEach(panel=>panel.hidden=panel.dataset.contentPanel!==view);
     if(view==="lyrics"){activeLyricIndex=-1;updateLyrics();}
     if(view==="info")updateTrack();
   };
-  for(const tab of root.querySelectorAll(".content-tab[data-content-tab]"))listen(tab,"click",()=>switchView(tab.dataset.contentTab));
+  listen(tablist,"change",event=>{const view=event.detail?.value;if(view)switchView(view);});
   listen(artworkLyrics,"click",()=>switchView("lyrics"));
   listen(artworkLyrics,"keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();switchView("lyrics");}});
   listen(miniPlay,"click",event=>{event.stopPropagation();isPlaying()?pauseAll():play();});
