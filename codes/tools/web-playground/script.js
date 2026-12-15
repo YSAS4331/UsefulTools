@@ -341,6 +341,7 @@ const init = async () => {
         addAction("名前を変更", "rename", "pencil");
         addAction("パスをコピー", "copy", "copy");
         if (type === "file") addAction("ダウンロード", "download", "download");
+        addAction("削除", "delete", "trash-2");
         row.append(menu);
         menuButton.setAttribute("aria-expanded", "true");
         const storage = window.spaRouter?.commonStorage;
@@ -1013,6 +1014,8 @@ const init = async () => {
         navigator.clipboard.writeText(itemPath)
           .then(() => setStatus("パスをコピーしました"))
           .catch(error => setStatus("コピーできませんでした: " + error.message, true));
+      } else if (action === "delete") {
+        deleteTreeItem(itemPath, itemType).catch(error => setStatus("削除できませんでした: " + error.message, true));
       } else if (action === "download" && itemType === "file") {
         (async () => {
           const metadata = files.get(itemPath);
@@ -1114,6 +1117,43 @@ const init = async () => {
     } else renderTabs();
     saveProjectState();
     setStatus("名前を変更しました");
+  };
+  const deleteTreeItem = async (source, type) => {
+    const label = source.split("/").pop();
+    const confirmed = confirm(type === "folder"
+      ? `フォルダ「${label}」と中身をすべて削除しますか？`
+      : `ファイル「${label}」を削除しますか？`);
+    if (!confirmed) return;
+    await fsWriteQueue;
+    await fs.delete("/" + vfsPath(source), { recursive: type === "folder" });
+    const prefix = source + "/";
+    const removedFiles = [...files.keys()].filter(path => type === "file" ? path === source : path.startsWith(prefix));
+    for (const path of removedFiles) {
+      files.delete(path);
+      editorInstances.delete(path);
+    }
+    for (const path of [...folderPaths]) {
+      if (type === "folder" && (path === source || path.startsWith(prefix))) folderPaths.delete(path);
+    }
+    for (const path of [...expandedFolders]) {
+      if (path === source || path.startsWith(prefix)) expandedFolders.delete(path);
+    }
+    if (activeFile === source || (type === "folder" && activeFile.startsWith(prefix))) {
+      editorCleanup?.();
+      editorCleanup = null;
+      editor = null;
+      host.replaceChildren();
+      activeFile = [...files].find(([, metadata]) => !metadata.binary)?.[0] || "";
+      if (activeFile) await switchFile(activeFile);
+      else {
+        activeName.textContent = "No editable files";
+        renderTabs();
+      }
+    } else {
+      renderTabs();
+    }
+    saveProjectState();
+    setStatus(type === "folder" ? "フォルダを削除しました" : "ファイルを削除しました");
   };
   tabs.addEventListener("contextmenu", event => {
     const item = event.target.closest("[data-tree-path]");
