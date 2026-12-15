@@ -261,6 +261,10 @@ const init = async () => {
     consoleOutput.scrollTop = consoleOutput.scrollHeight;
   };
   const expandedFolders = new Set([""]);
+  const expandFolderPath = path => {
+    let current = "";
+    for (const part of path.split("/").filter(Boolean)) { current = current ? current + "/" + part : part; expandedFolders.add(current); }
+  };
   const renderTabs = () => {
     tabs.replaceChildren();
     const tree = { folders: new Map(), files: [], path: "" };
@@ -481,7 +485,7 @@ const init = async () => {
       writeVfsFile(name, "").then(() => {
         persist();
         const parent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
-        if (parent) expandedFolders.add(parent);
+        if (parent) expandFolderPath(parent);
         switchFile(name);
       }).catch(error => { files.delete(name); setStatus("ファイルを作成できませんでした: " + error.message, true); });
     }
@@ -490,7 +494,7 @@ const init = async () => {
       if (!path) return;
       if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
       fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
-      fsWriteQueue.then(() => { expandedFolders.add(path); persist(); renderTabs(); setStatus("フォルダを作成しました"); })
+      fsWriteQueue.then(() => { expandFolderPath(path); persist(); renderTabs(); setStatus("フォルダを作成しました"); })
         .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
     }
   }, { signal });
