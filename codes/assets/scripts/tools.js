@@ -172,48 +172,25 @@ const initFavorites = async (button, storage, token) => {
 };
 
 createUI.pcRecommended = (heading, storage) => {
-  if (!heading || $(".pc-recommended-badge", heading)) return null;
+  if (!heading || $(".pc-recommended-badge", heading)) return;
 
-  const badge = c("button");
-  badge.type = "button";
-  badge.className = "pc-recommended-badge nostyle";
+  const tooltip = c("tool-tooltip");
+  tooltip.className = "pc-recommended-tooltip";
+  tooltip.setAttribute("text", "PCでの使用を想定しています。");
+
+  const badge = c("span");
+  badge.className = "pc-recommended-badge";
   badge.setAttribute("aria-label", "PCでの使用を想定しています");
-  badge.setAttribute("aria-expanded", "false");
-  badge.setAttribute("aria-describedby", "pc-recommended-tooltip");
-  badge.innerHTML = `
-    <i data-lucide="monitor" aria-hidden="true"></i>
-    <span id="pc-recommended-tooltip" class="pc-recommended-tooltip" role="tooltip">
-      PCでの使用を想定しています。
-    </span>
-  `;
-  heading.appendChild(badge);
+  badge.innerHTML = '<i data-lucide="monitor" aria-hidden="true"></i>';
+
+  tooltip.appendChild(badge);
+  heading.appendChild(tooltip);
 
   const create = storage?.get("createIcons");
   const icons = storage?.get("lucideIcons");
   if (create && icons) create({ icons, root: badge });
-
-  const close = () => badge.setAttribute("aria-expanded", "false");
-  const onDocumentClick = (event) => {
-    if (!badge.contains(event.target)) close();
-  };
-  const onKeydown = (event) => {
-    if (event.key === "Escape") {
-      close();
-      badge.blur();
-    }
-  };
-
-  badge.addEventListener("click", () => {
-    badge.setAttribute("aria-expanded", String(badge.getAttribute("aria-expanded") !== "true"));
-  });
-  document.addEventListener("click", onDocumentClick);
-  document.addEventListener("keydown", onKeydown);
-
-  return () => {
-    document.removeEventListener("click", onDocumentClick);
-    document.removeEventListener("keydown", onKeydown);
-  };
 };
+
 const init = async () => {
   activeCleanup?.();
   activeCleanup = null;
