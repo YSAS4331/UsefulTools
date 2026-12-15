@@ -1,3 +1,5 @@
+import { loadToolComponents } from "/tools/components/loader.js";
+
 const $ = (s, r = document) => r.querySelector(s);
 const c = (el) => document.createElement(el);
 
@@ -169,10 +171,28 @@ const initFavorites = async (button, storage, token) => {
   }
 };
 
-const init = () => {
+const init = async () => {
   activeCleanup?.();
   activeCleanup = null;
   const token = ++lifecycle;
+
+  const setting = $("#tool-settings, #page-settings");
+  let settings = {};
+  if (setting) {
+    try {
+      settings = JSON.parse(setting.textContent);
+    } catch (error) {
+      console.warn("ページ設定の読み込みに失敗しました。", error);
+    }
+  }
+
+  try {
+    await loadToolComponents(settings.components ?? []);
+  } catch (error) {
+    console.error("[tools] ツールコンポーネントの読み込みに失敗しました。", error);
+  }
+
+  if (token !== lifecycle) return;
 
   const buttons = $(".tool-buttons");
   if (!buttons) return;
@@ -221,22 +241,12 @@ const init = () => {
     });
   }
 
-  const setting = $("#tool-settings, #page-settings");
   const sidebar = $("app-sidebar");
-  let sidebarSwipe = true;
+  const sidebarSwipe = settings["sidebar-swipe"] !== false;
 
-  if (setting) {
-    try {
-      const json = JSON.parse(setting.textContent);
-      sidebarSwipe = json["sidebar-swipe"] !== false;
-
-      if (json["tool-fullscreen"]) {
-        const cleanup = createUI.fullscreen(buttons);
-        if (cleanup) cleanups.push(cleanup);
-      }
-    } catch (error) {
-      console.warn("ページ設定の読み込みに失敗しました。", error);
-    }
+  if (settings["tool-fullscreen"]) {
+    const cleanup = createUI.fullscreen(buttons);
+    if (cleanup) cleanups.push(cleanup);
   }
 
   sidebar?.setAttribute("data-sidebar-swipe", String(sidebarSwipe));
