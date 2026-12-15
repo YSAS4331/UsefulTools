@@ -140,3 +140,35 @@
   overflow-wrap:anywhere;
   text-align:center;
 }
+
+.svg-view-tabs {
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:.35em;
+  min-height:2.5em;
+  padding:.35em .65em;
+  border-bottom:1px solid var(--border-subtle);
+}
+.svg-view-tabs[hidden] { display:none; }
+.svg-view-tab {
+  min-height:1.9em;
+  padding:.25em .7em;
+  border:0;
+  border-radius:var(--radius-sm);
+  background:transparent;
+  color:var(--text-secondary);
+  cursor:pointer;
+}
+.svg-view-tab.is-active {
+  background:var(--surface-hover);
+  color:var(--text-primary);
+}
+.svg-inline-preview {
+  min-height:0;
+  flex:1 1 auto;
+}
+.svg-inline-preview img {
+  max-width:100%;
+  max-height:100%;
+}
