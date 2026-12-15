@@ -240,18 +240,47 @@ const init = async () => {
     consoleOutput.append(line);
     consoleOutput.scrollTop = consoleOutput.scrollHeight;
   };
+  const expandedFolders = new Set([""]);
   const renderTabs = () => {
     tabs.replaceChildren();
+    const tree = { folders: new Map(), files: [], path: "" };
     for (const name of files.keys()) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "file-tab";
-      button.setAttribute("role", "tab");
-      button.setAttribute("aria-selected", String(name === activeFile));
-      button.textContent = name;
-      button.addEventListener("click", () => { switchFile(name); }, { signal });
-      tabs.append(button);
+      const parts = name.split("/");
+      let node = tree;
+      for (const part of parts.slice(0, -1)) {
+        if (!node.folders.has(part)) node.folders.set(part, { folders: new Map(), files: [], path: node.path ? node.path + "/" + part : part });
+        node = node.folders.get(part);
+      }
+      node.files.push({ name, label: parts[parts.length - 1] });
     }
+    const renderNode = (node, depth = 0) => {
+      for (const [folder, child] of [...node.folders].sort(([a], [b]) => a.localeCompare(b))) {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "file-tree-item file-tree-folder";
+        button.style.paddingLeft = (depth * 14 + 8) + "px";
+        button.setAttribute("aria-expanded", String(expandedFolders.has(child.path)));
+        const icon = document.createElement("i"); icon.setAttribute("data-lucide", expandedFolders.has(child.path) ? "chevron-down" : "chevron-right");
+        const folderIcon = document.createElement("i"); folderIcon.setAttribute("data-lucide", "folder");
+        const label = document.createElement("span"); label.textContent = folder;
+        button.append(icon, folderIcon, label);
+        button.addEventListener("click", () => { expandedFolders.has(child.path) ? expandedFolders.delete(child.path) : expandedFolders.add(child.path); renderTabs(); }, { signal });
+        tabs.append(button);
+        if (expandedFolders.has(child.path)) renderNode(child, depth + 1);
+      }
+      for (const file of node.files.sort((a, b) => a.label.localeCompare(b.label))) {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "file-tree-item file-tree-file";
+        button.style.paddingLeft = (depth * 14 + 26) + "px";
+        button.setAttribute("role", "tab"); button.setAttribute("aria-selected", String(file.name === activeFile));
+        const icon = document.createElement("i"); icon.setAttribute("data-lucide", file.label.endsWith(".html") ? "file-code" : file.label.endsWith(".css") ? "file-code-2" : "file");
+        const label = document.createElement("span"); label.textContent = file.label;
+        button.append(icon, label); button.title = file.name;
+        button.addEventListener("click", () => { switchFile(file.name); }, { signal });
+        tabs.append(button);
+      }
+    };
+    renderNode(tree);
+    window.lucide?.createIcons?.();
   };
   const saveCurrent = () => {
     if (!editor || !files.has(activeFile)) return;
