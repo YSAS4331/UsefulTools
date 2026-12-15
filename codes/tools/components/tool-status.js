@@ -29,7 +29,7 @@ class ToolStatus extends HTMLElement {
         :host(:not([state])) .dot { display: none; }
       </style>
       <span class="dot" aria-hidden="true"></span>
-      <span part="message"><slot></slot></span>
+      <span class="message" part="message"><slot></slot></span>
     `;
     this.sync();
   }
@@ -37,8 +37,7 @@ class ToolStatus extends HTMLElement {
   attributeChangedCallback() { this.sync(); }
 
   sync() {
-    if (!this.shadowRoot) return;
-    const message = this.shadowRoot.querySelector(".message");
+    const message = this.shadowRoot?.querySelector(".message");
     if (message) message.setAttribute("aria-live", this.getAttribute("live") || "polite");
   }
 }
