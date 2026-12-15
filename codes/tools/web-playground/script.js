@@ -485,7 +485,7 @@ const init = async () => {
       const moduleEntries = [];
       const replacements = [];
       const nextBlobUrls = [];
-      const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", ico:"image/x-icon", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", mp4:"video/mp4", pdf:"application/pdf" };
+      const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", apng:"image/apng", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", bmp:"image/bmp", ico:"image/x-icon", tif:"image/tiff", tiff:"image/tiff", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", mp4:"video/mp4", pdf:"application/pdf" };
       const createAssetUrl = async (raw, from) => {
         const value = String(raw || "").trim();
         if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#|data:|blob:)/i.test(value)) return null;
@@ -498,7 +498,7 @@ const init = async () => {
           if (!metadata) return null;
           const bytes = await fs.readFile("/" + normalized);
           const extension = normalized.split(".").pop().toLowerCase();
-          const url = URL.createObjectURL(new Blob([bytes], { type: metadata.mime || mimeTypes[extension] || "application/octet-stream" }));
+          const url = URL.createObjectURL(new Blob([bytes], { type: metadata.mime && metadata.mime !== "application/octet-stream" ? metadata.mime : mimeTypes[extension] || metadata.mime || "application/octet-stream" }));
           nextBlobUrls.push(url);
           return url;
         } catch { return null; }
