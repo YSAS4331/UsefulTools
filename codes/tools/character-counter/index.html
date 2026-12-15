@@ -29,7 +29,7 @@
       <script type="application/json" id="tool-settings">
 {
   "pc-recommended": false,
-  "components": ["tool-status", "tool-textarea"]
+  "components": ["tool-status", "tool-textarea", "tool-button"]
 }
       </script>
       <article class="tool-container">
@@ -47,8 +47,8 @@
             <div class="editor-heading">
               <label for="counter-input">テキスト</label>
               <div class="editor-actions">
-                <button type="button" id="copy-text" class="subtle-action"><i data-lucide="copy"></i>コピー</button>
-                <button type="button" id="clear-text" class="subtle-action"><i data-lucide="trash"></i>クリア</button>
+                <tool-button type="button" variant="subtle" id="copy-text"><i data-lucide="copy"></i>コピー</tool-button>
+                <tool-button type="button" variant="subtle" id="clear-text"><i data-lucide="trash"></i>クリア</tool-button>
               </div>
             </div>
             <tool-textarea>
