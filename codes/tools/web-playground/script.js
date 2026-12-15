@@ -474,7 +474,7 @@ const init = async () => {
     if (button.id === "add-file") {
       const name = prompt("ファイルパスを入力してください（例: src/helper.js）");
       if (!name) return;
-      if (!isValidProjectPath(name) || files.has(name)) { setStatus("使用できないファイルパスです", true); return; }
+      if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) || [...folderPaths].some(path => path.startsWith(name + "/"))) { setStatus("使用できないファイルパスです", true); return; }
       const extension = name.split(".").pop().toLowerCase();
       const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
