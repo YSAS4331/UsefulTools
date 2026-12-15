@@ -552,9 +552,14 @@ const init = async () => {
           if (!metadata) return null;
           const bytes = await fs.readFile("/" + vfsPath(normalized));
           const extension = normalized.split(".").pop().toLowerCase();
-          const url = URL.createObjectURL(new Blob([bytes], { type: metadata.mime && metadata.mime !== "application/octet-stream" ? metadata.mime : mimeTypes[extension] || metadata.mime || "application/octet-stream" }));
-          nextBlobUrls.push(url);
-          return url;
+          const mime = metadata.mime && metadata.mime !== "application/octet-stream"
+            ? metadata.mime
+            : mimeTypes[extension] || metadata.mime || "application/octet-stream";
+          let binary = "";
+          for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+          }
+          return `data:${mime};base64,${btoa(binary)}`;
         } catch { return null; }
       };
       const rewriteCssUrls = async (css, from) => {
