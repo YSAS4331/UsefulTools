@@ -420,7 +420,7 @@ const init = () => {
   listen(miniPlay,"click",event=>{event.stopPropagation();isPlaying()?pauseAll():play();});
   listen(miniNext,"click",event=>{event.stopPropagation();move(1);});
   const miniPlayer=$(".mini-player",root);
-  listen(miniPlayer,"click",event=>{if(event.target.closest("button"))return;switchView("player");});
+  listen(miniPlayer,"click",event=>{if(event.target.closest("button, icon-button"))return;switchView("player");});
   shuffleButton.classList.toggle("is-on",shuffle);
   shuffleButton.setAttribute("aria-pressed",String(shuffle));
   repeatButton.classList.toggle("is-on",repeat);
