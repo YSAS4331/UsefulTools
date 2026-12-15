@@ -527,7 +527,8 @@ const init = async () => {
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
       const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
       const bridge = `<script>
-        const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: ${id}, level, args: Array.from(args, value => {
+        const playgroundRunId = ${id};
+        const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
           try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
           catch { return String(value); }
         }) }, "*");
@@ -537,6 +538,42 @@ const init = async () => {
         }
         addEventListener("error", event => send("error", [event.message]));
         addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
+
+        const nativeFetch = window.fetch.bind(window);
+        const pendingVfsFetches = new Map();
+        let nextVfsFetchId = 0;
+        addEventListener("message", event => {
+          const data = event.data;
+          if (event.source !== parent || !data?.__webPlaygroundFetch || data.runId !== playgroundRunId) return;
+          const pending = pendingVfsFetches.get(data.id);
+          if (!pending) return;
+          pendingVfsFetches.delete(data.id);
+          if (data.error) {
+            pending.reject(new TypeError(data.error));
+            return;
+          }
+          pending.resolve(new Response(data.body ?? null, {
+            status: data.status,
+            headers: data.headers
+          }));
+        });
+        window.fetch = (input, init) => {
+          const raw = input instanceof Request ? input.url : String(input);
+          if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/|\\/)/i.test(raw)) return nativeFetch(input, init);
+          const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+          if (method !== "GET" && method !== "HEAD") return nativeFetch(input, init);
+          const id = ++nextVfsFetchId;
+          return new Promise((resolve, reject) => {
+            pendingVfsFetches.set(id, { resolve, reject });
+            parent.postMessage({
+              __webPlaygroundFetch: true,
+              runId: playgroundRunId,
+              id,
+              path: raw,
+              method
+            }, "*");
+          });
+        };
       </script>`;
       const injected = `<style>html,body{background-color:#fff;color:#000;}</style>${bridge}${boot}`;
       const headTag = /<head\b[^>]*>/i;
@@ -727,9 +764,54 @@ const init = async () => {
       setStatus("移動に失敗しました: " + error.message, true);
     }
   }, { signal });
-  window.addEventListener("message", event => {
+  window.addEventListener("message", async event => {
     const data = event.data;
-    if (event.source !== frame.contentWindow || !data?.__webPlayground || data.runId !== runId) return;
+    if (event.source !== frame.contentWindow) return;
+    if (data?.__webPlaygroundFetch && data.runId === runId) {
+      let status = 200;
+      let body = null;
+      let mime = "application/octet-stream";
+      try {
+        const target = new URL(data.path, "https://playground.local/");
+        if (target.origin !== "https://playground.local" || target.username || target.password) {
+          throw new Error("Invalid VFS path");
+        }
+        const name = decodeURIComponent(target.pathname).replace(/^\\/+/, "");
+        const normalized = pathNormalize(name, "index.html");
+        await fsWriteQueue;
+        const metadata = files.get(normalized);
+        if (!metadata) {
+          status = 404;
+        } else {
+          const bytes = await fs.readFile("/" + normalized);
+          body = data.method === "HEAD" ? null : bytes;
+          const extension = normalized.split(".").pop().toLowerCase();
+          const mimeTypes = {
+            html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8",
+            css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
+            mjs: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8",
+            txt: "text/plain; charset=utf-8", svg: "image/svg+xml",
+            png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+            gif: "image/gif", webp: "image/webp", avif: "image/avif",
+            ico: "image/x-icon", woff: "font/woff", woff2: "font/woff2",
+            mp3: "audio/mpeg", mp4: "video/mp4", pdf: "application/pdf"
+          };
+          mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
+        }
+      } catch (error) {
+        status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
+      }
+      frame.contentWindow.postMessage({
+        __webPlaygroundFetch: true,
+        runId,
+        id: data.id,
+        status,
+        body,
+        headers: { "Content-Type": mime }
+      }, "*");
+      return;
+    }
+    if (!data?.__webPlayground || data.runId !== runId) return;
     log(data.level, data.args ?? []);
   }, { signal });
 
