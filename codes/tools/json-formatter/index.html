@@ -30,7 +30,7 @@
 {
   "tool-fullscreen": true,
   "pc-recommended": true,
-  "components": ["tool-tooltip"]
+  "components": ["tool-tooltip", "tool-button", "tool-status"]
 }
       </script>
       <article class="tool-container">
@@ -64,9 +64,9 @@
           </div>
 
           <div class="formatter-actions">
-            <button type="button" id="format-json" class="action-primary tool-button-primary">整形する</button>
-            <button type="button" id="minify-json" class="action-secondary tool-button-primary">圧縮する</button>
-            <span id="json-status" role="status" aria-live="polite">JSONを入力してください。</span>
+            <tool-button type="button" variant="primary" id="format-json">整形する</tool-button>
+            <tool-button type="button" variant="secondary" id="minify-json">圧縮する</tool-button>
+            <tool-status id="json-status" live="polite">JSONを入力してください。</tool-status>
           </div>
         </div>
 
