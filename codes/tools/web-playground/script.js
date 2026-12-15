@@ -995,6 +995,10 @@ const init = async () => {
       }
       return;
     }
+    if (!button.dataset.fileAction && !button.classList.contains("file-tree-menu-button")) {
+      tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.remove());
+      tabs.querySelectorAll(".file-tree-menu-button").forEach(item => item.setAttribute("aria-expanded", "false"));
+    }
     if (button.dataset.fileAction) {
       const menu = button.closest(".file-tree-menu");
       const row = button.closest(".file-tree-row");
