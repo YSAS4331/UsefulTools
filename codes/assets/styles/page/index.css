@@ -53,7 +53,6 @@ article {
   padding: .75rem 1.4rem;
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
-  font-weight: 650;
   line-height: 1;
   user-select: none;
   -webkit-user-select: none;
