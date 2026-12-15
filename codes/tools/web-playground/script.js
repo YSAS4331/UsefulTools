@@ -191,7 +191,7 @@ const init = async () => {
   }
   let fsWriteQueue = Promise.resolve();
   const writeVfsFile = (name, content) => {
-    fsWriteQueue = fsWriteQueue.then(() => fs.writeTextFile(`/${name}`, content));
+    fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => fs.writeTextFile(`/${name}`, content));
     return fsWriteQueue;
   };
   const persist = () => {
@@ -430,6 +430,7 @@ const init = async () => {
     editorCleanup = null;
     frame.srcdoc = "";
     editor = null;
+    fs.close().catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
   };
   renderTabs();
   run();
