@@ -205,6 +205,7 @@ const init = async () => {
     await fsWriteQueue;
     const snapshot = Object.create(null);
     for (const [name, metadata] of files) {
+      if (metadata.binary) continue;
       const content = await readVfsFile(name);
       metadata.content = content;
       snapshot[name] = { lang: metadata.lang, content };
@@ -345,7 +346,13 @@ const init = async () => {
           button.append(icon);
         }
         button.append(label);
-        button.addEventListener("click", () => switchFile(file.name), { signal });
+        button.addEventListener("click", () => {
+          if (files.get(file.name)?.binary) {
+            setStatus("このファイルはバイナリ形式のため、エディターでは開けません");
+            return;
+          }
+          switchFile(file.name);
+        }, { signal });
         container.append(button);
       }
     };
@@ -562,20 +569,33 @@ const init = async () => {
     const skipped = [];
     for (const file of selected) {
       const name = file.name;
-      if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) ||
-          [...folderPaths].some(path => path.startsWith(name + "/"))) {
-        skipped.push(name);
+      if (!name || name === "." || name === ".." || /[\\/]/.test(name) ||
+          files.has(name) || folderPaths.has(name) || [...folderPaths].some(path => path.startsWith(name + "/"))) {
+        skipped.push(name || "(unknown)");
         continue;
       }
       try {
-        const content = await file.text();
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const isText = !file.type || file.type.startsWith("text/") ||
+          /(?:javascript|json|xml|svg|yaml|toml)/i.test(file.type) ||
+          /\.(?:html?|css|m?js|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(name);
         const extension = name.split(".").pop().toLowerCase();
         const lang = extension === "html" || extension === "htm" ? "html"
           : extension === "js" || extension === "mjs" ? "javascript"
           : extension === "css" ? "css"
           : extension === "json" ? "json" : "plain";
-        files.set(name, { lang, content });
-        await writeVfsFile(name, content);
+        if (isText) {
+          const content = new TextDecoder().decode(bytes);
+          files.set(name, { lang, content });
+          await writeVfsFile(name, content);
+        } else {
+          files.set(name, { lang: "plain", content: "", binary: true, mime: file.type || "application/octet-stream" });
+          await fsWriteQueue.catch(() => {});
+          fsWriteQueue = fsWriteQueue.catch(() => {}).then(async () => {
+            await fs.writeFile("/" + name, bytes);
+          });
+          await fsWriteQueue;
+        }
         added++;
       } catch (error) {
         files.delete(name);
@@ -585,10 +605,11 @@ const init = async () => {
     }
     if (added) {
       renderTabs();
-      await switchFile([...files.keys()].at(-1));
+      const lastTextFile = [...files.entries()].filter(([, metadata]) => !metadata.binary).at(-1)?.[0];
+      if (lastTextFile) await switchFile(lastTextFile);
     }
     setStatus(skipped.length
-      ? `${added}件を追加、${skipped.length}件をスキップしました（同名・非対応のパスなど）`
+      ? `${added}件を追加、${skipped.length}件をスキップしました（同名ファイルなど）`
       : `${added}件のファイルを追加しました`, skipped.length > 0);
   };
   uploadInput.addEventListener("change", () => {
