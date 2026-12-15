@@ -131,7 +131,7 @@ const init = () => {
       input.classList.remove("is-error");
       $('[data-action="copy"]', row).disabled = !input.value.trim();
       message.textContent = "";
-      message.classList.remove("is-error");
+      message.removeAttribute("state");
     } catch (error) {
       results.querySelectorAll(".result-row").forEach(targetRow => {
         if (targetRow === row) return;
@@ -141,7 +141,7 @@ const init = () => {
       input.classList.add("is-error");
       $('[data-action="copy"]', row).disabled = !input.value.trim();
       message.textContent = error.message;
-      message.classList.add("is-error");
+      message.setAttribute("state", "error");
     }
   };
 
@@ -253,7 +253,7 @@ const init = () => {
       }, 1200);
     } catch {
       message.textContent = "コピーできませんでした。入力欄からコピーしてください。";
-      message.classList.add("is-error");
+      message.setAttribute("state", "error");
     }
   }, {signal});
 
