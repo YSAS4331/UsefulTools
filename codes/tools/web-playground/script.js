@@ -488,11 +488,11 @@ const init = async () => {
       const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", ico:"image/x-icon", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", mp4:"video/mp4", pdf:"application/pdf" };
       const createAssetUrl = async (raw, from) => {
         const value = String(raw || "").trim();
-        if (!value || /^(?:[a-z][a-z\\d+.-]*:|\\/\\/|#|data:|blob:)/i.test(value)) return null;
+        if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#|data:|blob:)/i.test(value)) return null;
         try {
           const resolved = new URL(value, "https://playground.local/" + from);
           if (resolved.origin !== "https://playground.local" || resolved.username || resolved.password) return null;
-          const name = decodeURIComponent(resolved.pathname).replace(/^\\/+/, "");
+          const name = decodeURIComponent(resolved.pathname).replace(/^\/+/, "");
           const normalized = pathNormalize(name, "index.html");
           const metadata = files.get(normalized);
           if (!metadata) return null;
@@ -505,13 +505,13 @@ const init = async () => {
       };
       const rewriteCssUrls = async (css, from) => {
         let output = css;
-        const matches = [...css.matchAll(/url\\(\\s*(?:(["'])(.*?)\\1|([^)]*?))\\s*\\)/gi)];
+        const matches = [...css.matchAll(/url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi)];
         for (const match of matches.reverse()) {
           const raw = (match[2] ?? match[3] ?? "").trim();
           const url = await createAssetUrl(raw, from);
           if (url) output = output.slice(0, match.index) + 'url("' + url + '")' + output.slice(match.index + match[0].length);
         }
-        const imports = [...output.matchAll(/@import\\s+(["'])(.*?)\\1/gi)];
+        const imports = [...output.matchAll(/@import\s+(["'])(.*?)\1/gi)];
         for (const match of imports.reverse()) {
           const url = await createAssetUrl(match[2], from);
           if (url) output = output.slice(0, match.index) + '@import "' + url + '"' + output.slice(match.index + match[0].length);
@@ -532,7 +532,7 @@ const init = async () => {
             value: `<script type="module">import ${JSON.stringify(`__playground__/${target}`)};</script>`
           });
         } else {
-          const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\\/script");
+          const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\/script");
           replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
         }
       }
@@ -542,7 +542,7 @@ const init = async () => {
         catch { continue; }
         const file = projectFiles[target];
         if (!file || !/\.css$/i.test(target)) continue;
-        const safeCss = (file.content ?? "").replace(/<\/style/gi, "<\\/style");
+        const safeCss = (file.content ?? "").replace(/<\/style/gi, "<\/style");
         replacements.push({
           start: entry.start,
           end: entry.end,
@@ -572,7 +572,7 @@ const init = async () => {
         if (element.hasAttribute("srcset")) {
           const rewritten = [];
           for (const part of element.getAttribute("srcset").split(",")) {
-            const [candidate, ...descriptor] = part.trim().split(/\\s+/);
+            const [candidate, ...descriptor] = part.trim().split(/\s+/);
             const url = await createAssetUrl(candidate, "index.html");
             rewritten.push([url || candidate, ...descriptor].join(" "));
           }
@@ -581,7 +581,7 @@ const init = async () => {
         if (element.hasAttribute("style")) element.setAttribute("style", await rewriteCssUrls(element.getAttribute("style"), "index.html"));
         if (element.tagName === "STYLE") element.textContent = await rewriteCssUrls(element.textContent, "index.html");
       }
-      outputHtml = "<!doctype html>\\n" + parsedHtml.documentElement.outerHTML;
+      outputHtml = "<!doctype html>\n" + parsedHtml.documentElement.outerHTML;
       const hasModules = moduleEntries.length > 0;
       const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
       const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
@@ -631,7 +631,7 @@ const init = async () => {
         window.XMLHttpRequest = class PlaygroundXHR extends EventTarget {
           constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; }
           open(method,url,async=true) {
-            this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; this.dispatchEvent(new Event("readystatechange"));
+            this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
             if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(this._url)) {
               this._native=new NativeXHR(); this._native.open(method,url,async);
               for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
@@ -644,12 +644,12 @@ const init = async () => {
             if (this._native) { this._native.send(body); return; }
             if (this._method!=="GET" && this._method!=="HEAD") { this.status=405; this.readyState=4; this.dispatchEvent(new Event("readystatechange")); this.dispatchEvent(new Event("error")); this.dispatchEvent(new Event("loadend")); return; }
             window.fetch(this._url,{method:this._method}).then(async response=>{
-              if(this._aborted)return; this.status=response.status; this.responseURL=this._url; this.readyState=2; this.dispatchEvent(new Event("readystatechange"));
-              const buffer=await response.arrayBuffer(); if(this._aborted)return; this.readyState=3; this.dispatchEvent(new Event("readystatechange"));
+              if(this._aborted)return; this.status=response.status; this.responseURL=this._url; this.readyState=2; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
+              const buffer=await response.arrayBuffer(); if(this._aborted)return; this.readyState=3; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
               if(this.responseType==="arraybuffer")this.response=buffer;
               else if(this.responseType==="blob")this.response=new Blob([buffer],{type:response.headers.get("content-type")||""});
               else { this.responseText=new TextDecoder().decode(buffer); this.response=this.responseType==="json"?(()=>{try{return JSON.parse(this.responseText)}catch{return null}})():this.responseText; }
-              this.readyState=4; this.dispatchEvent(new Event("readystatechange")); const event=new Event("load"); this.dispatchEvent(event); this.onload?.(event); this.dispatchEvent(new Event("loadend")); this.onloadend?.(event);
+              this.readyState=4; { const stateEvent=new Event("readystatechange"); this.dispatchEvent(stateEvent); this.onreadystatechange?.(stateEvent); } const event=new Event("load"); this.dispatchEvent(event); this.onload?.(event); this.dispatchEvent(new Event("loadend")); this.onloadend?.(event);
             }).catch(()=>{if(!this._aborted){const event=new Event("error");this.dispatchEvent(event);this.onerror?.(event)}});
           }
           abort() { this._aborted=true; const event=new Event("abort"); this.dispatchEvent(event); this.onabort?.(event); }
