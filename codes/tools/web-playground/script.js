@@ -532,12 +532,19 @@ const init = async () => {
         addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
       <\/script>`;
       const injected = `<style>html,body{background-color:#fff;color:#000;}</style>${bridge}${boot}`;
-      const headTag = /<head(?:\\s[^>]*)?>/i;
+      const headTag = /<head\b[^>]*>/i;
+      const htmlTag = /<html\b[^>]*>/i;
       const documentText = headTag.test(outputHtml)
         ? outputHtml.replace(headTag, match => match + injected)
-        : injected + outputHtml;
+        : htmlTag.test(outputHtml)
+          ? outputHtml.replace(htmlTag, match => match + "<head>" + injected + "</head>")
+          : "<!doctype html><html><head>" + injected + "</head><body>" + outputHtml + "</body></html>";
+      setStatus("実行中…");
+      frame.addEventListener("load", () => {
+        if (id !== runId) return;
+        if (!runtime.parseErrors.length) setStatus("実行しました");
+      }, { once: true });
       frame.srcdoc = documentText;
-      if (!runtime.parseErrors.length) setStatus("実行しました");
       dirty = false;
       statusMessage.textContent = "実行済み・保存されません";
     } catch (error) {
