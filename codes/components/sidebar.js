@@ -752,8 +752,10 @@ class Side extends HTMLElement {
     while (element && element !== document.documentElement) {
       const style = getComputedStyle(element);
       const allowsHorizontalScroll = /^(auto|scroll|overlay)$/.test(style.overflowX);
+      const canScrollHorizontally = element.scrollWidth > element.clientWidth + 1;
 
-      if (allowsHorizontalScroll && element.scrollWidth > element.clientWidth + 1) {
+      // Only block opening while this scroll area can still move further left.
+      if (allowsHorizontalScroll && canScrollHorizontally && element.scrollLeft > 1) {
         return true;
       }
 
