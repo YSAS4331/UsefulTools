@@ -587,6 +587,7 @@ class UISettings extends HTMLElement {
       return;
     }
     this.openWhenReady = false;
+    const isFirstCreation = !modals.get("settings");
     const modal = modals.create("settings", {
       title: "設定",
       dialogWidth: "min(48em, 94vw)",
@@ -594,7 +595,16 @@ class UISettings extends HTMLElement {
       sheetHeight: "90dvh",
       content: this
     });
-    modal.open();
+
+    if (isFirstCreation) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (modal.isConnected) modal.open();
+        });
+      });
+    } else {
+      modal.open();
+    }
   }
 }
 
