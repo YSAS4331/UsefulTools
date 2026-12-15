@@ -194,6 +194,17 @@ const init = async () => {
     fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => fs.writeTextFile(`/${name}`, content));
     return fsWriteQueue;
   };
+  const readVfsFile = async name => fs.readTextFile(`/${name}`);
+  const readProjectSnapshot = async () => {
+    await fsWriteQueue;
+    const snapshot = Object.create(null);
+    for (const [name, metadata] of files) {
+      const content = await readVfsFile(name);
+      metadata.content = content;
+      snapshot[name] = { lang: metadata.lang, content };
+    }
+    return snapshot;
+  };
   const persist = () => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(files))); }
     catch (error) { console.warn("[web-playground] 自動保存に失敗しました。", error); }
@@ -259,6 +270,8 @@ const init = async () => {
     editorCleanup = null;
     activeFile = name;
     const file = files.get(name);
+    await fsWriteQueue;
+    file.content = await readVfsFile(name);
     let next = editorInstances.get(name);
     if (!next) {
       next = document.createElement("com-editor");
@@ -306,7 +319,8 @@ const init = async () => {
     consoleOutput.replaceChildren();
     setStatus("依存関係を解析しています…");
     try {
-      const html = files.get("index.html")?.content ?? "";
+      const projectFiles = await readProjectSnapshot();
+      const html = projectFiles["index.html"]?.content ?? "";
       const scriptEntries = readScriptEntries(html);
       const styleEntries = readStyleEntries(html);
       const moduleEntries = [];
@@ -315,7 +329,7 @@ const init = async () => {
         let target;
         try { target = pathNormalize(entry.raw, "index.html"); }
         catch { continue; }
-        const file = files.get(target);
+        const file = projectFiles[target];
         if (!file || !/\.(?:m?js)$/i.test(target)) continue;
         if (entry.module) {
           moduleEntries.push(target);
@@ -342,7 +356,7 @@ const init = async () => {
           value: `<style>\n${safeCss}\n</style>`
         });
       }
-      const runtime = await createProjectRuntime(Object.fromEntries(files), parserTools, moduleEntries);
+      const runtime = await createProjectRuntime(projectFiles, parserTools, moduleEntries);
       if (runtime.parseErrors.length) {
         runtime.parseErrors.forEach(message => log("error", [message]));
         setStatus("Import解析に問題があります", true);
@@ -430,7 +444,7 @@ const init = async () => {
     editorCleanup = null;
     frame.srcdoc = "";
     editor = null;
-    fs.close().catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
+    fsWriteQueue.finally(() => fs.close()).catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
   };
   renderTabs();
   run();
