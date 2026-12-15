@@ -4,10 +4,9 @@ class header extends HTMLElement {
 <style>
 #global-header {
   height: 60px;
-  background: var(--header-bg);
-  backdrop-filter: blur(28px) saturate(180%);
-  border-bottom: 1px solid var(--accent-border);
-  box-shadow: var(--glass-inner-shadow), var(--accent-glow);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
