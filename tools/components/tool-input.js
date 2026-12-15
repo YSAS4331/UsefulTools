@@ -1,0 +1,1 @@
+class ToolInput extends HTMLElement{connectedCallback(){this._initialized||(this._initialized=!0,this.setAttribute("data-tool-control",""))}}customElements.get("tool-input")||customElements.define("tool-input",ToolInput);

@@ -1,0 +1,1 @@
+class ToolSelect extends HTMLElement{connectedCallback(){this._initialized||(this._initialized=!0,this.setAttribute("data-tool-control",""))}}customElements.get("tool-select")||customElements.define("tool-select",ToolSelect);

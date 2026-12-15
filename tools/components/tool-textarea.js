@@ -1,0 +1,1 @@
+class ToolTextarea extends HTMLElement{connectedCallback(){this._initialized||(this._initialized=!0,this.setAttribute("data-tool-control",""))}}customElements.get("tool-textarea")||customElements.define("tool-textarea",ToolTextarea);
