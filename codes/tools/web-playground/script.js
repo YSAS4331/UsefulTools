@@ -1122,12 +1122,6 @@ const init = async () => {
     renameTreeItem(item.dataset.treePath, item.dataset.treeType)
       .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
   }, { signal });
-  tabs.addEventListener("dblclick", event => {
-    const item = event.target.closest("[data-tree-path]");
-    if (!item) return;
-    renameTreeItem(item.dataset.treePath, item.dataset.treeType)
-      .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
-  }, { signal });
   projectSelect?.addEventListener("change", () => {
     switchProjectRoot(projectSelect.value).catch(error => setStatus("ルートを切り替えられませんでした: " + error.message, true));
   }, { signal });
