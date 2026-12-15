@@ -1051,3 +1051,12 @@
   outline-offset: 1px;
 }
 
+
+
+.unsaved-changes-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-top: 1.25rem;
+}
