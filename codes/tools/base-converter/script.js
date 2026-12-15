@@ -103,7 +103,7 @@ const init = () => {
     results.innerHTML = bases.map(base =>
       '<div class="result-row" data-base="' + base + '">' +
         '<label class="result-base" for="base-value-' + base + '">' + base + '進数</label>' +
-        '<input class="result-value" id="base-value-' + base + '" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="数値を入力" aria-label="' + base + '進数の数値">' +
+        '<tool-input><input class="result-value" id="base-value-' + base + '" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="数値を入力" aria-label="' + base + '進数の数値"></tool-input>' +
         '<button class="copy-button" type="button" data-action="copy" aria-label="' + base + '進数をコピー" title="コピー" disabled>' + makeIcon("copy") + '</button>' +
         '<button class="remove-button" type="button" data-action="remove" aria-label="' + base + '進数を削除" title="削除">' + makeIcon("x") + '</button>' +
       '</div>'
