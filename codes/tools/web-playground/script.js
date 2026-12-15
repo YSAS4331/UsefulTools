@@ -776,7 +776,7 @@ const init = async () => {
         if (target.origin !== "https://playground.local" || target.username || target.password) {
           throw new Error("Invalid VFS path");
         }
-        const name = decodeURIComponent(target.pathname).replace(/^\\/+/, "");
+        const name = decodeURIComponent(target.pathname).replace(/^\/+/, "");
         const normalized = pathNormalize(name, "index.html");
         await fsWriteQueue;
         const metadata = files.get(normalized);
