@@ -171,9 +171,11 @@ const init = async () => {
   const controller = new AbortController();
   const { signal } = controller;
   let initialFiles = DEFAULT_FILES;
+  let initialFolders = [];
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      initialFolders = Array.isArray(saved.__folders) ? saved.__folders.filter(isValidProjectPath) : [];
       const valid = Object.entries(saved).filter(([name, file]) =>
         name !== "importmap.json" && isValidProjectPath(name) && file && typeof file.content === "string" &&
         typeof file.lang === "string"
@@ -186,10 +188,12 @@ const init = async () => {
   const fs = new VFS();
   await fs.ready;
   const files = new Map();
+  const folderPaths = new Set(initialFolders);
   const ensureVfsDirectory = async path => {
     let current = "";
     for (const part of path.split("/").filter(Boolean)) {
       current += "/" + part;
+      folderPaths.add(current.slice(1));
       if (!(await fs.exists(current))) await fs.mkdir(current);
     }
   };
@@ -221,7 +225,7 @@ const init = async () => {
     return snapshot;
   };
   const persist = () => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(files))); }
+    try { const saved = Object.fromEntries(files); saved.__folders = [...folderPaths]; localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); }
     catch (error) { console.warn("[web-playground] 自動保存に失敗しました。", error); }
   };
   const host = $("#editor-host", root);
@@ -259,6 +263,16 @@ const init = async () => {
   const renderTabs = () => {
     tabs.replaceChildren();
     const tree = { folders: new Map(), files: [], path: "" };
+    const ensureTreeFolder = path => {
+      let node = tree;
+      let current = "";
+      for (const part of path.split("/").filter(Boolean)) {
+        current = current ? current + "/" + part : part;
+        if (!node.folders.has(part)) node.folders.set(part, { folders: new Map(), files: [], path: current });
+        node = node.folders.get(part);
+      }
+    };
+    for (const folder of folderPaths) ensureTreeFolder(folder);
     for (const name of files.keys()) {
       const parts = name.split("/");
       let node = tree;
@@ -473,9 +487,9 @@ const init = async () => {
     if (button.id === "add-folder") {
       const path = prompt("フォルダパスを入力してください（例: src/components）");
       if (!path) return;
-      if (!isValidProjectPath(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
+      if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
       fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
-      fsWriteQueue.then(() => { expandedFolders.add(path); renderTabs(); setStatus("フォルダを作成しました"); })
+      fsWriteQueue.then(() => { expandedFolders.add(path); persist(); renderTabs(); setStatus("フォルダを作成しました"); })
         .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
     }
   }, { signal });
