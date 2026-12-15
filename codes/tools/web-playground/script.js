@@ -340,12 +340,9 @@ const init = async () => {
         const label = document.createElement("span");
         label.textContent = file.label;
         button.append(spacer);
-        if (iconName) {
-          const icon = document.createElement("i");
-          icon.setAttribute("data-lucide", iconName);
-          button.append(icon);
-        }
-        button.append(label);
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", iconName || "file");
+        button.append(icon, label);
         button.addEventListener("click", () => {
           if (files.get(file.name)?.binary) {
             setStatus("このファイルはバイナリ形式のため、エディターでは開けません");
