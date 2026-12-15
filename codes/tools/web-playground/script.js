@@ -852,7 +852,8 @@ const init = async () => {
           projects.set(rootName, { files: new Map(), folders: new Set() });
           files.clear();
           folderPaths.clear();
-          await ensureVfsDirectory("", rootName);
+          if (!(await fs.exists("/" + rootName))) await fs.mkdir("/" + rootName);
+          activeName.textContent = "No editable files";
           const entries = Object.values(archive.files).sort((a, b) => a.name.localeCompare(b.name, "ja"));
           for (const entry of entries) {
             if (entry.dir) {
@@ -874,6 +875,7 @@ const init = async () => {
           }
           saveProjectState();
           refreshProjectSelect();
+          renderTabs();
           continue;
         }
         const name = file.name;
