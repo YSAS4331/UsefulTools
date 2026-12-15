@@ -175,11 +175,13 @@ const init = async () => {
   await fs.ready;
   const files = new Map();
   const folderPaths = new Set(initialFolders);
-  const ensureVfsDirectory = async path => {
-    let current = "";
+  let activeRoot = "";
+  const projects = new Map();
+  const vfsPath = name => [activeRoot, name].filter(Boolean).join("/");
+  const ensureVfsDirectory = async (path, rootName = activeRoot) => {
+    let current = rootName ? "/" + rootName : "";
     for (const part of path.split("/").filter(Boolean)) {
       current += "/" + part;
-      folderPaths.add(current.slice(1));
       if (!(await fs.exists(current))) await fs.mkdir(current);
     }
   };
@@ -196,11 +198,11 @@ const init = async () => {
     fsWriteQueue = fsWriteQueue.catch(() => {}).then(async () => {
       const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
       if (directory) await ensureVfsDirectory(directory);
-      await fs.writeTextFile("/" + name, content);
+      await fs.writeTextFile("/" + vfsPath(name), content);
     });
     return fsWriteQueue;
   };
-  const readVfsFile = async name => fs.readTextFile(`/${name}`);
+  const readVfsFile = async name => fs.readTextFile("/" + vfsPath(name));
   const readProjectSnapshot = async () => {
     await fsWriteQueue;
     const snapshot = Object.create(null);
@@ -216,12 +218,14 @@ const init = async () => {
   const tabs = $("#file-tabs", root);
   const status = $("#project-status", root);
   const activeName = $("#active-file-name", root);
+  const projectSelect = $("#project-root-select", root);
   const statusMessage = $("#editor-status-message", root);
   const frame = $("#playground-preview", root);
   const consoleOutput = $("#console-output", root);
   const consolePane = $(".console-pane", root);
   const toggleConsoleButton = $("#toggle-console", root);
   let activeFile = "index.html";
+  projects.set("", { files: new Map(files), folders: new Set(folderPaths) });
   let editor = null;
   const editorInstances = new Map();
   let editorCleanup = null;
@@ -385,7 +389,7 @@ const init = async () => {
     if (type === "file" && !files.has(source)) return false;
     if (type === "folder" && !folderPaths.has(source) && !newFiles.length) return false;
     await fsWriteQueue;
-    await fs.rename("/" + source, "/" + target);
+    await fs.rename("/" + vfsPath(source), "/" + vfsPath(target));
     const remap = path => path === source ? target : target + path.slice(source.length);
     for (const [name, metadata] of newFiles) {
       files.delete(name);
@@ -414,6 +418,47 @@ const init = async () => {
     setStatus("項目を移動しました");
     return true;
   };
+  const saveProjectState = () => {
+    projects.set(activeRoot, { files: new Map(files), folders: new Set(folderPaths) });
+  };
+  const refreshProjectSelect = () => {
+    if (!projectSelect) return;
+    projectSelect.replaceChildren();
+    for (const name of projects.keys()) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name || "root";
+      option.selected = name === activeRoot;
+      projectSelect.append(option);
+    }
+  };
+  const switchProjectRoot = async name => {
+    if (!projects.has(name) || name === activeRoot) return;
+    saveCurrent();
+    await fsWriteQueue;
+    saveProjectState();
+    activeRoot = name;
+    const next = projects.get(name);
+    files.clear();
+    folderPaths.clear();
+    for (const [path, metadata] of next.files) files.set(path, { ...metadata });
+    for (const path of next.folders) folderPaths.add(path);
+    activeFile = files.has("index.html") && !files.get("index.html").binary
+      ? "index.html"
+      : [...files].find(([, metadata]) => !metadata.binary)?.[0] || "";
+    if (activeFile) await switchFile(activeFile);
+    else {
+      editorCleanup?.();
+      editorCleanup = null;
+      editor = null;
+      host.replaceChildren();
+      activeName.textContent = "No editable files";
+      renderTabs();
+    }
+    refreshProjectSelect();
+    setStatus(`ルート「${activeRoot || "root"}」に切り替えました`);
+    previewNeedsVisibleRender = true;
+  };
   const saveCurrent = () => {
     if (!editor || !files.has(activeFile)) return;
     files.get(activeFile).content = editor.value;
@@ -425,6 +470,7 @@ const init = async () => {
     statusMessage.textContent = "未保存の変更";
   };
   const switchFile = async name => {
+    if (!name || !files.has(name) || files.get(name).binary) return;
     saveCurrent();
     editorCleanup?.();
     editorCleanup = null;
@@ -496,7 +542,7 @@ const init = async () => {
           const normalized = pathNormalize(name, "index.html");
           const metadata = files.get(normalized);
           if (!metadata) return null;
-          const bytes = await fs.readFile("/" + normalized);
+          const bytes = await fs.readFile("/" + vfsPath(normalized));
           const extension = normalized.split(".").pop().toLowerCase();
           const url = URL.createObjectURL(new Blob([bytes], { type: metadata.mime && metadata.mime !== "application/octet-stream" ? metadata.mime : mimeTypes[extension] || metadata.mime || "application/octet-stream" }));
           nextBlobUrls.push(url);
@@ -746,10 +792,11 @@ const init = async () => {
   }
 
   const uploadInput = $("#upload-file-input", root);
-  const storeUploadedFile = async (name, bytes, mime = "") => {
-    if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) ||
+  const storeUploadedFile = async (name, bytes, mime = "", overwrite = false) => {
+    if (!isValidProjectPath(name) || folderPaths.has(name) ||
         [...folderPaths].some(path => path.startsWith(name + "/")) ||
-        [...files.keys()].some(path => path.startsWith(name + "/"))) return false;
+        [...files.keys()].some(path => path.startsWith(name + "/")) ||
+        (!overwrite && files.has(name))) return false;
     const extension = name.split(".").pop().toLowerCase();
     const isText = /^(?:html?|css|m?js|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(extension) ||
       /^(?:text\/|application\/(?:json|xml|javascript)|image\/svg\+xml)/i.test(mime);
@@ -764,7 +811,7 @@ const init = async () => {
     } else {
       files.set(name, { lang: "plain", content: "", binary: true, mime: mime || "application/octet-stream" });
       await fsWriteQueue.catch(() => {});
-      fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => fs.writeFile("/" + name, bytes));
+      fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => fs.writeFile("/" + vfsPath(name), bytes));
       await fsWriteQueue;
     }
     return true;
@@ -779,6 +826,19 @@ const init = async () => {
         if (/\.zip$/i.test(file.name)) {
           if (!window.JSZip) throw new Error("ZIPライブラリを読み込めませんでした");
           const archive = await window.JSZip.loadAsync(file);
+          const baseName = file.name.replace(/\.zip$/i, "").normalize("NFC")
+            .replace(/[\\/<>:"|?*\u0000-\u001f]/g, "-").replace(/^\.+|\.+$/g, "").trim() || "project";
+          let rootName = baseName;
+          let suffix = 2;
+          while (projects.has(rootName)) rootName = `${baseName}-${suffix++}`;
+          saveCurrent();
+          await fsWriteQueue;
+          saveProjectState();
+          activeRoot = rootName;
+          projects.set(rootName, { files: new Map(), folders: new Set() });
+          files.clear();
+          folderPaths.clear();
+          await ensureVfsDirectory("", rootName);
           const entries = Object.values(archive.files).sort((a, b) => a.name.localeCompare(b.name, "ja"));
           for (const entry of entries) {
             if (entry.dir) {
@@ -788,15 +848,18 @@ const init = async () => {
                 continue;
               }
               if (files.has(folder)) { skipped.push(entry.name); continue; }
+              folderPaths.add(folder);
               await ensureVfsDirectory(folder);
               continue;
             }
             const name = entry.name.replace(/\\/g, "/");
             if (!isValidProjectPath(name)) { skipped.push(entry.name); continue; }
             const bytes = await entry.async("uint8array");
-            if (await storeUploadedFile(name, bytes)) added++;
+            if (await storeUploadedFile(name, bytes, "", true)) added++;
             else skipped.push(entry.name);
           }
+          saveProjectState();
+          refreshProjectSelect();
           continue;
         }
         const name = file.name;
@@ -810,9 +873,11 @@ const init = async () => {
       }
     }
     if (added) {
+      saveProjectState();
       renderTabs();
       const lastTextFile = [...files.entries()].filter(([, metadata]) => !metadata.binary).at(-1)?.[0];
       if (lastTextFile) await switchFile(lastTextFile);
+      refreshProjectSelect();
     }
     setStatus(skipped.length
       ? `${added}件を追加、${skipped.length}件をスキップしました（同名ファイル・不正なパスなど）`
@@ -842,7 +907,7 @@ const init = async () => {
         zip.file(directory.replace(/\\/g, "/").replace(/\/$/, "") + "/", new Uint8Array(0), { dir: true });
       }
       for (const [name] of files) {
-        const bytes = await fs.readFile("/" + name);
+        const bytes = await fs.readFile("/" + vfsPath(name));
         zip.file(name, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
       }
       const blob = await zip.generateAsync({
@@ -854,7 +919,7 @@ const init = async () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "web-playground.zip";
+      link.download = `${activeRoot || "web-playground"}.zip`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setStatus(`プロジェクトをZIPでダウンロードしました（${files.size}ファイル）`);
@@ -914,6 +979,59 @@ const init = async () => {
     }
   }, { signal });
 
+  const renameTreeItem = async (source, type) => {
+    const oldName = source.split("/").pop();
+    const nextName = prompt("新しい名前を入力してください", oldName);
+    if (!nextName || nextName === oldName || /[\\/]/.test(nextName)) return;
+    const parent = source.includes("/") ? source.slice(0, source.lastIndexOf("/") + 1) : "";
+    const target = parent + nextName;
+    if (!isValidProjectPath(target) || files.has(target) || folderPaths.has(target) ||
+        [...files.keys()].some(path => path.startsWith(target + "/")) ||
+        [...folderPaths].some(path => path.startsWith(target + "/"))) {
+      setStatus("その名前は使用できません", true);
+      return;
+    }
+    await fsWriteQueue;
+    await fs.rename("/" + vfsPath(source), "/" + vfsPath(target));
+    const prefix = source + "/";
+    const remap = path => path === source ? target : target + path.slice(source.length);
+    for (const [path, metadata] of [...files]) {
+      if (type === "file" ? path === source : path.startsWith(prefix)) {
+        files.delete(path);
+        files.set(remap(path), metadata);
+        const instance = editorInstances.get(path);
+        if (instance) { editorInstances.delete(path); editorInstances.set(remap(path), instance); }
+      }
+    }
+    for (const path of [...folderPaths]) {
+      if (type === "folder" && (path === source || path.startsWith(prefix))) {
+        folderPaths.delete(path);
+        folderPaths.add(remap(path));
+      }
+    }
+    for (const path of [...expandedFolders]) {
+      if (path === source || path.startsWith(prefix)) {
+        expandedFolders.delete(path);
+        expandedFolders.add(remap(path));
+      }
+    }
+    if (activeFile === source || activeFile.startsWith(prefix)) {
+      activeFile = remap(activeFile);
+      await switchFile(activeFile);
+    } else renderTabs();
+    saveProjectState();
+    setStatus("名前を変更しました");
+  };
+  tabs.addEventListener("contextmenu", event => {
+    const item = event.target.closest("[data-tree-path]");
+    if (!item) return;
+    event.preventDefault();
+    renameTreeItem(item.dataset.treePath, item.dataset.treeType)
+      .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
+  }, { signal });
+  projectSelect?.addEventListener("change", () => {
+    switchProjectRoot(projectSelect.value).catch(error => setStatus("ルートを切り替えられませんでした: " + error.message, true));
+  }, { signal });
   tabs.addEventListener("dragstart", event => {
     const item = event.target.closest("[data-tree-path]");
     if (!item) return;
@@ -971,7 +1089,7 @@ const init = async () => {
         if (!metadata) {
           status = 404;
         } else {
-          const bytes = await fs.readFile("/" + normalized);
+          const bytes = await fs.readFile("/" + vfsPath(normalized));
           body = data.method === "HEAD" ? null : bytes;
           const extension = normalized.split(".").pop().toLowerCase();
           const mimeTypes = {
@@ -1015,6 +1133,8 @@ const init = async () => {
     fsWriteQueue.finally(() => fs.close()).catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
   };
   renderTabs();
+  refreshProjectSelect();
+  saveProjectState();
   run();
 };
 
