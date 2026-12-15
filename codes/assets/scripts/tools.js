@@ -171,6 +171,33 @@ const initFavorites = async (button, storage, token) => {
   }
 };
 
+createUI.pcRecommended = (heading) => {
+  if (!heading || $(".pc-recommended-badge", heading)) return null;
+  const badge = c("button");
+  const tooltip = c("span");
+  badge.type = "button";
+  badge.className = "pc-recommended-badge";
+  badge.textContent = "PC推奨";
+  badge.setAttribute("aria-label", "PCでの使用を想定したツールです");
+  badge.setAttribute("aria-expanded", "false");
+  badge.setAttribute("aria-describedby", "pc-recommended-tooltip");
+  tooltip.id = "pc-recommended-tooltip";
+  tooltip.className = "pc-recommended-tooltip";
+  tooltip.setAttribute("role", "tooltip");
+  tooltip.textContent = "PCでの使用を想定しています。";
+  badge.appendChild(tooltip);
+  heading.appendChild(badge);
+  const close = () => badge.setAttribute("aria-expanded", "false");
+  const onDocumentClick = (event) => { if (!badge.contains(event.target)) close(); };
+  const onKeydown = (event) => { if (event.key === "Escape") { close(); badge.blur(); } };
+  badge.addEventListener("click", () => badge.setAttribute("aria-expanded", String(badge.getAttribute("aria-expanded") !== "true")));
+  document.addEventListener("click", onDocumentClick);
+  document.addEventListener("keydown", onKeydown);
+  return () => {
+    document.removeEventListener("click", onDocumentClick);
+    document.removeEventListener("keydown", onKeydown);
+  };
+};
 const init = async () => {
   activeCleanup?.();
   activeCleanup = null;
@@ -197,6 +224,10 @@ const init = async () => {
   const buttons = $(".tool-buttons");
   if (!buttons) return;
 
+  if (settings["pc-recommended"] === true) {
+    const cleanup = createUI.pcRecommended($(".tool-header h1"));
+    if (cleanup) cleanups.push(cleanup);
+  }
   const shareBtn = $(".tool-share", buttons);
   const favoriteBtn = $(".tool-favorite", buttons);
   const cleanups = [];
