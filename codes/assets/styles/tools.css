@@ -33,7 +33,7 @@
   flex:0 0 2.25rem;
   width:2.25rem;
   height:2.25rem;
-  color:var(--accent-strong);
+  color:var(--accent);
 }
 
 .tool-name { color:var(--text-primary); }
@@ -112,7 +112,7 @@
 .tool-details h2 i {
   width:1.2rem;
   height:1.2rem;
-  color:var(--accent-strong);
+  color:var(--accent);
 }
 .tool-details h3 {
   margin-top:var(--space-3);
