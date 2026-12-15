@@ -183,10 +183,7 @@ class ToolTooltip extends HTMLElement {
       });
     }
     if (triggers.has("click")) {
-      add("click", (event) => {
-        if (event.target.closest("a,button,input,select,textarea") !== event.target && event.target !== target) {
-          // Clicks bubbling from nested controls still count as a click on the configured target.
-        }
+      add("click", () => {
         this._openBy.has("click") ? this.hide("click") : this.show("click");
       });
     }
@@ -201,6 +198,8 @@ class ToolTooltip extends HTMLElement {
   }
 
   unbindTarget() {
+    this._observer?.disconnect();
+    this._observer = null;
     this._listeners.splice(0).forEach((remove) => remove());
     if (this._describedTarget && this._tooltip) {
       const ids = (this._describedTarget.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== this._tooltip.id);
@@ -244,7 +243,7 @@ class ToolTooltip extends HTMLElement {
       y = rect.top + rect.height / 2;
     }
     if (placement === "right") {
-      x = rect.right + tip.width / 2 + gap;
+      x = rect.right + gap;
       y = rect.top + rect.height / 2;
     }
     if (placement === "left") x += tip.width;
