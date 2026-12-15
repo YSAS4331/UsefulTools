@@ -51,19 +51,17 @@
               <button type="button" class="view-tab" data-view="preview" role="tab" aria-selected="false"><i data-lucide="play"></i>実行結果</button>
             </div>
             <tool-toolbar class="playground-actions">
-              <button type="button" id="add-folder"><i data-lucide="folder-plus"></i>フォルダ</button>
-              <button type="button" id="add-file"><i data-lucide="file-plus-2"></i>ファイル</button>
               <button type="button" id="run-project" class="primary tool-button-primary"><i data-lucide="play"></i>実行</button>
             </tool-toolbar>
           </div>
           <div class="playground-workspace">
             <aside class="project-sidebar" aria-label="プロジェクトファイル">
-              <div class="sidebar-heading"><span><i data-lucide="folder-tree"></i>Explorer</span></div>
+              <div class="sidebar-heading"><span><i data-lucide="folder-tree"></i>Explorer</span><div class="explorer-actions"><button type="button" id="add-file" title="新しいファイル" aria-label="新しいファイル"><i data-lucide="file-plus-2"></i></button><button type="button" id="add-folder" title="新しいフォルダ" aria-label="新しいフォルダ"><i data-lucide="folder-plus"></i></button></div></div>
               <div class="file-tabs" id="file-tabs" role="tree"></div>
             </aside>
             <section class="editor-pane workspace-view" data-panel="workspace" aria-label="コードエディター">
               <div class="editor-host" id="editor-host"><div class="editor-loading">Editor2を読み込んでいます…</div></div>
-              <div class="editor-status"><span id="active-file-name">index.html</span><span id="editor-status-message">変更はこのブラウザに自動保存されます</span></div>
+              <div class="editor-status"><span id="active-file-name">index.html</span><span id="editor-status-message">このセッションのみ・保存されません</span></div>
             </section>
             <section class="preview-pane preview-view" data-panel="preview" aria-label="実行結果" hidden>
               <div class="pane-heading">
@@ -82,7 +80,7 @@
         <footer class="tool-details">
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
-            <p>複数のHTML・CSS・JavaScriptファイルを編集し、ブラウザ標準のES Modulesとして実行できます。ローカルファイル間のImportはEditor2のJavaScript ASTから検出し、実行用Import Mapを生成します。</p>
+            <p>複数のHTML・CSS・JavaScriptファイルを一時的に編集し、ブラウザ標準のES Modulesとして実行できます。プロジェクトはメモリ上だけに保持され、ページを離れると破棄されます。ローカルファイル間のImportはEditor2のJavaScript ASTから検出し、実行用Import Mapを生成します。</p>
             <p>コードはプレビュー用iframe内で実行されます。実験用のコードを入力し、信頼できないコードを実行する場合は注意してください。</p>
           </section>
           <section>
