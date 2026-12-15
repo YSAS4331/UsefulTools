@@ -559,7 +559,7 @@ const init = async () => {
         });
         window.fetch = (input, init) => {
           const raw = input instanceof Request ? input.url : String(input);
-          if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/|\\/)/i.test(raw)) return nativeFetch(input, init);
+          if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(raw)) return nativeFetch(input, init);
           const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
           if (method !== "GET" && method !== "HEAD") return nativeFetch(input, init);
           const id = ++nextVfsFetchId;
