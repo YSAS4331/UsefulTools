@@ -559,27 +559,65 @@ const init = async () => {
         outputHtml = outputHtml.slice(0, item.start) + item.value + outputHtml.slice(item.end);
       }
       const parsedHtml = new DOMParser().parseFromString(outputHtml, "text/html");
-      for (const element of parsedHtml.querySelectorAll("*")) {
-        for (const attribute of ["src", "poster", "data"]) {
-          if (!element.hasAttribute(attribute)) continue;
-          const url = await createAssetUrl(element.getAttribute(attribute), "index.html");
-          if (url) element.setAttribute(attribute, url);
-        }
-        if (element.tagName === "LINK" && element.hasAttribute("href")) {
-          const url = await createAssetUrl(element.getAttribute("href"), "index.html");
-          if (url) element.setAttribute("href", url);
-        }
-        if (element.hasAttribute("srcset")) {
-          const rewritten = [];
-          for (const part of element.getAttribute("srcset").split(",")) {
-            const [candidate, ...descriptor] = part.trim().split(/\s+/);
-            const url = await createAssetUrl(candidate, "index.html");
-            rewritten.push([url || candidate, ...descriptor].join(" "));
+      const htmlUrlAttributes = {
+        src: "single",
+        poster: "single",
+        data: "single",
+        background: "single",
+        srcset: "srcset",
+        imagesrcset: "srcset",
+        "xlink:href": "single",
+        href: "href"
+      };
+      const resourceLinkRels = new Set([
+        "stylesheet", "icon", "apple-touch-icon", "mask-icon", "preload",
+        "modulepreload", "prefetch", "manifest", "apple-touch-startup-image"
+      ]);
+      const rewriteSrcset = async value => {
+        const candidates = [];
+        let start = 0;
+        let dataUrl = false;
+        for (let i = 0; i <= value.length; i++) {
+          const char = value[i];
+          if (i === start && value.slice(i, i + 5).toLowerCase() === "data:") dataUrl = true;
+          if (i === value.length || (char === "," && !dataUrl)) {
+            const part = value.slice(start, i).trim();
+            if (part) {
+              const match = part.match(/^(\\S+)([\\s\\S]*)$/);
+              const candidate = match?.[1] || part;
+              const url = await createAssetUrl(candidate, "index.html");
+              candidates.push((url || candidate) + (match?.[2] || ""));
+            }
+            start = i + 1;
+            dataUrl = false;
           }
-          element.setAttribute("srcset", rewritten.join(", "));
         }
-        if (element.hasAttribute("style")) element.setAttribute("style", await rewriteCssUrls(element.getAttribute("style"), "index.html"));
-        if (element.tagName === "STYLE") element.textContent = await rewriteCssUrls(element.textContent, "index.html");
+        return candidates.join(", ");
+      };
+      for (const element of parsedHtml.querySelectorAll("*")) {
+        for (const attribute of [...element.attributes]) {
+          const name = attribute.name.toLowerCase();
+          const kind = htmlUrlAttributes[name];
+          if (!kind) continue;
+          if (name === "href") {
+            const tag = element.tagName.toLowerCase();
+            const rels = (element.getAttribute("rel") || "").toLowerCase().split(/\\s+/);
+            const isSvgResource = ["use", "image", "feimage"].includes(tag) && element.namespaceURI?.includes("svg");
+            if (!isSvgResource && !(tag === "link" && rels.some(rel => resourceLinkRels.has(rel)))) continue;
+          }
+          if (kind === "srcset") {
+            element.setAttribute(attribute.name, await rewriteSrcset(attribute.value));
+            continue;
+          }
+          const url = await createAssetUrl(attribute.value, "index.html");
+          if (url) element.setAttribute(attribute.name, url);
+        }
+        if (element.hasAttribute("style")) {
+          element.setAttribute("style", await rewriteCssUrls(element.getAttribute("style"), "index.html"));
+        }
+        if (element.tagName === "STYLE") {
+          element.textContent = await rewriteCssUrls(element.textContent, "index.html");
+        }
       }
       outputHtml = "<!doctype html>\n" + parsedHtml.documentElement.outerHTML;
       const hasModules = moduleEntries.length > 0;
