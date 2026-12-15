@@ -1680,8 +1680,8 @@ const init = () => {
     storage.set("imageEditor:result",{
       target: handoff.target || "image-editor",
       dataUrl: exportPng(),
-      svg: exportSvg(),
-      document: snapshot(),
+      svg: handoff.target?.path?.toLowerCase().endsWith(".svg") ? exportSvg() : null,
+      document: handoff.target?.type === "web-playground" ? null : snapshot(),
       playgroundState: handoff.playgroundState || null,
       createdAt: Date.now()
     });
