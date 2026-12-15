@@ -114,6 +114,10 @@ article {
   margin: 0;
 }
 
+#tools > section > h2 i {
+  color: var(--accent);
+}
+
 @media (max-width: 600px) {
   #hero {
     padding: var(--space-8) var(--space-3);
@@ -193,7 +197,7 @@ article {
   height: 2.5rem;
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
-  color: var(--accent-strong);
+  color: var(--accent);
 }
 
 .tool-card-icon i {
