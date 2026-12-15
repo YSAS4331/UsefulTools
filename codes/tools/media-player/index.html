@@ -30,7 +30,8 @@
 {
   "tool-fullscreen": true,
   "sidebar-swipe": false,
-  "pc-recommended": false
+  "pc-recommended": false,
+  "components": ["tool-tabs"]
 }
       </script>
       <article class="tool-container">
@@ -98,14 +99,14 @@
                 <button type="button" id="mini-next-button" aria-label="次のファイル"><i data-lucide="skip-forward"></i></button>
               </section>
               <section class="content-section">
-                <section class="content-panel" data-content-panel="playlist" hidden>
+                <section id="playlist-panel" class="content-panel" data-content-panel="playlist" hidden>
                   <div class="section-heading"><h3>次に再生</h3><button type="button" class="subtle-button" id="clear-queue-button">すべて削除</button></div>
                   <ol id="queue-list" class="queue-list"><li class="queue-empty">ファイルを追加してください</li></ol>
                 </section>
-                <section class="content-panel" data-content-panel="lyrics" hidden>
+                <section id="lyrics-panel" class="content-panel" data-content-panel="lyrics" hidden>
                   <div id="lyrics-content" class="lyrics-content"><p class="content-empty">対応する .lrc ファイルを一緒に追加すると、ここに歌詞が表示されます。</p></div>
                 </section>
-                <section class="content-panel metadata-panel" data-content-panel="info" hidden>
+                <section id="info-panel" class="content-panel metadata-panel" data-content-panel="info" hidden>
                   <div class="section-heading"><h3>メディア情報</h3></div>
                   <dl class="metadata-list" id="metadata-list">
                     <div><dt>ファイル名</dt><dd>未選択</dd></div>
@@ -116,7 +117,7 @@
                     <div id="related-files" class="related-files-list"></div>
                   </div>
                 </section>
-                <section class="content-panel" data-content-panel="library" hidden>
+                <section id="library-panel" class="content-panel" data-content-panel="library" hidden>
                   <div class="upload-areas">
                     <label for="upload-file" id="upload-container" class="upload-area">
                       <i data-lucide="file-audio"></i>
@@ -138,12 +139,12 @@
                   <ol id="files" class="library-list"><li class="library-empty">まだファイルがありません</li></ol>
                 </section>
               </section>
-              <nav class="view-navigation" aria-label="プレイヤー表示">
-                <button type="button" class="content-tab" data-content-tab="playlist">プレイリスト</button>
-                <button type="button" class="content-tab" data-content-tab="lyrics">歌詞</button>
-                <button type="button" class="content-tab" data-content-tab="library">ライブラリ <span class="nav-file-count">0</span></button>
-                <button type="button" class="content-tab" data-content-tab="info">情報</button>
-              </nav>
+              <tool-tabs class="view-navigation" aria-label="プレイヤー表示">
+                <button type="button" class="content-tab" data-tool-tab data-value="playlist" data-content-tab="playlist" aria-controls="playlist-panel">プレイリスト</button>
+                <button type="button" class="content-tab" data-tool-tab data-value="lyrics" data-content-tab="lyrics" aria-controls="lyrics-panel">歌詞</button>
+                <button type="button" class="content-tab" data-tool-tab data-value="library" data-content-tab="library" aria-controls="library-panel">ライブラリ <span class="nav-file-count">0</span></button>
+                <button type="button" class="content-tab" data-tool-tab data-value="info" data-content-tab="info" aria-controls="info-panel">情報</button>
+              </tool-tabs>
             </div>
         </div>
 
