@@ -13,7 +13,7 @@ const DEFAULT_FILES = {
   }
 };
 
-const isValidProjectPath = value => typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.includes("\\") && value.split("/").every(part => part && part !== "." && part !== ".." && /^[\\w.-]+$/.test(part) && !part.startsWith("."));
+const isValidProjectPath = value => typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.includes("\\") && value.split("/").every(part => part && part !== "." && part !== ".." && /^[\w.-]+$/.test(part) && !part.startsWith("."));
 
 const pathNormalize = (value, from = "") => {
   const parts = from ? from.split("/").slice(0, -1) : [];
