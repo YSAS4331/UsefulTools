@@ -80,12 +80,12 @@
         <footer class="tool-details">
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
-            <p>複数のHTML・CSS・JavaScriptファイルを一時的に編集し、ブラウザ標準のES Modulesとして実行できます。プロジェクトはメモリ上だけに保持され、ページを離れると破棄されます。ローカルファイル間のImportはEditor2のJavaScript ASTから検出し、実行用Import Mapを生成します。 JavaScriptのfetch()では相対パスを指定すると、プロジェクト内のファイルをVFSから取得できます。</p>
+            <p>複数のHTML・CSS・JavaScriptファイルを一時的に編集し、ブラウザ標準のES Modulesとして実行できます。プロジェクトはメモリ上だけに保持され、ページを離れると破棄されます。ローカルファイル間のImportはEditor2のJavaScript ASTから検出し、実行用Import Mapを生成します。 HTML属性やCSSのurl()・@importに含まれる静的なローカルURLは実行前にBlob URLへ変換されます。JavaScriptのfetch()とXMLHttpRequestでも相対パス・ルート相対パスからVFS内のファイルを取得できます。</p>
             <p>コードはプレビュー用iframe内で実行されます。実験用のコードを入力し、信頼できないコードを実行する場合は注意してください。</p>
           </section>
           <section>
             <h2><i data-lucide="lightbulb"></i>使い方</h2>
-            <p>HTML内に記述した script 要素からJavaScriptを読み込みます。type="module" の外部スクリプトをエントリーポイントとして、ローカルImport用のImport Mapを自動生成します。script要素がなければJavaScriptファイルは実行しません。fetch("./data.json")のような相対パスはプロジェクト内のファイルを参照し、外部URLは通常どおり取得します。</p>
+            <p>HTML内に記述した script 要素からJavaScriptを読み込みます。type="module" の外部スクリプトをエントリーポイントとして、ローカルImport用のImport Mapを自動生成します。script要素がなければJavaScriptファイルは実行しません。fetch("./data.json")やXMLHttpRequestの相対パス・ルート相対パスはプロジェクト内のファイルを参照し、外部URLは通常どおり取得します。HTMLのsrc・poster・srcset、CSSのurl()・@importも実行前にローカルファイルをBlob URLへ変換します。</p>
           </section>
         </footer>
       </article>
