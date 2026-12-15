@@ -653,7 +653,17 @@ const init = async () => {
     if (button.id === "toggle-console") {
       const collapsed = consolePane.classList.toggle("is-collapsed");
       toggleConsoleButton.setAttribute("aria-expanded", String(!collapsed));
-      toggleConsoleButton.textContent = collapsed ? "開く" : "閉じる";
+      const label = collapsed ? "Consoleを展開" : "Consoleを折りたたむ";
+      toggleConsoleButton.title = label;
+      toggleConsoleButton.setAttribute("aria-label", label);
+      const icon = document.createElement("i");
+      icon.setAttribute("data-lucide", collapsed ? "chevron-up" : "chevron-down");
+      toggleConsoleButton.replaceChildren(icon);
+      const storage = window.spaRouter?.commonStorage;
+      storage?.get("createIcons")?.({
+        icons: storage.get("lucideIcons"),
+        root: toggleConsoleButton
+      });
     }
     if (button.id === "upload-files") { uploadInput.click(); return; }
     if (button.id === "add-file") {
