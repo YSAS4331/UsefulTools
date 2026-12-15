@@ -461,7 +461,7 @@ async function loadPageScripts(scriptElements, base, responseUrl) {
         moduleCache.set(scriptKey, mod);
       }
       activeModules.push(mod);
-      mod.init?.();
+      await mod.init?.();
       if (isOnce) executedOnceScripts.add(scriptKey);
     } catch (err) {
       console.error("Script load failed:", resolved.href, err);
