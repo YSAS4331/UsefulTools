@@ -4,7 +4,7 @@ class ToolInput extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     root.innerHTML = `
       <style>
-        :host { display: block; min-width: 0; }
+        :host { display: contents; }
         ::slotted(input) {
           box-sizing: border-box;
           width: 100%;
