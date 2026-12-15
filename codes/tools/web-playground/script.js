@@ -298,21 +298,65 @@ const init = async () => {
       }
       node.files.push({ name, label: parts.at(-1) });
     }
+    const createItemRow = (path, type, className) => {
+      const row = document.createElement("div");
+      row.className = "file-tree-row";
+      row.dataset.treePath = path;
+      row.dataset.treeType = type;
+      row.draggable = true;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "file-tree-item " + className;
+      button.setAttribute("role", "treeitem");
+      button.title = path;
+      button.dataset.treePath = path;
+      button.dataset.treeType = type;
+      const menuButton = document.createElement("button");
+      menuButton.type = "button";
+      menuButton.className = "file-tree-menu-button";
+      menuButton.title = "ファイル操作";
+      menuButton.setAttribute("aria-label", path + " の操作");
+      menuButton.setAttribute("aria-haspopup", "menu");
+      menuButton.setAttribute("aria-expanded", "false");
+      menuButton.innerHTML = '<i data-lucide="ellipsis"></i>';
+      menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+        const current = row.querySelector(".file-tree-menu");
+        tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.remove());
+        tabs.querySelectorAll(".file-tree-menu-button").forEach(item => item.setAttribute("aria-expanded", "false"));
+        if (current) return;
+        const menu = document.createElement("div");
+        menu.className = "file-tree-menu";
+        menu.setAttribute("role", "menu");
+        const addAction = (label, action, icon) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "file-tree-menu-item";
+          item.setAttribute("role", "menuitem");
+          item.dataset.fileAction = action;
+          item.innerHTML = '<i data-lucide="' + icon + '"></i><span></span>';
+          item.querySelector("span").textContent = label;
+          menu.append(item);
+        };
+        addAction("名前を変更", "rename", "pencil");
+        addAction("パスをコピー", "copy", "copy");
+        if (type === "file") addAction("ダウンロード", "download", "download");
+        row.append(menu);
+        menuButton.setAttribute("aria-expanded", "true");
+        const storage = window.spaRouter?.commonStorage;
+        storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: menu });
+      }, { signal });
+      row.append(button, menuButton);
+      return { row, button };
+    };
     const renderNode = (node, container) => {
       const folders = [...node.folders].sort(([a], [b]) => a.localeCompare(b, "ja"));
       for (const [folder, child] of folders) {
-        const item = document.createElement("div");
-        item.className = "file-tree-group";
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "file-tree-item file-tree-folder";
-        button.setAttribute("role", "treeitem");
+        const group = document.createElement("div");
+        group.className = "file-tree-group";
+        const { row, button } = createItemRow(child.path, "folder", "file-tree-folder");
         const expanded = expandedFolders.has(child.path);
         button.setAttribute("aria-expanded", String(expanded));
-        button.title = child.path;
-        button.dataset.treePath = child.path;
-        button.dataset.treeType = "folder";
-        button.draggable = true;
         const chevron = document.createElement("i");
         chevron.setAttribute("data-lucide", expanded ? "chevron-down" : "chevron-right");
         const icon = document.createElement("i");
@@ -324,26 +368,19 @@ const init = async () => {
           expandedFolders.has(child.path) ? expandedFolders.delete(child.path) : expandedFolders.add(child.path);
           renderTabs();
         }, { signal });
-        item.append(button);
+        group.append(row);
         if (expanded) {
           const children = document.createElement("div");
           children.className = "file-tree-children";
           children.setAttribute("role", "group");
           renderNode(child, children);
-          item.append(children);
+          group.append(children);
         }
-        container.append(item);
+        container.append(group);
       }
       for (const file of node.files.sort((a, b) => a.label.localeCompare(b.label, "ja"))) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "file-tree-item file-tree-file";
-        button.setAttribute("role", "treeitem");
+        const { row, button } = createItemRow(file.name, "file", "file-tree-file");
         button.setAttribute("aria-selected", String(file.name === activeFile));
-        button.title = file.name;
-        button.dataset.treePath = file.name;
-        button.dataset.treeType = "file";
-        button.draggable = true;
         const spacer = document.createElement("span");
         spacer.className = "file-tree-chevron-spacer";
         const extension = file.label.split(".").pop().toLowerCase();
@@ -351,13 +388,11 @@ const init = async () => {
           html: "file-code", htm: "file-code", css: "palette",
           js: "file-json", mjs: "file-json", json: "braces"
         };
-        const iconName = languageIcons[extension];
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", languageIcons[extension] || "file");
         const label = document.createElement("span");
         label.textContent = file.label;
-        button.append(spacer);
-        const icon = document.createElement("i");
-        icon.setAttribute("data-lucide", iconName || "file");
-        button.append(icon, label);
+        button.append(spacer, icon, label);
         button.addEventListener("click", () => {
           if (files.get(file.name)?.binary) {
             setStatus("このファイルはバイナリ形式のため、エディターでは開けません");
@@ -365,15 +400,12 @@ const init = async () => {
           }
           switchFile(file.name);
         }, { signal });
-        container.append(button);
+        container.append(row);
       }
     };
     renderNode(tree, tabs);
     const storage = window.spaRouter?.commonStorage;
-    storage?.get("createIcons")?.({
-      icons: storage.get("lucideIcons"),
-      root: tabs
-    });
+    storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: tabs });
   };
   const moveTreeItem = async (source, type, destination) => {
     if (!source || destination === source || destination.startsWith(source + "/")) return false;
