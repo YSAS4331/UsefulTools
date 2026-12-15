@@ -530,7 +530,7 @@ const init = async () => {
         }
         addEventListener("error", event => send("error", [event.message]));
         addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
-      <\/script>`;
+      </script>`;
       const injected = `<style>html,body{background-color:#fff;color:#000;}</style>${bridge}${boot}`;
       const headTag = /<head\b[^>]*>/i;
       const htmlTag = /<html\b[^>]*>/i;
