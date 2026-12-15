@@ -218,6 +218,7 @@ const init = async () => {
     return snapshot;
   };
   const host = $("#editor-host", root);
+  const svgViewTabs = $("#svg-view-tabs", root);
   const tabs = $("#file-tabs", root);
   const status = $("#project-status", root);
   const activeName = $("#active-file-name", root);
@@ -236,6 +237,8 @@ const init = async () => {
   let runId = 0;
   let previewBlobUrls = [];
   let imagePreviewUrl = null;
+  let svgPreviewUrl = null;
+  let svgView = "code";
   let dirty = false;
   let previewNeedsVisibleRender = false;
 
@@ -513,6 +516,17 @@ const init = async () => {
     editorCleanup?.();
     editorCleanup = null;
     editor = null;
+    if (svgPreviewUrl) {
+      URL.revokeObjectURL(svgPreviewUrl);
+      svgPreviewUrl = null;
+    }
+    svgView = "code";
+    svgViewTabs.hidden = !/\.svg$/i.test(name);
+    svgViewTabs.querySelectorAll("[data-svg-view]").forEach(button => {
+      const active = button.dataset.svgView === "code";
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
     if (imagePreviewUrl) {
       URL.revokeObjectURL(imagePreviewUrl);
       imagePreviewUrl = null;
@@ -874,6 +888,42 @@ const init = async () => {
     return;
   }
 
+  svgViewTabs.addEventListener("click", async event => {
+    const button = event.target.closest("[data-svg-view]");
+    if (!button || !/\.svg$/i.test(activeFile)) return;
+    const nextView = button.dataset.svgView;
+    if (nextView === svgView) return;
+    if (nextView === "preview") {
+      saveCurrent();
+      await fsWriteQueue;
+      const content = editor?.value ?? files.get(activeFile)?.content ?? "";
+      if (svgPreviewUrl) URL.revokeObjectURL(svgPreviewUrl);
+      svgPreviewUrl = URL.createObjectURL(new Blob([content], { type: "image/svg+xml;charset=utf-8" }));
+      const viewer = document.createElement("div");
+      viewer.className = "file-image-preview svg-inline-preview";
+      const image = document.createElement("img");
+      image.src = svgPreviewUrl;
+      image.alt = activeFile;
+      image.addEventListener("error", () => setStatus("SVGを表示できませんでした", true), { once: true });
+      viewer.append(image);
+      host.replaceChildren(viewer);
+      editorCleanup?.();
+      editorCleanup = null;
+      editor = null;
+      statusMessage.textContent = "SVGプレビュー";
+    } else {
+      const name = activeFile;
+      svgView = "code";
+      await switchFile(name);
+    }
+    svgView = nextView;
+    svgViewTabs.querySelectorAll("[data-svg-view]").forEach(tab => {
+      const active = tab.dataset.svgView === nextView;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    setStatus(nextView === "preview" ? "SVGをプレビューしています" : "SVGを編集中");
+  }, { signal });
   const uploadInput = $("#upload-file-input", root);
   const storeUploadedFile = async (name, bytes, mime = "", overwrite = false) => {
     if (!isValidProjectPath(name) || folderPaths.has(name) ||
@@ -1301,6 +1351,8 @@ const init = async () => {
     previewBlobUrls = [];
     if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
     imagePreviewUrl = null;
+    if (svgPreviewUrl) URL.revokeObjectURL(svgPreviewUrl);
+    svgPreviewUrl = null;
     editor = null;
     fsWriteQueue.finally(() => fs.close()).catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
   };
