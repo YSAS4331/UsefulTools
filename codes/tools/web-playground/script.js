@@ -197,6 +197,7 @@ const init = async () => {
       if (!(await fs.exists(current))) await fs.mkdir(current);
     }
   };
+  for (const folder of initialFolders) await ensureVfsDirectory(folder);
   for (const [name, file] of Object.entries(initialFiles)) {
     if (!isValidProjectPath(name)) continue;
     const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
