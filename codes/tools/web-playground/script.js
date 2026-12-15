@@ -13,6 +13,8 @@ const DEFAULT_FILES = {
   }
 };
 
+const isValidProjectPath = value => typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.includes("\\") && value.split("/").every(part => part && part !== "." && part !== ".." && /^[\\w.-]+$/.test(part) && !part.startsWith("."));
+
 const pathNormalize = (value, from = "") => {
   const parts = from ? from.split("/").slice(0, -1) : [];
   for (const part of value.split("/")) {
@@ -173,7 +175,7 @@ const init = async () => {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (saved && typeof saved === "object" && !Array.isArray(saved)) {
       const valid = Object.entries(saved).filter(([name, file]) =>
-        name !== "importmap.json" && /^[\\w.-]+$/.test(name) && file && typeof file.content === "string" &&
+        name !== "importmap.json" && isValidProjectPath(name) && file && typeof file.content === "string" &&
         typeof file.lang === "string"
       );
       if (valid.length) initialFiles = Object.fromEntries(valid);
@@ -184,14 +186,27 @@ const init = async () => {
   const fs = new VFS();
   await fs.ready;
   const files = new Map();
+  const ensureVfsDirectory = async path => {
+    let current = "";
+    for (const part of path.split("/").filter(Boolean)) {
+      current += "/" + part;
+      if (!(await fs.exists(current))) await fs.mkdir(current);
+    }
+  };
   for (const [name, file] of Object.entries(initialFiles)) {
-    const normalized = `/${name}`;
-    await fs.writeTextFile(normalized, file.content);
+    if (!isValidProjectPath(name)) continue;
+    const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+    if (directory) await ensureVfsDirectory(directory);
+    await fs.writeTextFile("/" + name, file.content);
     files.set(name, { ...file });
   }
   let fsWriteQueue = Promise.resolve();
   const writeVfsFile = (name, content) => {
-    fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => fs.writeTextFile(`/${name}`, content));
+    fsWriteQueue = fsWriteQueue.catch(() => {}).then(async () => {
+      const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+      if (directory) await ensureVfsDirectory(directory);
+      await fs.writeTextFile("/" + name, content);
+    });
     return fsWriteQueue;
   };
   const readVfsFile = async name => fs.readTextFile(`/${name}`);
