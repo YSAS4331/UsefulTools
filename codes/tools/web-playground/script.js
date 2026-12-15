@@ -530,8 +530,13 @@ const init = async () => {
   };
   const storage = window.spaRouter?.commonStorage;
   const pendingImageResult = storage?.get("imageEditor:result") || null;
-  if (pendingImageResult?.playgroundState) {
-    await restoreWorkspaceState(pendingImageResult.playgroundState);
+  const pendingImageHandoff = storage?.get("imageEditor:handoff") || null;
+  const pendingWorkspaceState = pendingImageResult?.playgroundState || pendingImageHandoff?.playgroundState;
+  if (pendingWorkspaceState) {
+    await restoreWorkspaceState(pendingWorkspaceState);
+    if (!pendingImageResult && pendingImageHandoff?.target?.type === "web-playground") {
+      storage?.delete("imageEditor:handoff");
+    }
   }
   const refreshProjectSelect = () => {
     if (!projectSelect) return;
