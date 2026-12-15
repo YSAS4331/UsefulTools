@@ -84,18 +84,18 @@ class UISettings extends HTMLElement {
         .action:hover { background:var(--bg-hover); }
         .action:disabled { opacity:.45; cursor:default; }
         .action.danger { color:var(--danger, #dc4545); }
-        .history-list {
+        .history-list, .favorite-list {
           display:grid; gap:0.25em; max-height:10em; overflow:auto;
           padding:0; overscroll-behavior:contain;
         }
-        .history-item {
+        .history-item, .favorite-item {
           display:flex; align-items:center; justify-content:space-between; gap:0.7em;
           padding:0.4em 0.5em; border-bottom:1px solid var(--border-color);
         }
-        .history-copy { display:grid; gap:0.15em; min-width:0; }
-        .history-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.82em; }
+        .history-copy, .favorite-copy { display:grid; gap:0.15em; min-width:0; }
+        .history-copy strong, .favorite-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.82em; }
         .history-copy small { color:var(--text-tertiary); font-size:0.7em; }
-        .history-item .action { flex:none; padding:0.3em 0.5em; font-size:0.74em; }
+        .history-item .action, .favorite-item .action { flex:none; padding:0.3em 0.5em; font-size:0.74em; }
         .empty { padding:0.5em 0; color:var(--text-tertiary); font-size:0.8em; }
         .backup-actions { display:flex; flex-wrap:wrap; gap:0.4em; }
         .status { min-height:1.1em; color:var(--text-secondary); font-size:0.78em; }
@@ -189,8 +189,9 @@ class UISettings extends HTMLElement {
         <ui-collapse label="お気に入り" group="data">
           <div class="section">
           <div class="section-heading"><h3>お気に入り</h3><span class="muted" id="favorite-count">読み込み中...</span></div>
-          <p>登録したお気に入りをすべて解除します。</p>
-          <button class="action danger" id="clear-favorites" type="button">お気に入りをリセット</button>
+          <p>お気に入りを個別に解除したり、すべて解除できます。</p>
+          <div class="favorite-list" id="favorite-list"><div class="empty">お気に入りを読み込み中...</div></div>
+          <button class="action danger" id="clear-favorites" type="button">お気に入りをすべて解除</button>
         
           </div>
         </ui-collapse>
@@ -224,6 +225,7 @@ class UISettings extends HTMLElement {
     this.themeSelect = this.shadowRoot.querySelector("#theme");
     this.accentSelect = this.shadowRoot.querySelector("#accent-color");
     this.historyList = this.shadowRoot.querySelector("#history-list");
+    this.favoriteList = this.shadowRoot.querySelector("#favorite-list");
     this.historyCount = this.shadowRoot.querySelector("#history-count");
     this.favoriteCount = this.shadowRoot.querySelector("#favorite-count");
     this.backupStatus = this.shadowRoot.querySelector("#backup-status");
@@ -251,6 +253,10 @@ class UISettings extends HTMLElement {
     this.historyList.addEventListener("click", (event) => {
       const button = event.target.closest("[data-delete-history]");
       if (button) this.deleteHistoryItem(button.dataset.deleteHistory);
+    });
+    this.favoriteList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-delete-favorite]");
+      if (button) this.deleteFavoriteItem(button.dataset.deleteFavorite);
     });
   }
 
@@ -396,6 +402,7 @@ class UISettings extends HTMLElement {
       this.historyCount.textContent = `${history.length}件`;
       this.favoriteCount.textContent = `${favorites.length}件`;
       this.historyList.replaceChildren();
+      this.favoriteList.replaceChildren();
       if (!history.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
@@ -420,6 +427,30 @@ class UISettings extends HTMLElement {
           remove.setAttribute("aria-label", (item.title || item.key || item.id) + "を履歴から削除");
           row.append(copy, remove);
           this.historyList.append(row);
+        }
+      }
+      if (!favorites.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "お気に入りはありません。";
+        this.favoriteList.append(empty);
+      } else {
+        for (const item of favorites) {
+          const row = document.createElement("div");
+          row.className = "favorite-item";
+          const copy = document.createElement("div");
+          copy.className = "favorite-copy";
+          const title = document.createElement("strong");
+          title.textContent = item.title || item.key || item.id;
+          copy.append(title);
+          const remove = document.createElement("button");
+          remove.className = "action";
+          remove.type = "button";
+          remove.textContent = "解除";
+          remove.dataset.deleteFavorite = String(item.id);
+          remove.setAttribute("aria-label", (item.title || item.key || item.id) + "をお気に入りから解除");
+          row.append(copy, remove);
+          this.favoriteList.append(row);
         }
       }
       this.dataUnsubscribe?.();
@@ -458,6 +489,17 @@ class UISettings extends HTMLElement {
     } catch (error) {
       this.setStatus("履歴を削除できませんでした。");
       console.error("[settings] 履歴の一括削除に失敗しました。", error);
+    }
+  }
+
+  async deleteFavoriteItem(id) {
+    try {
+      const db = await this.getDB();
+      await db.store("favorite").delete(id);
+      await this.loadData();
+    } catch (error) {
+      this.setStatus("お気に入りを解除できませんでした。");
+      console.error("[settings] お気に入りの解除に失敗しました。", error);
     }
   }
 
