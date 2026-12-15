@@ -180,6 +180,8 @@ createUI.pcRecommended = (heading, storage) => {
 
   const badge = c("span");
   badge.className = "pc-recommended-badge";
+  badge.setAttribute("role", "img");
+  badge.setAttribute("tabindex", "0");
   badge.setAttribute("aria-label", "PCでの使用を想定しています");
   badge.innerHTML = '<i data-lucide="monitor" aria-hidden="true"></i>';
 
