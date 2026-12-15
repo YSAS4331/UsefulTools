@@ -180,8 +180,11 @@ const init = async () => {
   const vfsPath = name => [activeRoot, name].filter(Boolean).join("/");
   const ensureVfsDirectory = async (path, rootName = activeRoot) => {
     let current = rootName ? "/" + rootName : "";
+    let relative = "";
     for (const part of path.split("/").filter(Boolean)) {
       current += "/" + part;
+      relative = relative ? relative + "/" + part : part;
+      if (rootName === activeRoot) folderPaths.add(relative);
       if (!(await fs.exists(current))) await fs.mkdir(current);
     }
   };
@@ -839,6 +842,12 @@ const init = async () => {
           saveCurrent();
           await fsWriteQueue;
           saveProjectState();
+          editorCleanup?.();
+          editorCleanup = null;
+          editor = null;
+          editorInstances.clear();
+          host.replaceChildren();
+          activeFile = "";
           activeRoot = rootName;
           projects.set(rootName, { files: new Map(), folders: new Set() });
           files.clear();
