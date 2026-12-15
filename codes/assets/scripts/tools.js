@@ -171,28 +171,45 @@ const initFavorites = async (button, storage, token) => {
   }
 };
 
-createUI.pcRecommended = (heading) => {
+createUI.pcRecommended = (heading, storage) => {
   if (!heading || $(".pc-recommended-badge", heading)) return null;
+
   const badge = c("button");
-  const tooltip = c("span");
   badge.type = "button";
   badge.className = "pc-recommended-badge";
-  badge.textContent = "PC推奨";
   badge.setAttribute("aria-label", "PCでの使用を想定したツールです");
   badge.setAttribute("aria-expanded", "false");
   badge.setAttribute("aria-describedby", "pc-recommended-tooltip");
-  tooltip.id = "pc-recommended-tooltip";
-  tooltip.className = "pc-recommended-tooltip";
-  tooltip.setAttribute("role", "tooltip");
-  tooltip.textContent = "PCでの使用を想定しています。";
-  badge.appendChild(tooltip);
+  badge.innerHTML = `
+    <i data-lucide="monitor" aria-hidden="true"></i>
+    <span class="pc-recommended-label">PC推奨</span>
+    <span id="pc-recommended-tooltip" class="pc-recommended-tooltip" role="tooltip">
+      PCでの使用を想定しています。
+    </span>
+  `;
   heading.appendChild(badge);
+
+  const create = storage?.get("createIcons");
+  const icons = storage?.get("lucideIcons");
+  if (create && icons) create({ icons, root: badge });
+
   const close = () => badge.setAttribute("aria-expanded", "false");
-  const onDocumentClick = (event) => { if (!badge.contains(event.target)) close(); };
-  const onKeydown = (event) => { if (event.key === "Escape") { close(); badge.blur(); } };
-  badge.addEventListener("click", () => badge.setAttribute("aria-expanded", String(badge.getAttribute("aria-expanded") !== "true")));
+  const onDocumentClick = (event) => {
+    if (!badge.contains(event.target)) close();
+  };
+  const onKeydown = (event) => {
+    if (event.key === "Escape") {
+      close();
+      badge.blur();
+    }
+  };
+
+  badge.addEventListener("click", () => {
+    badge.setAttribute("aria-expanded", String(badge.getAttribute("aria-expanded") !== "true"));
+  });
   document.addEventListener("click", onDocumentClick);
   document.addEventListener("keydown", onKeydown);
+
   return () => {
     document.removeEventListener("click", onDocumentClick);
     document.removeEventListener("keydown", onKeydown);
@@ -224,13 +241,13 @@ const init = async () => {
   const buttons = $(".tool-buttons");
   if (!buttons) return;
 
+  const cleanups = [];
   if (settings["pc-recommended"] === true) {
-    const cleanup = createUI.pcRecommended($(".tool-header h1"));
+    const cleanup = createUI.pcRecommended($(".tool-header h1"), window.spaRouter?.commonStorage);
     if (cleanup) cleanups.push(cleanup);
   }
   const shareBtn = $(".tool-share", buttons);
   const favoriteBtn = $(".tool-favorite", buttons);
-  const cleanups = [];
 
   shareBtn?.addEventListener("click", async () => {
     const shareData = {
