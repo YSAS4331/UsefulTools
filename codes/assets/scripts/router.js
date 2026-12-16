@@ -43,6 +43,9 @@ window.addEventListener("beforeunload", (event) => {
       if (!guard.beforeUnload?.()) continue;
     } catch (error) {
       console.error("[router] beforeLeave beforeUnload failed:", error);
+      event.preventDefault();
+      event.returnValue = "";
+      return;
     }
     event.preventDefault();
     event.returnValue = "";
@@ -297,6 +300,20 @@ async function navigate(pathWithQuery, push = true, hash = "") {
 
   log("[navigate]", "from:", from, "to:", key);
 
+  // 共通離脱ガード（SPA遷移）
+  for (const guard of [...beforeLeaveHooks]) {
+    if (guard.page != null && !matchesPage(guard.page, from)) continue;
+    if (typeof guard.beforeNavigate !== "function") continue;
+    let result;
+    try {
+      result = await guard.beforeNavigate(key, from);
+    } catch (error) {
+      console.error("[router] beforeLeave hook failed:", error);
+      result = false;
+    }
+    if (result === false) return;
+  }
+
   // beforeEach ガード（登録順に直列実行。フック内での追加/削除に影響されないようコピーを回す）
   for (const hook of [...beforeEachHooks]) {
     let result;
@@ -318,6 +335,9 @@ async function navigate(pathWithQuery, push = true, hash = "") {
   // page指定ありのフックは、page以外への遷移が確定した時点で自動解除
   beforeEachHooks = beforeEachHooks.filter(
     (hook) => hook.page == null || matchesPage(hook.page, key)
+  );
+  beforeLeaveHooks = beforeLeaveHooks.filter(
+    (guard) => guard.page == null || matchesPage(guard.page, key)
   );
 
   const id = ++navId;
