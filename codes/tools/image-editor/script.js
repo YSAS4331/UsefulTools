@@ -63,7 +63,7 @@ const mount = async (context) => {
   let gesture = null;
   let activeTool = "select";
   let alignmentGuides = null;
-  let handoff = storage?.get("imageEditor:handoff") || null;
+  let handoff = context?.data?.handoff ?? storage?.get("imageEditor:handoff") ?? null;
   let history = [];
   let historyIndex = -1;
   let applyingHistory = false;
@@ -1677,23 +1677,42 @@ const mount = async (context) => {
     link.download="image.png"; link.href=exportPng(); link.click();
     closeExportMenu();setStatus("PNGを書き出しました");
   },{signal});
-  $id("editor-apply").addEventListener("click",()=>{
-    if(!handoff?.returnTo || !storage) return;
-    storage.set("imageEditor:result",{
+  $id("editor-apply").addEventListener("click", async () => {
+    if (!handoff) return;
+
+    const result = {
       target: handoff.target || "image-editor",
       dataUrl: exportPng(),
       svg: handoff.target?.path?.toLowerCase().endsWith(".svg") ? exportSvg() : null,
       document: handoff.target?.type === "web-playground" ? null : snapshot(),
       playgroundState: handoff.playgroundState || null,
       createdAt: Date.now()
-    });
+    };
+
+    if (mode === "virtual") {
+      if (typeof context.complete !== "function") return;
+      const button = $id("editor-apply");
+      button.disabled = true;
+      try {
+        await context.complete(result);
+        cleanSnapshot = JSON.stringify(snapshot());
+        setStatus("編集結果を元のツールに返しました");
+      } catch (error) {
+        button.disabled = false;
+        setStatus("編集結果を返せませんでした: " + error.message);
+      }
+      return;
+    }
+
+    if (!handoff.returnTo || !storage) return;
+    storage.set("imageEditor:result", result);
     storage.delete("imageEditor:handoff");
-    const returnTo=handoff.returnTo;
-    handoff=null;
+    const returnTo = handoff.returnTo;
+    handoff = null;
     cleanSnapshot = JSON.stringify(snapshot());
     setStatus("編集結果を元のツールに返しています");
     window.spaRouter?.navigate(returnTo);
-  },{signal});
+  }, { signal });
   $id("editor-reset").addEventListener("click",()=>{
     items.length=0; selectedId=null; selectedIds.clear(); saveHistory(); renderAll(); setStatus("キャンバスをリセットしました");
   },{signal});
@@ -1724,7 +1743,7 @@ const mount = async (context) => {
   await (async()=>{
     if(handoff){
       $id("canvas-size-controls").hidden = true;
-      $id("editor-apply").hidden=!handoff.returnTo;
+      $id("editor-apply").hidden = !(mode === "virtual" ? typeof context.complete === "function" : !!handoff.returnTo);
       if (handoff.target?.type === "web-playground") {
         $id("editor-apply").innerHTML = '<i data-lucide="check"></i> Playgroundに保存';
       }
