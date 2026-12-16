@@ -1,5 +1,5 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
-import { enableModuleCompletionExtension } from "./module-completion.js";
+import { enableModuleCompletionContext } from "./module-completion.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -739,7 +739,7 @@ const init = async () => {
     });
     editorCleanup = await initEditors([next]);
     next.sourceType = moduleEntry ? "module" : "script";
-    const cleanupDependencyCompletion = await enableModuleCompletionExtension(next, name, files, parserTools);
+    const cleanupDependencyCompletion = await enableModuleCompletionContext(next, name, files, parserTools);
     const previousCleanup = editorCleanup;
     editorCleanup = async () => {
       await cleanupDependencyCompletion();
