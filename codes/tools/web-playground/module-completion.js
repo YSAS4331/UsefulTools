@@ -209,7 +209,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     return null;
   };
 
-  return editor.completions.add({
+  const dispose = editor.completions.add({
     id: "web-playground:module-members",
     priority: 100,
 
@@ -357,18 +357,12 @@ const ensureModuleCompletionExtension = editor => {
 
   extensions.register(MODULE_COMPLETION_EXTENSION_ID, {
     activate(_context, options) {
-      const dispose = createModuleCompletionProvider(
+      return createModuleCompletionProvider(
         options.editor,
         options.activeName,
         options.files,
         options.parserTools
       );
-      return {
-        dispose,
-        debug() {
-          return getDebugSnapshot();
-        }
-      };
     },
     deactivate(_context, api) {
       api?.dispose?.();
