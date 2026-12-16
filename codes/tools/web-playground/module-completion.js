@@ -346,6 +346,11 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
       }
     }
   });
+
+  return {
+    dispose,
+    debug: getDebugSnapshot
+  };
 };
 
 
