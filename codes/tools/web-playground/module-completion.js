@@ -226,7 +226,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
 
       try {
         const currentAst = ast ?? parseFile(activeName, source, editor.sourceType).ast;
-        const chain = access[1].match(/[$A-Z_a-z][$\\w]*/g) ?? [];
+        const chain = access[1].match(/[$A-Z_a-z][$\w]*/g) ?? [];
         const rootName = chain[0];
         if (!rootName) {
           debugState.misses++;
