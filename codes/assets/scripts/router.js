@@ -20,6 +20,7 @@ let activeStyles = [];
 let activeModules = [];
 let navId = 0;
 let historyIndex = 0;
+let pendingPopstateRollback = null;
 let navController;
 let isNavigating = false;
 
@@ -557,9 +558,21 @@ function showErrorPage() {
 /* back/forward */
 window.addEventListener("popstate", async (event) => {
   const to = normalize(location.href);
+  const eventIndex = event.state?.__spaRouterIndex;
+
+  // ガード拒否後の history.go() による復元イベント。
+  // これはページ遷移ではないため、ガードを再実行せず終了する。
+  if (pendingPopstateRollback !== null &&
+      eventIndex === pendingPopstateRollback) {
+    log("[popstate] rollback restored:", eventIndex);
+    historyIndex = eventIndex;
+    pendingPopstateRollback = null;
+    return;
+  }
+
   const previousIndex = historyIndex;
-  const targetIndex = Number.isInteger(event.state?.__spaRouterIndex)
-    ? event.state.__spaRouterIndex
+  const targetIndex = Number.isInteger(eventIndex)
+    ? eventIndex
     : previousIndex - 1;
   const rollbackDirection = targetIndex < previousIndex ? 1 : -1;
 
@@ -570,7 +583,8 @@ window.addEventListener("popstate", async (event) => {
     return;
   }
 
-  // 履歴移動自体を取り消し、URLと表示中ページを一致させる
+  // 復元イベントを識別できるよう、戻す先の履歴 index を記録してから移動する。
+  pendingPopstateRollback = previousIndex;
   history.go(rollbackDirection);
 });
 
