@@ -171,7 +171,7 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
     provide(context) {
       const { source, position, ast, symbols = [], scopes = [] } = context;
       const before = source.slice(0, position);
-      const access = before.match(/((?:[$A-Z_a-z][$\\w]*\\s*(?:\\?\\.|\\.)\\s*)*[$A-Z_a-z][$\\w]*)\\s*(?:\\?\\.|\\.)\\s*([$A-Z_a-z][$\\w]*)?$/);
+      const access = before.match(/((?:[$A-Z_a-z][$\w]*\s*(?:\?\.|\.)\s*)*[$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
       if (!access) return [];
 
       try {
