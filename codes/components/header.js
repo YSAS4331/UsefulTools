@@ -104,6 +104,7 @@ a.header-brand:focus-visible {
 </header>
     `;
     this.settingsElement = document.createElement("ui-settings");
+    this.settingsElement.hidden = true;
     document.body.append(this.settingsElement);
 
     const menuButton = this.querySelector("#hamburger");
