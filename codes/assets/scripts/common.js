@@ -3,6 +3,166 @@ const { Modals, LibDB, LibDBError } = window;
 
 const modals = new Modals();
 
+let dialogSequence = 0;
+
+const installDialogStyles = () => {
+  if (document.getElementById("api-dialog-styles")) return;
+  const style = document.createElement("style");
+  style.id = "api-dialog-styles";
+  style.textContent = `
+    .api-dialog-message {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: .92rem;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .api-dialog-input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin-top: .85rem;
+      padding: .65rem .75rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md, 8px);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: .9rem;
+    }
+    .api-dialog-input:focus-visible {
+      outline: 2px solid var(--accent-strong);
+      outline-offset: 2px;
+    }
+    .api-dialog-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 5.5rem;
+      min-height: 2.35rem;
+      padding: .45rem .85rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md, 8px);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color .16s ease, border-color .16s ease;
+    }
+    .api-dialog-button:hover { background: var(--surface-hover); }
+    .api-dialog-button:focus-visible {
+      outline: 2px solid var(--accent-strong);
+      outline-offset: 2px;
+    }
+    .api-dialog-button-primary {
+      border-color: transparent;
+      background: var(--accent);
+      color: #fff;
+    }
+    .api-dialog-button-primary:hover {
+      background: var(--accent-strong);
+      color: #fff;
+    }
+  `;
+  document.head.append(style);
+};
+
+const createDialogButton = (label, variant, onClick) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.slot = "footer";
+  button.className = "api-dialog-button" + (variant === "primary" ? " api-dialog-button-primary" : "");
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
+};
+
+const showDialog = (type, message, options = {}) => new Promise((resolve) => {
+  installDialogStyles();
+
+  const id = "api-dialog-" + (++dialogSequence);
+  const modal = modals.create(id, {
+    title: options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"),
+    dialogWidth: "32rem"
+  });
+
+  const content = document.createElement("div");
+  const messageElement = document.createElement("p");
+  messageElement.className = "api-dialog-message";
+  messageElement.textContent = String(message ?? "");
+  content.append(messageElement);
+
+  let input = null;
+  if (type === "prompt") {
+    input = document.createElement("input");
+    input.className = "api-dialog-input";
+    input.type = "text";
+    input.autocomplete = "off";
+    input.value = String(options.value ?? "");
+    input.placeholder = String(options.placeholder ?? "");
+    input.setAttribute("aria-label", String(options.inputLabel ?? options.title ?? "入力"));
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      finish(input.value);
+    });
+    content.append(input);
+  }
+
+  modal.append(content);
+
+  let settled = false;
+  let removalTimer = 0;
+  const finish = (value) => {
+    if (settled) return;
+    settled = true;
+    resolve(value);
+    modal.close();
+    removalTimer = window.setTimeout(() => modals.remove(id), 260);
+  };
+
+  modal.addEventListener("close", () => {
+    if (!settled) {
+      settled = true;
+      resolve(type === "confirm" ? false : type === "prompt" ? null : undefined);
+    }
+    if (!removalTimer) removalTimer = window.setTimeout(() => modals.remove(id), 260);
+  }, { once: true });
+
+  if (type === "alert") {
+    modal.append(createDialogButton(options.confirmText ?? "閉じる", "primary", () => finish(undefined)));
+  } else if (type === "confirm") {
+    modal.append(
+      createDialogButton(options.cancelText ?? "キャンセル", "secondary", () => finish(false)),
+      createDialogButton(options.confirmText ?? "確認する", "primary", () => finish(true))
+    );
+  } else {
+    modal.append(
+      createDialogButton(options.cancelText ?? "キャンセル", "secondary", () => finish(null)),
+      createDialogButton(options.confirmText ?? "決定", "primary", () => finish(input.value))
+    );
+    requestAnimationFrame(() => input?.focus());
+  }
+});
+
+const Dialog = Object.freeze({
+  alert(message, options = {}) {
+    return showDialog("alert", message, options);
+  },
+  confirm(message, options = {}) {
+    return showDialog("confirm", message, options);
+  },
+  prompt(message, options = {}) {
+    return showDialog("prompt", message, options);
+  }
+});
+
+const APIs = Object.freeze({ Dialog });
+
+
 /* ---- Editor2 共通リフレッシュ ---- */
 const refreshEditors = (mode) => {
   document.querySelectorAll("com-editor").forEach((editor) => {
@@ -151,6 +311,7 @@ const setupCommonStorage = () => {
   cs.set("LibDB", LibDB);
   cs.set("LibDBError", LibDBError);
   cs.set("Modals", modals);
+  cs.set("APIs", APIs);
 
   const toolsPromise = fetch("/assets/tools.json")
     .then((response) => {
