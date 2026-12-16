@@ -55,11 +55,10 @@ const showDialog = async (type, message, options = {}) => {
   overlay.setAttribute("label", options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"));
   if (options.dismissible === false) overlay.setAttribute("dismissible", "false");
 
-  const content = document.createElement("div");
   const messageElement = document.createElement("p");
   messageElement.className = "api-dialog-message";
   messageElement.textContent = String(message ?? "");
-  content.append(messageElement);
+  overlay.append(messageElement);
 
   let input = null;
   if (type === "prompt") {
@@ -70,13 +69,12 @@ const showDialog = async (type, message, options = {}) => {
     input.value = String(options.value ?? "");
     input.placeholder = String(options.placeholder ?? "");
     input.setAttribute("aria-label", String(options.inputLabel ?? options.title ?? "入力"));
-    content.append(input);
+    overlay.append(input);
   }
 
   const actions = document.createElement("div");
   actions.className = "api-dialog-actions";
-  content.append(actions);
-  overlay.append(content);
+  overlay.append(actions);
 
   const createButton = (label, variant, value) => {
     const button = document.createElement("ui-button");
