@@ -1,6 +1,6 @@
 class UIModal extends HTMLElement {
   static get observedAttributes() {
-    return ["open", "title", "dismissible", "sheet-height", "dialog-width", "dialog-height", "dialog-min-height", "appearance"];
+    return ["open", "title", "dismissible", "sheet-height", "dialog-width", "dialog-height", "dialog-min-height"];
   }
 
   constructor() {
@@ -37,102 +37,6 @@ class UIModal extends HTMLElement {
             :host([dialog-height]) .dialog { height: var(--dialog-height); }
           }
           @media (max-width: 600px) { .backdrop { align-items: end; padding: 0; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); } .dialog { width: 100%; height: min(var(--sheet-height), 92dvh); max-height: 92dvh; border: 1px solid var(--border-color); border-bottom: 0; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateY(20px); } :host([open]) .dialog { transform: translateY(0); } .header { position: relative; min-height: 3.75rem; padding: 1.1rem 1.25rem .85rem; background: var(--bg-2); touch-action: pan-x; user-select: none; -webkit-user-select: none; cursor: grab; } .header:active { cursor: grabbing; } .header::before { content: ''; position: absolute; top: .45rem; left: 50%; width: 2.25rem; height: 4px; border-radius: 99px; background: var(--text-tertiary); opacity: .45; transform: translateX(-50%); } .title { font-size: 1.05rem; } .content { padding: 1.25rem; } .footer { padding: .85rem 1.25rem; } }
-          :host([appearance="tool"]) .backdrop {
-            z-index: 1100;
-            padding: 1rem;
-            background: color-mix(in srgb, var(--bg) 55%, transparent);
-            transition-duration: .18s;
-          }
-          :host([appearance="tool"]) .dialog {
-            max-height: min(88dvh, 60rem);
-            overflow: auto;
-            border-radius: var(--radius-lg, 12px);
-            background: var(--surface);
-            box-shadow: var(--glass-inner-shadow);
-            transform: translateY(8px);
-            transition-duration: .18s;
-          }
-          :host([appearance="tool"]) .header {
-            min-height: 0;
-            padding: .9rem 1rem;
-            background: var(--surface);
-          }
-          :host([appearance="tool"]) .close {
-            width: 2rem;
-            height: 2rem;
-            border: 0;
-            border-radius: var(--radius-md, 8px);
-            background: transparent;
-            color: var(--text-secondary);
-            transition: none;
-          }
-          :host([appearance="tool"]) .close:hover {
-            border-color: transparent;
-            background: var(--surface-muted);
-            color: var(--text-primary);
-          }
-          :host([appearance="tool"]) .close svg { display: none; }
-          :host([appearance="tool"]) .close::after {
-            content: "×";
-            font-size: 1.25rem;
-            line-height: 1;
-          }
-          :host([appearance="tool"]) .content {
-            overflow: visible;
-            padding: 1rem;
-            color: var(--text-primary);
-            line-height: normal;
-          }
-          :host([appearance="tool"]) .footer { display: none !important; }
-          :host([appearance="tool"]) .api-dialog-message {
-            margin: 1em 0;
-            color: inherit;
-            font-size: inherit;
-            line-height: normal;
-            white-space: normal;
-            overflow-wrap: normal;
-          }
-          :host([appearance="tool"]) .api-dialog-actions {
-            display: flex;
-            justify-content: flex-end;
-            flex-wrap: wrap;
-            gap: .55rem;
-            margin-top: 1.15rem;
-          }
-          :host([appearance="tool"]) .api-dialog-button {
-            min-width: 0;
-            min-height: 2.25rem;
-            padding: .4rem .85rem;
-            border-radius: 7px;
-            font-size: .76rem;
-            line-height: 1.25;
-          }
-          :host([appearance="tool"]) .api-dialog-button-primary {
-            border-color: var(--accent);
-            background: var(--accent);
-            color: #fff;
-          }
-          :host([appearance="tool"]) .api-dialog-button-primary:hover {
-            border-color: color-mix(in srgb, var(--accent) 90%, #000);
-            background: color-mix(in srgb, var(--accent) 90%, #000);
-            color: #fff;
-          }
-          @media (max-width: 600px) {
-            :host([appearance="tool"]) .backdrop {
-              align-items: end;
-              padding: 0;
-            }
-            :host([appearance="tool"]) .dialog {
-              width: 100%;
-              height: auto;
-              max-height: 92dvh;
-              border-radius: 16px 16px 0 0;
-              padding-bottom: env(safe-area-inset-bottom, 0px);
-              transform: translateY(12px);
-            }
-            :host([appearance="tool"]) .header,
-            :host([appearance="tool"]) .content { padding: 1rem; }
-          }
           @media (prefers-reduced-motion: reduce) { .backdrop, .dialog { transition-duration: 0ms; } }
         </style>
         <div class="backdrop">
@@ -175,37 +79,6 @@ class UIModal extends HTMLElement {
     if (this.isConnected) {
       if (this.hasAttribute("open")) this.activate();
       else this.deactivate();
-    }
-  }
-
-  setStyles(styles = {}) {
-    const targets = {
-      backdrop: ".backdrop",
-      dialog: ".dialog",
-      panel: ".dialog",
-      header: ".header",
-      title: ".title",
-      close: ".close",
-      content: ".content",
-      footer: ".footer"
-    };
-
-    for (const [name, declarations] of Object.entries(styles)) {
-      const selector = targets[name];
-      if (!selector || !declarations || typeof declarations !== "object") continue;
-      const element = this.shadowRoot?.querySelector(selector);
-      if (!element) continue;
-
-      const regular = {};
-      for (const [property, value] of Object.entries(declarations)) {
-        if (value == null) continue;
-        if (property.startsWith("--")) {
-          element.style.setProperty(property, String(value));
-        } else {
-          regular[property] = value;
-        }
-      }
-      Object.assign(element.style, regular);
     }
   }
 
