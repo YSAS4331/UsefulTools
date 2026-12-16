@@ -1411,7 +1411,6 @@ const init = async () => {
 
   const askPrompt = ({ message, value = "", placeholder = "" }) => Dialog.prompt(message, {
     title: "入力",
-    appearance: "tool",
     value,
     placeholder,
     confirmText: "決定"
