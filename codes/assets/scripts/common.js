@@ -19,25 +19,25 @@ const installDialogStyles = () => {
       display: flex;
       justify-content: flex-end;
       flex-wrap: wrap;
-      gap: .55rem;
-      margin-top: 1.15rem;
+      gap: .6rem;
+      margin-top: 1.25rem;
     }
     .api-dialog-input {
       display: block;
       width: 100%;
       min-width: 0;
       margin-top: .8rem;
-      padding: .65rem .75rem;
-      border: 1px solid var(--border-color);
+      padding: .7rem .8rem;
+      border: 0;
       border-radius: var(--radius-md, 8px);
-      background: var(--surface);
+      background: var(--surface-muted);
       color: var(--text-primary);
       font: inherit;
       font-size: .9rem;
     }
     .api-dialog-input:focus-visible {
-      outline: 2px solid var(--accent-strong);
-      outline-offset: 2px;
+      outline: none;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
     }
   `;
   document.head.append(style);
