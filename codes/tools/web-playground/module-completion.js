@@ -154,7 +154,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     if (typeof statement?.source?.value === "string") return statement.source.value;
     if (!Number.isInteger(statement?.start)) return null;
     const raw = sourceText.slice(statement.start);
-    const match = raw.match(/^\\s*export\\s*\\*\\s*(?:as\\s+[$\\w]+\\s*)?from\\s*(['"])(.*?)\\1/s);
+    const match = raw.match(/^\s*export\s*\*\s*(?:as\s+[$\w]+\s*)?from\s*(['"])(.*?)\1/s);
     return match?.[2] ?? null;
   };
 
