@@ -1466,77 +1466,119 @@ const init = async () => {
       throw new Error("SPARouterの仮想ページAPIを利用できません。");
     }
 
-    await Promise.all([
-      import("/components/overlay.js"),
-      import("/components/button.js")
-    ]);
-
-    const page = await router.fetchPage("/tools/image-editor/");
-    const settingsElement = page.doc.querySelector("#tool-settings");
-    let settings = {};
-    if (settingsElement) {
-      try {
-        settings = JSON.parse(settingsElement.textContent);
-      } catch (error) {
-        console.warn("[web-playground] Image Editorの設定を解析できませんでした。", error);
-      }
-    }
-    await loadToolComponents(settings.components ?? []);
-
-    const tool = page.doc.querySelector("#tool.image-editor");
-    if (!tool) throw new Error("Image Editorの #tool が見つかりません。");
+    // Show the dialog first so the user gets immediate feedback while the
+    // page, components, stylesheets and page scripts are being prepared.
+    await import("/components/overlay.js");
 
     const overlay = document.createElement("ui-overlay");
     overlay.setAttribute("label", "画像編集");
-    overlay.style.setProperty("--ui-overlay-width", "min(96vw, 96rem)");
+    overlay.style.setProperty("--ui-overlay-width", "min(90vw, 76rem)");
 
     const host = document.createElement("div");
     host.className = "virtual-image-editor-host";
     const shadowRoot = host.attachShadow({ mode: "open" });
 
     const hostStyles = document.createElement("style");
-    hostStyles.textContent = ":host { display: block; width: 100%; min-width: 0; }";
-    shadowRoot.append(hostStyles);
+    hostStyles.textContent = `
+      :host {
+        display: block;
+        width: 100%;
+        min-width: 0;
+      }
+      .virtual-image-editor-loading {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: .9rem;
+        min-height: min(54dvh, 520px);
+        padding: 2rem 1rem;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: .85rem;
+        text-align: center;
+      }
+      .virtual-image-editor-loading__track {
+        width: min(18rem, 68vw);
+        height: 3px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--border-subtle);
+      }
+      .virtual-image-editor-loading__bar {
+        width: 36%;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--accent);
+        animation: virtual-image-editor-loading 1.15s ease-in-out infinite;
+      }
+      @keyframes virtual-image-editor-loading {
+        from { transform: translateX(-110%); }
+        to { transform: translateX(310%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .virtual-image-editor-loading__bar {
+          width: 100%;
+          animation: none;
+          opacity: .65;
+        }
+      }
+    `;
 
-    const commonStyles = page.doc.querySelectorAll('link[rel="stylesheet"][href*="common.css"]');
-    const pageStyles = page.doc.querySelectorAll('link[rel="stylesheet"][data-page]');
-    const styleSources = [...commonStyles, ...pageStyles];
-    const stylePromises = styleSources.map(source => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = new URL(source.getAttribute("href"), page.baseUrl).href;
-      const loaded = new Promise(resolve => {
-        link.addEventListener("load", resolve, { once: true });
-        link.addEventListener("error", () => {
-          console.warn("[web-playground] Image EditorのCSSを読み込めませんでした:", link.href);
-          resolve();
-        }, { once: true });
-      });
-      shadowRoot.append(link);
-      return loaded;
-    });
+    const loading = document.createElement("div");
+    loading.className = "virtual-image-editor-loading";
+    loading.setAttribute("role", "status");
+    loading.setAttribute("aria-live", "polite");
 
-    shadowRoot.append(document.adoptNode(tool));
+    const loadingLabel = document.createElement("span");
+    loadingLabel.textContent = "画像編集を準備しています…";
+
+    const loadingTrack = document.createElement("div");
+    loadingTrack.className = "virtual-image-editor-loading__track";
+    loadingTrack.setAttribute("role", "progressbar");
+    loadingTrack.setAttribute("aria-label", "画像編集の読み込み");
+    loadingTrack.setAttribute("aria-valuemin", "0");
+    loadingTrack.setAttribute("aria-valuemax", "100");
+
+    const loadingBar = document.createElement("div");
+    loadingBar.className = "virtual-image-editor-loading__bar";
+    loadingTrack.append(loadingBar);
+    loading.append(loadingLabel, loadingTrack);
+    shadowRoot.append(hostStyles, loading);
+
     overlay.append(host);
     document.body.append(overlay);
 
     const mountController = new AbortController();
-    let mountPromise = Promise.resolve(null);
+    let mountPromise = null;
+    let disposePromise = null;
     let closing = false;
 
-    const dispose = async () => {
-      if (closing) return;
+    const setLoading = message => {
+      loadingLabel.textContent = message;
+    };
+
+    const dispose = () => {
+      if (disposePromise) return disposePromise;
+
       closing = true;
       mountController.abort();
 
-      try {
-        const instance = await mountPromise;
-        await instance?.unmount();
-      } catch (error) {
-        console.warn("[web-playground] 仮想Image Editorの終了処理に失敗しました。", error);
-      }
+      disposePromise = (async () => {
+        if (mountPromise) {
+          try {
+            const instance = await mountPromise;
+            await instance?.unmount();
+          } catch (error) {
+            if (error?.name !== "AbortError") {
+              console.warn("[web-playground] 仮想Image Editorの終了処理に失敗しました。", error);
+            }
+          }
+        }
 
-      window.setTimeout(() => overlay.remove(), 220);
+        window.setTimeout(() => overlay.remove(), 220);
+      })();
+
+      return disposePromise;
     };
 
     overlay.addEventListener("close", () => {
@@ -1546,9 +1588,63 @@ const init = async () => {
     overlay.open();
 
     try {
+      setLoading("Image Editorのページを取得しています…");
+      const [page] = await Promise.all([
+        router.fetchPage("/tools/image-editor/", { signal: mountController.signal }),
+        import("/components/button.js")
+      ]);
+      if (closing) return null;
+
+      const settingsElement = page.doc.querySelector("#tool-settings");
+      let settings = {};
+      if (settingsElement) {
+        try {
+          settings = JSON.parse(settingsElement.textContent);
+        } catch (error) {
+          console.warn("[web-playground] Image Editorの設定を解析できませんでした。", error);
+        }
+      }
+
+      setLoading("編集コンポーネントを準備しています…");
+      await loadToolComponents(settings.components ?? []);
+      if (closing) return null;
+
+      const tool = page.doc.querySelector("#tool.image-editor");
+      if (!tool) throw new Error("Image Editorの #tool が見つかりません。");
+
+      // Keep the editor laid out (for canvas measurements) but hidden behind
+      // the loader until all page scripts have finished mounting.
+      tool.style.setProperty("height", "min(72dvh, 760px)");
+      tool.style.setProperty("min-height", "0");
+      tool.style.setProperty("visibility", "hidden");
+
+      const commonStyles = page.doc.querySelectorAll('link[rel="stylesheet"][href*="common.css"]');
+      const pageStyles = page.doc.querySelectorAll('link[rel="stylesheet"][data-page]');
+      const styleSources = [...commonStyles, ...pageStyles];
+      const stylePromises = styleSources.map(source => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = new URL(source.getAttribute("href"), page.baseUrl).href;
+
+        const loaded = new Promise(resolve => {
+          link.addEventListener("load", resolve, { once: true });
+          link.addEventListener("error", () => {
+            console.warn("[web-playground] Image EditorのCSSを読み込めませんでした:", link.href);
+            resolve();
+          }, { once: true });
+        });
+
+        shadowRoot.append(link);
+        return loaded;
+      });
+
+      shadowRoot.append(document.adoptNode(tool));
+
+      setLoading("スタイルを読み込んでいます…");
       await Promise.all(stylePromises);
       if (closing) return null;
 
+      setLoading("Image Editorを初期化しています…");
       mountPromise = router.mountPage({
         scripts: page.doc.querySelectorAll("page-script[src]"),
         root: shadowRoot,
@@ -1564,9 +1660,15 @@ const init = async () => {
       });
 
       const instance = await mountPromise;
-      if (closing) await instance.unmount();
+      if (closing) return null;
+
+      tool.style.removeProperty("visibility");
+      loading.remove();
       return instance;
     } catch (error) {
+      if (closing || error?.name === "AbortError") return null;
+
+      setLoading("Image Editorを読み込めませんでした。");
       overlay.close("error");
       await dispose();
       throw error;
