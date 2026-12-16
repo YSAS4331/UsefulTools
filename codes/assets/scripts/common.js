@@ -164,14 +164,14 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
     else modal.append(button);
   } else if (type === "confirm") {
     const buttons = [
-      createDialogButton(options.cancelText ?? "キャンセル", "secondary", () => finish(false)),
+      createDialogButton(options.cancelText ?? "キャンセル", options.appearance === "tool" ? "tool-secondary" : "secondary", () => finish(false)),
       createDialogButton(options.confirmText ?? "確認する", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(true))
     ];
     if (options.appearance === "tool") actions.append(...buttons);
     else modal.append(...buttons);
   } else {
     const buttons = [
-      createDialogButton(options.cancelText ?? "キャンセル", "secondary", () => finish(null)),
+      createDialogButton(options.cancelText ?? "キャンセル", options.appearance === "tool" ? "tool-secondary" : "secondary", () => finish(null)),
       createDialogButton(options.confirmText ?? "決定", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(input.value))
     ];
     if (options.appearance === "tool") actions.append(...buttons);
