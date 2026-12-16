@@ -2,7 +2,6 @@ class ToolSearch extends HTMLElement {
   connectedCallback() {
     if (this.initialized) return;
     this.initialized = true;
-    this.allowUrlRestore = !window.__spaRouterIsPopstate && !window.__spaRouterIsNavigating;
 
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
@@ -109,7 +108,6 @@ class ToolSearch extends HTMLElement {
       });
 
       this.createSearchPanel();
-      this.syncFromLocation({ allowOpen: this.allowUrlRestore });
 
       if (this.openWhenReady) {
         this.openWhenReady = false;
@@ -281,6 +279,11 @@ class ToolSearch extends HTMLElement {
     url.searchParams.delete("search");
     url.searchParams.delete("q");
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  async restoreFromLocation() {
+    await this.initializeModal();
+    if (this.modal) this.syncFromLocation({ allowOpen: true });
   }
 
   syncFromLocation({ allowOpen = true } = {}) {
