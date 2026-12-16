@@ -14,6 +14,16 @@ const DEFAULT_FILES = {
 
 const isValidProjectPath = value => typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.includes("\\") && !/[\u0000-\u001f\u007f]/.test(value) && value.split("/").every(part => part && part !== "." && part !== ".." && !/[<>:"|?*]/.test(part) && !part.startsWith("."));
 
+const getEditorLanguage = name => {
+  const extension = String(name).split(".").pop().toLowerCase();
+  return ({
+    html: "html", htm: "html",
+    js: "javascript", mjs: "javascript",
+    css: "css",
+    json: "json"
+  })[extension] || "plain";
+};
+
 const pathNormalize = (value, from = "") => {
   const parts = from ? from.split("/").slice(0, -1) : [];
   for (const part of value.split("/")) {
@@ -653,6 +663,7 @@ const init = async () => {
     }
     activeFile = name;
     const file = files.get(name);
+    file.lang = getEditorLanguage(name);
     await fsWriteQueue;
     if (file.binary) {
       const extension = name.split(".").pop().toLowerCase();
@@ -696,6 +707,7 @@ const init = async () => {
       next.setAttribute("lang", file.lang);
       next.setAttribute("tab", "2");
       next.setAttribute("aria-label", name);
+      next.setAttribute("lang", file.lang);
       next.value = file.content;
       next.addEventListener("input", () => {
         files.get(name).content = next.value;
@@ -709,6 +721,7 @@ const init = async () => {
       editorInstances.set(name, next);
     } else {
       next.setAttribute("aria-label", name);
+      next.setAttribute("lang", file.lang);
     }
     host.replaceChildren(next);
     editor = next;
@@ -1349,9 +1362,16 @@ const init = async () => {
     for (const [path, metadata] of [...files]) {
       if (type === "file" ? path === source : path.startsWith(prefix)) {
         files.delete(path);
-        files.set(remap(path), metadata);
+        const nextPath = remap(path);
+        metadata.lang = getEditorLanguage(nextPath);
+        files.set(nextPath, metadata);
         const instance = editorInstances.get(path);
-        if (instance) { editorInstances.delete(path); editorInstances.set(remap(path), instance); }
+        if (instance) {
+          editorInstances.delete(path);
+          instance.setAttribute("lang", metadata.lang);
+          instance.setAttribute("aria-label", nextPath);
+          editorInstances.set(nextPath, instance);
+        }
       }
     }
     for (const path of [...folderPaths]) {
