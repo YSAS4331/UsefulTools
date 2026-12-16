@@ -11,7 +11,10 @@ class UISettings extends HTMLElement {
         this.loadData();
       }
     };
-    this.handlePopstate = () => this.syncFromLocation({ allowOpen: false });
+    this.handlePopstate = () => {
+      this.openWhenReady = false;
+      this.syncFromLocation({ allowOpen: false });
+    };
   }
 
   connectedCallback() {
