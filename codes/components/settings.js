@@ -278,6 +278,12 @@ class UISettings extends HTMLElement {
     }
     if (name === "data") this.loadData();
     if (name === "coding") this.loadTheme();
+
+    const url = new URL(location.href);
+    if (url.searchParams.has("settings")) {
+      url.searchParams.set("tab", name);
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
   }
 
   async getDB() {
@@ -629,12 +635,14 @@ class UISettings extends HTMLElement {
   updateSettingsUrl() {
     const url = new URL(location.href);
     url.searchParams.set("settings", "");
+    url.searchParams.set("tab", this.activeTab);
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
   clearSettingsUrl() {
     const url = new URL(location.href);
     url.searchParams.delete("settings");
+    url.searchParams.delete("tab");
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
@@ -646,6 +654,12 @@ class UISettings extends HTMLElement {
       if (modal?.isOpen) modal.close();
       return;
     }
+
+    const requestedTab = params.get("tab");
+    const tab = ["appearance", "coding", "data"].includes(requestedTab)
+      ? requestedTab
+      : "appearance";
+    if (this.activeTab !== tab) this.selectTab(tab);
 
     if (modal?.isOpen) return;
     this.open();
