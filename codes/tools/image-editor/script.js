@@ -1767,7 +1767,6 @@ const init = () => {
   unregisterBeforeLeave = window.spaRouter?.beforeLeave({
     beforeNavigate,
     beforeUnload: isDirty,
-    page: location.pathname
   }) || null;
 
   cleanup=()=>{
