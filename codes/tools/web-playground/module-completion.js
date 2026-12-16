@@ -46,6 +46,51 @@ const getObjectItems = shape => {
 
 const createModuleCompletionProvider = (editor, activeName, files, parserTools) => {
   const parsedCache = new Map();
+  const debugState = {
+    calls: 0,
+    matches: 0,
+    misses: 0,
+    errors: 0,
+    last: null,
+    history: []
+  };
+  const summarize = value => {
+    if (value == null) return null;
+    if (Array.isArray(value)) return value.map(summarize);
+    if (typeof value !== "object") return value;
+    const result = {};
+    for (const key of ["name", "type", "kind", "id", "scopeId", "parentId", "start", "end", "from", "to", "value"]) {
+      if (value[key] !== undefined && (value[key] == null || ["string", "number", "boolean"].includes(typeof value[key]))) {
+        result[key] = value[key];
+      }
+    }
+    return result;
+  };
+  const record = entry => {
+    debugState.last = entry;
+    debugState.history.push(entry);
+    if (debugState.history.length > 50) debugState.history.shift();
+  };
+  const getDebugSnapshot = () => ({
+    extension: MODULE_COMPLETION_EXTENSION_ID,
+    provider: {
+      id: "web-playground:module-members",
+      registered: editor.completions.list().some(item => item.id === "web-playground:module-members"),
+      calls: debugState.calls,
+      matches: debugState.matches,
+      misses: debugState.misses,
+      errors: debugState.errors
+    },
+    activeFile: activeName,
+    files: [...files.entries()].map(([name, file]) => ({
+      name,
+      hasContent: typeof file?.content === "string",
+      length: typeof file?.content === "string" ? file.content.length : null
+    })),
+    parsedCache: [...parsedCache.keys()],
+    last: debugState.last,
+    history: [...debugState.history]
+  });
 
   const parseFile = (name, source, sourceType = "module") => {
     const key = sourceType + "\\0" + source;
@@ -169,16 +214,25 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     priority: 100,
 
     provide(context) {
+      debugState.calls++;
       const { source, position, ast, symbols = [], scopes = [] } = context;
       const before = source.slice(0, position);
       const access = before.match(/((?:[$A-Z_a-z][$\w]*\s*(?:\?\.|\.)\s*)*[$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
-      if (!access) return [];
+      if (!access) {
+        debugState.misses++;
+        record({ status: "skip", reason: "no-member-access", position });
+        return [];
+      }
 
       try {
         const currentAst = ast ?? parseFile(activeName, source, editor.sourceType).ast;
         const chain = access[1].match(/[$A-Z_a-z][$\\w]*/g) ?? [];
         const rootName = chain[0];
-        if (!rootName) return [];
+        if (!rootName) {
+          debugState.misses++;
+          record({ status: "skip", reason: "no-root-identifier", position });
+          return [];
+        }
 
         // Use the active lexical scope's Symbols as the source of truth for
         // local bindings, rather than assuming the expression root is imported.
@@ -217,7 +271,26 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
             }
           }
         }
-        if (!resolved) return [];
+        if (!resolved) {
+          debugState.misses++;
+          record({
+            status: "miss",
+            reason: "imported-shape-not-resolved",
+            activeFile: activeName,
+            rootName,
+            chain,
+            imports: (currentAst?.body ?? []).filter(node => node.type === "ImportDeclaration").map(node => ({
+              source: node.source?.value,
+              specifiers: (node.specifiers ?? []).map(item => ({
+                local: item.local?.name,
+                imported: item.imported?.name ?? item.imported?.value ?? (item.type === "ImportDefaultSpecifier" ? "default" : "*")
+              }))
+            })),
+            symbols: summarize(symbols),
+            scopes: summarize(scopes)
+          });
+          return [];
+        }
 
         let items = resolved.classShape
           ? getMemberItems(resolved.classShape, { staticMembers: resolved.staticMembers })
@@ -239,7 +312,25 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
         items = items.filter(item =>
           item.label.toLowerCase().startsWith(prefix.toLowerCase())
         );
-        if (!items.length) return [];
+        if (!items.length) {
+          debugState.misses++;
+          record({ status: "miss", reason: "no-members-or-prefix-match", activeFile: activeName, rootName, chain, prefix, resolvedFile: resolved.imported?.targetName, candidates: [] });
+          return [];
+        }
+        const debugEntry = {
+          status: "match",
+          activeFile: activeName,
+          rootName,
+          chain,
+          prefix,
+          resolvedFile: resolved.imported?.targetName,
+          exportedName: resolved.imported?.exportedName,
+          symbols: summarize(symbols),
+          scopes: summarize(scopes),
+          candidates: items.map(item => ({ label: item.label, kind: item.kind, detail: item.detail }))
+        };
+        debugState.matches++;
+        record(debugEntry);
         return {
           items,
           prefix,
@@ -248,6 +339,8 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
           shouldShow: true
         };
       } catch (error) {
+        debugState.errors++;
+        record({ status: "error", message: error?.message ?? String(error), stack: error?.stack ?? null, activeFile: activeName, position });
         console.warn("[web-playground] Symbols / Scopes based module completion failed.", error);
         return [];
       }
@@ -270,7 +363,12 @@ const ensureModuleCompletionExtension = editor => {
         options.files,
         options.parserTools
       );
-      return { dispose };
+      return {
+        dispose,
+        debug() {
+          return getDebugSnapshot();
+        }
+      };
     },
     deactivate(_context, api) {
       api?.dispose?.();
