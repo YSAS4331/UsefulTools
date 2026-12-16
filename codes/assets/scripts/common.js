@@ -18,6 +18,29 @@ const installDialogStyles = () => {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .api-dialog-message-tool {
+      margin: 1em 0;
+      color: var(--text-primary);
+      font-size: inherit;
+      line-height: normal;
+      white-space: normal;
+      overflow-wrap: normal;
+    }
+    .api-dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: .55rem;
+      margin-top: 1.15rem;
+    }
+    .api-dialog-button-tool {
+      min-width: 0;
+      min-height: 2.25rem;
+      padding: .4rem .85rem;
+      border-radius: 7px;
+      font-size: .76rem;
+      line-height: 1.25;
+    }
     .api-dialog-input {
       display: block;
       width: 100%;
@@ -74,7 +97,7 @@ const createDialogButton = (label, variant, onClick) => {
   const button = document.createElement("button");
   button.type = "button";
   if (variant !== "tool") button.slot = "footer";
-  button.className = "api-dialog-button" + (variant === "primary" || variant === "tool-primary" ? " api-dialog-button-primary" : "");
+  button.className = "api-dialog-button" + (variant === "tool-primary" || variant === "tool-secondary" ? " api-dialog-button-tool" : "") + (variant === "primary" || variant === "tool-primary" ? " api-dialog-button-primary" : "");
   button.textContent = label;
   button.addEventListener("click", onClick);
   return button;
@@ -92,7 +115,7 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
 
   const content = document.createElement("div");
   const messageElement = document.createElement("p");
-  messageElement.className = "api-dialog-message";
+  messageElement.className = "api-dialog-message" + (options.appearance === "tool" ? " api-dialog-message-tool" : "");
   messageElement.textContent = String(message ?? "");
   content.append(messageElement);
 
