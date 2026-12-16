@@ -11,7 +11,7 @@ class UISettings extends HTMLElement {
         this.loadData();
       }
     };
-    this.handlePopstate = () => this.syncFromLocation();
+    this.handlePopstate = () => this.syncFromLocation({ allowOpen: false });
   }
 
   connectedCallback() {
@@ -20,7 +20,7 @@ class UISettings extends HTMLElement {
     window.addEventListener("popstate", this.handlePopstate);
     this.loadTheme();
     this.loadData();
-    this.syncFromLocation();
+    this.syncFromLocation({ allowOpen: !window.__spaRouterIsPopstate });
   }
 
   disconnectedCallback() {
@@ -647,7 +647,7 @@ class UISettings extends HTMLElement {
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
-  syncFromLocation() {
+  syncFromLocation({ allowOpen = true } = {}) {
     const params = new URL(location.href).searchParams;
     const modal = window.spaRouter?.commonStorage?.get("Modals")?.get("settings");
 
@@ -662,7 +662,7 @@ class UISettings extends HTMLElement {
       : "appearance";
     if (this.activeTab !== tab) this.selectTab(tab);
 
-    if (modal?.isOpen) return;
+    if (modal?.isOpen || !allowOpen) return;
     this.open();
   }
 
