@@ -377,6 +377,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
     await cleanup();
     if (id !== navId) return false;
 
+    window.__spaRouterIsNavigating = true;
     const adopted = document.adoptNode(nextMain);
     main.replaceWith(adopted);
 
@@ -407,12 +408,17 @@ async function navigate(pathWithQuery, push = true, hash = "") {
       document.body.classList.remove("load");
       isNavigating = false;
       finishProgress(true);
-      await nextPageInstance.mount();
+      try {
+        await nextPageInstance.mount();
+      } finally {
+        window.__spaRouterIsNavigating = false;
+      }
     });
 
     event({ type: "after", from, to: key, isPop: !push });
     return true;
   } catch (err) {
+    window.__spaRouterIsNavigating = false;
     if (err.name === "AbortError") return;
     isNavigating = false;
     finishProgress(false);
