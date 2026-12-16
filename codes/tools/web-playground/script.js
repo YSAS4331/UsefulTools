@@ -736,6 +736,17 @@ const init = async () => {
     setStatus("依存関係を解析しています…");
     try {
       const projectFiles = await readProjectSnapshot();
+      const filesByRoot = new Map([[activeRoot, projectFiles]]);
+      for (const [rootName, project] of projects) {
+        if (rootName === activeRoot) continue;
+        const snapshot = Object.create(null);
+        for (const [name, metadata] of project.files) {
+          if (metadata.binary) continue;
+          const fullPath = [rootName, name].filter(Boolean).join("/");
+          snapshot[name] = { lang: metadata.lang, content: await fs.readTextFile("/" + fullPath) };
+        }
+        filesByRoot.set(rootName, snapshot);
+      }
       const html = projectFiles["index.html"]?.content ?? "";
       const scriptEntries = readScriptEntries(html);
       const styleEntries = readStyleEntries(html);
@@ -743,8 +754,8 @@ const init = async () => {
       const replacements = [];
       const nextBlobUrls = [];
       const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", apng:"image/apng", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", bmp:"image/bmp", ico:"image/x-icon", tif:"image/tiff", tiff:"image/tiff", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", mp4:"video/mp4", pdf:"application/pdf" };
-      const createAssetUrl = async (raw, from) => {
-        const resolved = resolveVfsUrl(raw, { root: activeRoot, from });
+      const createAssetUrl = async (raw, from, fromRoot = activeRoot) => {
+        const resolved = resolveVfsUrl(raw, { root: fromRoot, from });
         if (!resolved) return null;
         const project = resolved.root === activeRoot ? { files } : projects.get(resolved.root);
         const metadata = project?.files.get(resolved.path);
@@ -763,53 +774,54 @@ const init = async () => {
           return \`data:\${mime};base64,\${btoa(binary)}\`;
         } catch { return null; }
       };
-      const rewriteCssUrls = async (css, from) => {
+      const rewriteCssUrls = async (css, from, fromRoot = activeRoot) => {
         let output = css;
         const matches = [...css.matchAll(/url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi)];
         for (const match of matches.reverse()) {
           const raw = (match[2] ?? match[3] ?? "").trim();
-          const url = await createAssetUrl(raw, from);
+          const url = await createAssetUrl(raw, from, fromRoot);
           if (url) output = output.slice(0, match.index) + 'url("' + url + '")' + output.slice(match.index + match[0].length);
         }
         const imports = [...output.matchAll(/@import\s+(["'])(.*?)\1/gi)];
         for (const match of imports.reverse()) {
-          const url = await createAssetUrl(match[2], from);
+          const url = await createAssetUrl(match[2], from, fromRoot);
           if (url) output = output.slice(0, match.index) + '@import "' + url + '"' + output.slice(match.index + match[0].length);
         }
         return output;
       };
       for (const entry of scriptEntries) {
-        let target;
-        try { target = pathNormalize(entry.raw, "index.html"); }
-        catch { continue; }
-        const file = projectFiles[target];
+        const resolved = resolveVfsUrl(entry.raw, { root: activeRoot, from: "index.html" });
+        if (!resolved) continue;
+        const target = resolved.path;
+        const file = filesByRoot.get(resolved.root)?.[target];
         if (!file || !/\.(?:m?js)$/i.test(target)) continue;
         if (entry.module) {
-          moduleEntries.push(target);
+          const alias = \`__playground__/\${resolved.root || "root"}/\${target}\`;
+          moduleEntries.push({ root: resolved.root, path: target });
           replacements.push({
             start: entry.start,
             end: entry.end,
-            value: `<script type="module">import ${JSON.stringify(`__playground__/${target}`)};</script>`
+            value: \`<script type="module">import \${JSON.stringify(alias)};</script>\`
           });
         } else {
           const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\\/script");
-          replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
+          replacements.push({ start: entry.start, end: entry.end, value: \`<script>\${safeSource}</script>\` });
         }
       }
       for (const entry of styleEntries) {
-        let target;
-        try { target = pathNormalize(entry.raw, "index.html"); }
-        catch { continue; }
-        const file = projectFiles[target];
+        const resolved = resolveVfsUrl(entry.raw, { root: activeRoot, from: "index.html" });
+        if (!resolved) continue;
+        const target = resolved.path;
+        const file = filesByRoot.get(resolved.root)?.[target];
         if (!file || !/\.css$/i.test(target)) continue;
-        const safeCss = (await rewriteCssUrls(file.content ?? "", target)).replace(/<\/style/gi, "<\\/style");
+        const safeCss = (await rewriteCssUrls(file.content ?? "", target, resolved.root)).replace(/<\/style/gi, "<\\/style");
         replacements.push({
           start: entry.start,
           end: entry.end,
-          value: `<style>\n${safeCss}\n</style>`
+          value: \`<style>\n\${safeCss}\n</style>\`
         });
       }
-      const runtime = await createProjectRuntime(projectFiles, parserTools, moduleEntries);
+      const runtime = await createProjectRuntime(filesByRoot, parserTools, moduleEntries, activeRoot);
       if (runtime.parseErrors.length) {
         runtime.parseErrors.forEach(message => log("error", [message]));
         setStatus("Import解析に問題があります", true);
