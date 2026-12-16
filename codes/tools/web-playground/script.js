@@ -1,5 +1,5 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
-import { createModuleCompletionExtension } from "./module-completion.js";
+import { enableModuleCompletionExtension } from "./module-completion.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -198,7 +198,7 @@ const collectAstNodes = (root, predicate) => {
 
 
 const init = async () => {
-  cleanup?.();
+  await cleanup?.();
   const root = $("#tool.web-playground");
   if (!root) return;
   const controller = new AbortController();
@@ -603,7 +603,7 @@ const init = async () => {
     saveCurrent();
     await fsWriteQueue;
     saveProjectState();
-    editorCleanup?.();
+    await editorCleanup?.();
     editorCleanup = null;
     editor = null;
     editorInstances.clear();
@@ -619,7 +619,7 @@ const init = async () => {
       : [...files].find(([, metadata]) => !metadata.binary)?.[0] || "";
     if (activeFile) await switchFile(activeFile);
     else {
-      editorCleanup?.();
+      await editorCleanup?.();
       editorCleanup = null;
       editor = null;
       host.replaceChildren();
@@ -643,7 +643,7 @@ const init = async () => {
   const switchFile = async name => {
     if (!name || !files.has(name)) return;
     saveCurrent();
-    editorCleanup?.();
+    await editorCleanup?.();
     editorCleanup = null;
     editor = null;
     if (svgPreviewUrl) {
@@ -734,11 +734,11 @@ const init = async () => {
     });
     editorCleanup = await initEditors([next]);
     next.sourceType = moduleEntry ? "module" : "script";
-    const cleanupDependencyCompletion = createModuleCompletionExtension(next, name, files, parserTools);
+    const cleanupDependencyCompletion = await enableModuleCompletionExtension(next, name, files, parserTools);
     const previousCleanup = editorCleanup;
-    editorCleanup = () => {
-      cleanupDependencyCompletion();
-      previousCleanup?.();
+    editorCleanup = async () => {
+      await cleanupDependencyCompletion();
+      await previousCleanup?.();
     };
     activeName.textContent = name;
     renderTabs();
@@ -1051,7 +1051,7 @@ const init = async () => {
       image.addEventListener("error", () => setStatus("SVGを表示できませんでした", true), { once: true });
       viewer.append(image);
       host.replaceChildren(viewer);
-      editorCleanup?.();
+      await editorCleanup?.();
       editorCleanup = null;
       editor = null;
       statusMessage.textContent = "SVGプレビュー";
@@ -1111,7 +1111,7 @@ const init = async () => {
           saveCurrent();
           await fsWriteQueue;
           saveProjectState();
-          editorCleanup?.();
+          await editorCleanup?.();
           editorCleanup = null;
           editor = null;
           editorInstances.clear();
@@ -1414,7 +1414,7 @@ const init = async () => {
       if (path === source || path.startsWith(prefix)) expandedFolders.delete(path);
     }
     if (activeFile === source || (type === "folder" && activeFile.startsWith(prefix))) {
-      editorCleanup?.();
+      await editorCleanup?.();
       editorCleanup = null;
       editor = null;
       host.replaceChildren();
@@ -1534,9 +1534,9 @@ const init = async () => {
     log(data.level, data.args ?? []);
   }, { signal });
 
-  cleanup = () => {
+  cleanup = async () => {
     controller.abort();
-    editorCleanup?.();
+    await editorCleanup?.();
     editorCleanup = null;
     frame.srcdoc = "";
     previewBlobUrls.forEach(url => URL.revokeObjectURL(url));
