@@ -106,7 +106,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     return result;
   };
 
-  const resolveExports = target => {
+  const resolveExports = (target, sourceText = "") => {
     const exports = new Map();
     for (const statement of target.ast?.body ?? []) {
       if (statement.type === "ExportDefaultDeclaration") {
@@ -118,11 +118,19 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
         continue;
       }
       if (statement.type !== "ExportNamedDeclaration") continue;
-      if (statement.source?.value) {
+      // Some parser builds retain ExportSpecifier nodes but omit the
+      // re-export source literal. Recover it from the original statement text.
+      let reExportSource = statement.source?.value ?? null;
+      if (!reExportSource && typeof sourceText === "string" && Number.isInteger(statement.start)) {
+        const rawStatement = sourceText.slice(statement.start);
+        const match = rawStatement.match(/^\\s*export\\s*\\{[^}]*\\}\\s*from\\s*(['"])(.*?)\\1/s);
+        if (match) reExportSource = match[2];
+      }
+      if (reExportSource) {
         for (const specifier of statement.specifiers ?? []) {
           const imported = specifier.local?.name ?? specifier.local?.value;
           const exported = specifier.exported?.name ?? specifier.exported?.value;
-          if (imported && exported) exports.set(exported, { source: statement.source.value, imported });
+          if (imported && exported) exports.set(exported, { source: reExportSource, imported });
         }
         continue;
       }
@@ -177,7 +185,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     const file = files.get(fileName);
     if (!file || typeof file.content !== "string") return null;
     const target = parseFile(fileName, file.content, "module");
-    const exportMap = resolveExports(target);
+    const exportMap = resolveExports(target, file.content);
     const entry = exportMap.get(exportedName);
     debugState.lastExportDebug = {
       fileName,
