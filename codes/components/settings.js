@@ -11,17 +11,21 @@ class UISettings extends HTMLElement {
         this.loadData();
       }
     };
+    this.handlePopstate = () => this.syncFromLocation();
   }
 
   connectedCallback() {
     if (!this.shadowRoot.hasChildNodes()) this.render();
     window.addEventListener("spa:storage", this.handleStorage);
+    window.addEventListener("popstate", this.handlePopstate);
     this.loadTheme();
     this.loadData();
+    this.syncFromLocation();
   }
 
   disconnectedCallback() {
     window.removeEventListener("spa:storage", this.handleStorage);
+    window.removeEventListener("popstate", this.handlePopstate);
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.dataUnsubscribe?.();
@@ -622,6 +626,31 @@ class UISettings extends HTMLElement {
     }
   }
 
+  updateSettingsUrl() {
+    const url = new URL(location.href);
+    url.searchParams.set("settings", "");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  clearSettingsUrl() {
+    const url = new URL(location.href);
+    url.searchParams.delete("settings");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  syncFromLocation() {
+    const params = new URL(location.href).searchParams;
+    const modal = window.spaRouter?.commonStorage?.get("Modals")?.get("settings");
+
+    if (!params.has("settings")) {
+      if (modal?.isOpen) modal.close();
+      return;
+    }
+
+    if (modal?.isOpen) return;
+    this.open();
+  }
+
   open() {
     const modals = window.spaRouter?.commonStorage?.get("Modals");
     if (!modals) {
@@ -629,6 +658,8 @@ class UISettings extends HTMLElement {
       return;
     }
     this.openWhenReady = false;
+    this.updateSettingsUrl();
+
     const isFirstCreation = !modals.get("settings");
     const modal = modals.create("settings", {
       title: "設定",
@@ -637,6 +668,11 @@ class UISettings extends HTMLElement {
       sheetHeight: "90dvh",
       content: this
     });
+
+    if (!this.boundModal) {
+      modal.addEventListener("close", () => this.clearSettingsUrl());
+      this.boundModal = modal;
+    }
 
     if (isFirstCreation) {
       requestAnimationFrame(() => {
