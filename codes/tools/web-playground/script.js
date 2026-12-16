@@ -1605,7 +1605,6 @@ const init = async () => {
   unregisterBeforeLeave = window.spaRouter?.beforeLeave({
     beforeNavigate,
     beforeUnload: () => dirty,
-    page: location.pathname
   }) || null;
 
   if (pendingImageResult?.target?.type === "web-playground") {
