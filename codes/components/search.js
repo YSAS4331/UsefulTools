@@ -2,6 +2,7 @@ class ToolSearch extends HTMLElement {
   connectedCallback() {
     if (this.initialized) return;
     this.initialized = true;
+    this.allowUrlRestore = !window.__spaRouterIsPopstate && !window.__spaRouterIsNavigating;
 
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
@@ -108,7 +109,7 @@ class ToolSearch extends HTMLElement {
       });
 
       this.createSearchPanel();
-      this.syncFromLocation({ allowOpen: !window.__spaRouterIsPopstate });
+      this.syncFromLocation({ allowOpen: this.allowUrlRestore });
 
       if (this.openWhenReady) {
         this.openWhenReady = false;
