@@ -46,7 +46,7 @@ const installDialogStyles = () => {
 const showDialog = async (type, message, options = {}) => {
   await Promise.all([
     import("/components/overlay.js"),
-    import("/tools/components/tool-button.js"),
+    import("/components/button.js"),
   ]);
   installDialogStyles();
 
@@ -79,7 +79,7 @@ const showDialog = async (type, message, options = {}) => {
   overlay.append(content);
 
   const createButton = (label, variant, value) => {
-    const button = document.createElement("tool-button");
+    const button = document.createElement("ui-button");
     button.setAttribute("variant", variant);
     button.textContent = label;
     button.addEventListener("click", () => overlay.close(value === false ? "cancel" : "confirm"));
