@@ -1764,13 +1764,11 @@ const init = () => {
   };
   $id("leave-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close("confirm"));
   $id("stay-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close());
-  unregisterBeforeEach = window.spaRouter?.beforeEach(beforeNavigate, location.pathname) || null;
-  const beforeUnload = event => {
-    if (!isDirty()) return;
-    event.preventDefault();
-    event.returnValue = "";
-  };
-  window.addEventListener("beforeunload", beforeUnload);
+  unregisterBeforeEach = window.spaRouter?.beforeLeave({
+    beforeNavigate,
+    beforeUnload: isDirty,
+    page: location.pathname
+  }) || null;
 
   cleanup=()=>{
     zoomObserver.disconnect();
@@ -1779,7 +1777,7 @@ const init = () => {
     contextMenu.remove();
     unregisterBeforeEach?.();
     unregisterBeforeEach=null;
-    window.removeEventListener("beforeunload", beforeUnload);
+
   };
 };
 
