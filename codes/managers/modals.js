@@ -21,7 +21,6 @@ class Modals {
     if (options.content instanceof Node) modal.append(options.content);
 
     document.body.append(modal);
-    if (options.styles) modal.setStyles(options.styles);
     this.modals.set(id, modal);
 
     return modal;
