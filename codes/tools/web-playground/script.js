@@ -79,7 +79,7 @@ const createProjectRuntime = async (filesByRoot, parserTools, entries = [], acti
   const parseErrors = [];
   const pending = [...entries];
   const visited = new Set();
-  const moduleKey = (root, path) => \`__playground__/\${root || "root"}/\${path}\`;
+  const moduleKey = (root, path) => `__playground__/${root || "root"}/${path}`;
   while (pending.length) {
     const entry = pending.shift();
     const root = entry.root || "";
@@ -92,7 +92,7 @@ const createProjectRuntime = async (filesByRoot, parserTools, entries = [], acti
     const source = file.content ?? "";
     const tokens = JavaScriptLexer.tokenize(source);
     const parsed = JavaScriptParser.parse(tokens, source, { sourceType: "module" });
-    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => \`\${root ? root + "/" : ""}\${name}: \${item.message}\`));
+    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => `${root ? root + "/" : ""}${name}: ${item.message}`));
     const nodes = collectImportNodes(parsed.ast);
     const replacements = [];
     for (const node of nodes) {
@@ -103,11 +103,11 @@ const createProjectRuntime = async (filesByRoot, parserTools, entries = [], acti
       const target = resolved.path;
       const targetFile = filesByRoot.get(resolved.root)?.[target];
       if (!targetFile) {
-        parseErrors.push(\`\${root ? root + "/" : ""}\${name}: module not found: \${raw}\`);
+        parseErrors.push(`${root ? root + "/" : ""}${name}: module not found: ${raw}`);
         continue;
       }
       if (!/\.(?:m?js)$/i.test(target)) {
-        parseErrors.push(\`\${root ? root + "/" : ""}\${name}: JavaScript module以外はimportできません: \${raw}\`);
+        parseErrors.push(`${root ? root + "/" : ""}${name}: JavaScript module以外はimportできません: ${raw}`);
         continue;
       }
       const alias = moduleKey(resolved.root, target);
@@ -771,7 +771,7 @@ const init = async () => {
           for (let offset = 0; offset < bytes.length; offset += 0x8000) {
             binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
           }
-          return \`data:\${mime};base64,\${btoa(binary)}\`;
+          return `data:${mime};base64,${btoa(binary)}`;
         } catch { return null; }
       };
       const rewriteCssUrls = async (css, from, fromRoot = activeRoot) => {
@@ -796,16 +796,16 @@ const init = async () => {
         const file = filesByRoot.get(resolved.root)?.[target];
         if (!file || !/\.(?:m?js)$/i.test(target)) continue;
         if (entry.module) {
-          const alias = \`__playground__/\${resolved.root || "root"}/\${target}\`;
+          const alias = `__playground__/${resolved.root || "root"}/${target}`;
           moduleEntries.push({ root: resolved.root, path: target });
           replacements.push({
             start: entry.start,
             end: entry.end,
-            value: \`<script type="module">import \${JSON.stringify(alias)};</script>\`
+            value: `<script type="module">import ${JSON.stringify(alias)};</script>`
           });
         } else {
           const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\\/script");
-          replacements.push({ start: entry.start, end: entry.end, value: \`<script>\${safeSource}</script>\` });
+          replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
         }
       }
       for (const entry of styleEntries) {
@@ -818,7 +818,7 @@ const init = async () => {
         replacements.push({
           start: entry.start,
           end: entry.end,
-          value: \`<style>\n\${safeCss}\n</style>\`
+          value: `<style>\n${safeCss}\n</style>`
         });
       }
       const runtime = await createProjectRuntime(filesByRoot, parserTools, moduleEntries, activeRoot);
