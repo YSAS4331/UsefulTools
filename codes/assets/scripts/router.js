@@ -411,14 +411,14 @@ async function navigate(pathWithQuery, push = true, hash = "") {
       try {
         await nextPageInstance.mount();
       } finally {
-        window.__spaRouterIsNavigating = false;
+            if (id === navId) window.__spaRouterIsNavigating = false;
       }
     });
 
     event({ type: "after", from, to: key, isPop: !push });
     return true;
   } catch (err) {
-    window.__spaRouterIsNavigating = false;
+    if (id === navId) window.__spaRouterIsNavigating = false;
     if (err.name === "AbortError") return;
     isNavigating = false;
     finishProgress(false);
