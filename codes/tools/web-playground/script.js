@@ -275,6 +275,7 @@ const init = async () => {
   let svgPreviewUrl = null;
   let svgView = "code";
   let dirty = false;
+  let unregisterBeforeLeave = null;
   let previewNeedsVisibleRender = false;
 
   const setStatus = (message, error = false) => {
@@ -1559,6 +1560,8 @@ const init = async () => {
   }, { signal });
 
   cleanup = async () => {
+    unregisterBeforeLeave?.();
+    unregisterBeforeLeave = null;
     controller.abort();
     await editorCleanup?.();
     editorCleanup = null;
@@ -1575,6 +1578,29 @@ const init = async () => {
   renderTabs();
   refreshProjectSelect();
   saveProjectState();
+
+  const { Dialog } = window.spaRouter?.commonStorage?.get("APIs") ?? {};
+  const beforeNavigate = async () => {
+    if (!dirty) return true;
+    if (!Dialog) {
+      console.error("[web-playground] 共通 Dialog API が利用できません。");
+      return false;
+    }
+    return Dialog.confirm(
+      "変更内容が保存されていません。このページを離れると失われます。",
+      {
+        title: "未保存の変更",
+        confirmText: "ページを離れる",
+        cancelText: "編集を続ける"
+      }
+    );
+  };
+  unregisterBeforeLeave = window.spaRouter?.beforeLeave({
+    beforeNavigate,
+    beforeUnload: () => dirty,
+    page: location.pathname
+  }) || null;
+
   if (pendingImageResult?.target?.type === "web-playground") {
     try {
       const target = pendingImageResult.target;
