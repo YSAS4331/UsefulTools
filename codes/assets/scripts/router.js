@@ -374,6 +374,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
     const nextStyleLinks = $$("link[data-page]", doc);
 
     await cleanup();
+    if (id !== navId) return false;
 
     const adopted = document.adoptNode(nextMain);
     main.replaceWith(adopted);
@@ -479,6 +480,14 @@ async function cleanup() {
   }
 
   activeStyles = [];
+}
+
+/* ---- 外部向けPage API ----
+   Page Runtimeの内部実装を隠し、利用側にはRouter経由の操作だけを公開する。 */
+async function mountPage(options = {}) {
+  const instance = createPageInstance(options);
+  await instance.mount();
+  return instance;
 }
 
 /* meta同期 */
@@ -652,6 +661,7 @@ const commonStorage = new Proxy(commonStorageBase, {
 window.spaRouter = {
   navigate,
   fetchPage,
+  mountPage,
   invalidateCache,
   debug: DEBUG, // window.spaRouter.debug.on = true; で有効化
   beforeEach(fn, page) {
