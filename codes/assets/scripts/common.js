@@ -103,61 +103,60 @@ const createDialogButton = (label, variant, onClick) => {
   return button;
 };
 
-const showDialog = (type, message, options = {}) => new Promise((resolve) => {
+const installDialogStyles = () => {
+  if (document.getElementById("api-dialog-styles")) return;
+  const style = document.createElement("style");
+  style.id = "api-dialog-styles";
+  style.textContent = `
+    .api-dialog-message {
+      margin: 1em 0;
+      color: var(--text-primary);
+      font-size: inherit;
+      line-height: normal;
+    }
+    .api-dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: .55rem;
+      margin-top: 1.15rem;
+    }
+    .api-dialog-input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin-top: .8rem;
+      padding: .65rem .75rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md, 8px);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: .9rem;
+    }
+    .api-dialog-input:focus-visible {
+      outline: 2px solid var(--accent-strong);
+      outline-offset: 2px;
+    }
+  `;
+  document.head.append(style);
+};
+
+const showDialog = async (type, message, options = {}) => {
+  await Promise.all([
+    import("/tools/components/tool-overlay.js"),
+    import("/tools/components/tool-button.js")
+  ]);
   installDialogStyles();
 
-  const id = "api-dialog-" + (++dialogSequence);
-  const toolStyles = options.appearance === "tool" ? {
-    backdrop: {
-      zIndex: "1100",
-      padding: "1rem",
-      background: "color-mix(in srgb, var(--bg) 55%, transparent)",
-      transitionDuration: ".18s"
-    },
-    dialog: {
-      maxHeight: "min(88dvh, 60rem)",
-      overflow: "auto",
-      borderRadius: "var(--radius-lg, 12px)",
-      background: "var(--surface)",
-      boxShadow: "var(--glass-inner-shadow)",
-      transform: "translateY(8px)",
-      transitionDuration: ".18s"
-    },
-    header: {
-      minHeight: "0",
-      padding: ".9rem 1rem",
-      background: "var(--surface)"
-    },
-    close: {
-      width: "2rem",
-      height: "2rem",
-      border: "0",
-      borderRadius: "var(--radius-md, 8px)",
-      background: "transparent",
-      color: "var(--text-secondary)",
-      transition: "none"
-    },
-    content: {
-      overflow: "visible",
-      padding: "1rem",
-      color: "var(--text-primary)",
-      lineHeight: "normal"
-    },
-    footer: {
-      display: "none"
-    }
-  } : {};
-
-  const modal = modals.create(id, {
-    title: options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"),
-    dialogWidth: options.appearance === "tool" ? "42rem" : "32rem",
-    styles: Object.fromEntries([...new Set([...Object.keys(toolStyles), ...Object.keys(options.styles ?? {})])].map(key => [key, Object.assign({}, toolStyles[key] ?? {}, options.styles?.[key] ?? {})]))
-  });
-  if (options.appearance) modal.setAttribute("appearance", options.appearance);
+  const overlay = document.createElement("tool-overlay");
+  overlay.id = "api-dialog-" + (++dialogSequence);
+  overlay.setAttribute("label", options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"));
+  if (options.dismissible === false) overlay.setAttribute("dismissible", "false");
 
   const content = document.createElement("div");
   const messageElement = document.createElement("p");
-  messageElement.className = "api-dialog-message" + (options.appearance === "tool" ? " api-dialog-message-tool" : "");
+  messageElement.className = "api-dialog-message";
   messageElement.textContent = String(message ?? "");
   content.append(messageElement);
 
@@ -170,60 +169,61 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
     input.value = String(options.value ?? "");
     input.placeholder = String(options.placeholder ?? "");
     input.setAttribute("aria-label", String(options.inputLabel ?? options.title ?? "入力"));
-    input.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      finish(input.value);
-    });
     content.append(input);
   }
 
   const actions = document.createElement("div");
   actions.className = "api-dialog-actions";
-  if (options.appearance === "tool") content.append(actions);
-  modal.append(content);
+  content.append(actions);
+  overlay.append(content);
 
-  let settled = false;
-  let removalTimer = 0;
-  const finish = (value) => {
-    if (settled) return;
-    settled = true;
-    resolve(value);
-    modal.close();
+  const createButton = (label, variant, value) => {
+    const button = document.createElement("tool-button");
+    button.setAttribute("variant", variant);
+    button.textContent = label;
+    button.addEventListener("click", () => overlay.close(value === true ? "confirm" : value === false ? "cancel" : "confirm"));
+    return button;
   };
 
-  modal.addEventListener("close", () => {
-    if (!settled) {
-      settled = true;
-      resolve(type === "confirm" ? false : type === "prompt" ? null : undefined);
-    }
-    if (!removalTimer) removalTimer = window.setTimeout(() => modals.remove(id), 260);
-  }, { once: true });
-
   if (type === "alert") {
-    const button = createDialogButton(options.confirmText ?? "閉じる", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(undefined));
-    if (options.appearance === "tool") actions.append(button);
-    else modal.append(button);
-  } else if (type === "confirm") {
-    const buttons = [
-      createDialogButton(options.cancelText ?? "キャンセル", options.appearance === "tool" ? "tool-secondary" : "secondary", () => finish(false)),
-      createDialogButton(options.confirmText ?? "確認する", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(true))
-    ];
-    if (options.appearance === "tool") actions.append(...buttons);
-    else modal.append(...buttons);
+    actions.append(createButton(options.confirmText ?? "閉じる", "primary", undefined));
   } else {
-    const buttons = [
-      createDialogButton(options.cancelText ?? "キャンセル", options.appearance === "tool" ? "tool-secondary" : "secondary", () => finish(null)),
-      createDialogButton(options.confirmText ?? "決定", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(input.value))
-    ];
-    if (options.appearance === "tool") actions.append(...buttons);
-    else modal.append(...buttons);
+    actions.append(
+      createButton(options.cancelText ?? "キャンセル", "secondary", false),
+      createButton(options.confirmText ?? (type === "confirm" ? "確認する" : "決定"), "primary", true)
+    );
   }
 
-  modal.open();
-  if (input) requestAnimationFrame(() => input.focus());
-});
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+      overlay.close("confirm");
+    };
 
+    overlay.addEventListener("close", (event) => {
+      if (settled) return;
+      settled = true;
+      const confirmed = event.detail?.reason === "confirm";
+      resolve(type === "confirm" ? confirmed : type === "prompt" ? (confirmed ? input.value : null) : undefined);
+      window.setTimeout(() => overlay.remove(), 220);
+    }, { once: true });
+
+    if (type === "prompt") {
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        overlay.close("confirm");
+      });
+    }
+
+    document.body.append(overlay);
+    overlay.open();
+    if (input) requestAnimationFrame(() => input.focus());
+  });
+};
 const Dialog = Object.freeze({
   alert(message, options = {}) {
     return showDialog("alert", message, options);
