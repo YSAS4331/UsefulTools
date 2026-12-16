@@ -19,6 +19,7 @@ function normalize(input) {
 let activeStyles = [];
 let activeModules = [];
 let navId = 0;
+let historyIndex = 0;
 let navController;
 let isNavigating = false;
 
@@ -264,7 +265,7 @@ document.addEventListener("click", (e) => {
 
   if (url.hash && to === from) {
     e.preventDefault();
-    history.pushState(null, "", to + url.hash);
+    history.pushState({ __spaRouterIndex: ++historyIndex }, "", to + url.hash);
     scrollToHash(url.hash);
     return;
   }
@@ -309,7 +310,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
       console.error("[router] beforeLeave hook failed:", error);
       result = false;
     }
-    if (result === false) return;
+    if (result === false) return false;
   }
 
   // beforeEach ガード（登録順に直列実行。フック内での追加/削除に影響されないようコピーを回す）
@@ -323,7 +324,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
     }
     if (result === false) {
       log("[navigate] blocked by beforeEach:", key);
-      return;
+      return false;
     }
     if (typeof result === "string" && normalize(result) !== key) {
       return navigate(result, push);
@@ -355,7 +356,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
   try {
     const [{ doc, baseUrl, responseUrl }] = await Promise.all([pFetch, pTransition]);
 
-    if (id !== navId) return;
+    if (id !== navId) return false;
 
     const nextMain = $("main", doc);
     if (!main || !nextMain) {
@@ -381,7 +382,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
 
     await loadStyles(nextStyleLinks, baseUrl);
 
-    if (push) history.pushState(null, "", key + hash);
+    if (push) history.pushState({ __spaRouterIndex: ++historyIndex }, "", key + hash);
 
     if (hash) {
       scrollToHash(hash);
@@ -398,6 +399,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
     });
 
     event({ type: "after", from, to: key, isPop: !push });
+    return true;
   } catch (err) {
     if (err.name === "AbortError") return;
     isNavigating = false;
@@ -405,6 +407,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
     console.error("Nav failed:", err);
     event({ type: "error", from, to: key, reason: String(err) });
     showErrorPage();
+    return false;
   }
 }
 
@@ -552,10 +555,23 @@ function showErrorPage() {
 }
 
 /* back/forward */
-window.addEventListener("popstate", () => {
+window.addEventListener("popstate", async (event) => {
   const to = normalize(location.href);
-  log("[popstate]", "to:", to, "hash:", location.hash);
-  navigate(to, false, location.hash);
+  const previousIndex = historyIndex;
+  const targetIndex = Number.isInteger(event.state?.__spaRouterIndex)
+    ? event.state.__spaRouterIndex
+    : previousIndex - 1;
+  const rollbackDirection = targetIndex < previousIndex ? 1 : -1;
+
+  log("[popstate]", "to:", to, "hash:", location.hash, "index:", targetIndex);
+  const accepted = await navigate(to, false, location.hash);
+  if (accepted) {
+    historyIndex = targetIndex;
+    return;
+  }
+
+  // 履歴移動自体を取り消し、URLと表示中ページを一致させる
+  history.go(rollbackDirection);
 });
 
 /* prefetch on hover（mouseenterはバブリングしないため対象リンクのみで発火） */
@@ -580,7 +596,7 @@ document.addEventListener(
 /* ---- init ---- */
 window.addEventListener("DOMContentLoaded", () => {
   activeStyles = $$("link[data-page]");
-  history.replaceState(null, "", normalize(location.href) + location.hash);
+  history.replaceState({ __spaRouterIndex: historyIndex }, "", normalize(location.href) + location.hash);
 
   const initBase = resolveBase(document, location.href);
   log("[init]", "base:", initBase);
