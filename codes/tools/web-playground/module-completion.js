@@ -307,6 +307,40 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     return null;
   };
 
+  const getClassDeclaration = (target, className) => {
+    for (const statement of target.ast?.body ?? []) {
+      const declaration = statement.type === "ExportNamedDeclaration"
+        ? statement.declaration
+        : statement;
+      if (declaration?.type === "ClassDeclaration" && declaration.id?.name === className) {
+        return declaration;
+      }
+    }
+    return null;
+  };
+
+  // Include inherited members, resolving each superclass in the module where
+  // its class is declared. This supports both local and imported extends names.
+  const getClassMemberItems = (resolved, staticMembers, visited = new Set()) => {
+    if (!resolved?.classShape) return [];
+    const visitKey = resolved.fileName + "::class::" + resolved.bindingName + (staticMembers ? "::static" : "::instance");
+    if (visited.has(visitKey)) return [];
+    visited.add(visitKey);
+
+    const ownItems = getMemberItems(resolved.classShape, { staticMembers });
+    const declaration = getClassDeclaration(resolved.target, resolved.bindingName);
+    const superName = declaration?.superClass?.type === "Identifier"
+      ? declaration.superClass.name
+      : null;
+    if (!superName) return ownItems;
+
+    const parent = resolveLocalBinding(resolved.fileName, resolved.target, superName, new Set());
+    if (!parent?.classShape) return ownItems;
+
+    const inheritedItems = getClassMemberItems(parent, staticMembers, visited);
+    return [...new Map([...ownItems, ...inheritedItems].map(item => [item.label, item])).values()];
+  };
+
   const resolveRootShape = (rootName, currentAst) => {
     // Imported roots are resolved as exports of their source module.
     for (const declaration of currentAst?.body ?? []) {
@@ -404,13 +438,13 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
                 if (!current) break;
               }
               items = current?.classShape
-                ? getMemberItems(current.classShape, { staticMembers: current.staticMembers })
+                ? getClassMemberItems(current, current.staticMembers)
                 : getObjectItems(current?.objectShape);
             }
           }
         } else {
           items = resolved.classShape
-            ? getMemberItems(resolved.classShape, { staticMembers: resolved.staticMembers })
+            ? getClassMemberItems(resolved, resolved.staticMembers)
             : getObjectItems(resolved.objectShape);
           // Follow nested object members using Editor2's member index.
           if (memberChain.length > 0 && !resolved.staticMembers) {
