@@ -1,6 +1,6 @@
 class UIModal extends HTMLElement {
   static get observedAttributes() {
-    return ["open", "title", "dismissible", "sheet-height", "dialog-width", "dialog-height", "dialog-min-height"];
+    return ["open", "title", "dismissible", "sheet-height", "dialog-width", "dialog-height", "dialog-min-height", "appearance"];
   }
 
   constructor() {
@@ -37,6 +37,17 @@ class UIModal extends HTMLElement {
             :host([dialog-height]) .dialog { height: var(--dialog-height); }
           }
           @media (max-width: 600px) { .backdrop { align-items: end; padding: 0; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); } .dialog { width: 100%; height: min(var(--sheet-height), 92dvh); max-height: 92dvh; border: 1px solid var(--border-color); border-bottom: 0; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateY(20px); } :host([open]) .dialog { transform: translateY(0); } .header { position: relative; min-height: 3.75rem; padding: 1.1rem 1.25rem .85rem; background: var(--bg-2); touch-action: pan-x; user-select: none; -webkit-user-select: none; cursor: grab; } .header:active { cursor: grabbing; } .header::before { content: ''; position: absolute; top: .45rem; left: 50%; width: 2.25rem; height: 4px; border-radius: 99px; background: var(--text-tertiary); opacity: .45; transform: translateX(-50%); } .title { font-size: 1.05rem; } .content { padding: 1.25rem; } .footer { padding: .85rem 1.25rem; } }
+          :host([appearance="tool"]) .backdrop { padding: 1rem; background: color-mix(in srgb, var(--bg) 55%, transparent); transition-duration: .18s; }
+          :host([appearance="tool"]) .dialog { border-radius: var(--radius-lg, 12px); background: var(--surface); box-shadow: var(--glass-inner-shadow); transform: translateY(8px); transition-duration: .18s; }
+          :host([appearance="tool"]) .header { min-height: 0; padding: .9rem 1rem; background: var(--surface); }
+          :host([appearance="tool"]) .content { padding: 1rem; }
+          :host([appearance="tool"]) .footer { padding: 0 1rem 1rem; border-top: 0; background: var(--surface); }
+          @media (max-width: 600px) {
+            :host([appearance="tool"]) .backdrop { padding: 0; }
+            :host([appearance="tool"]) .dialog { border-radius: 16px 16px 0 0; transform: translateY(12px); }
+            :host([appearance="tool"]) .header,
+            :host([appearance="tool"]) .content { padding: 1rem; }
+          }
           @media (prefers-reduced-motion: reduce) { .backdrop, .dialog { transition-duration: 0ms; } }
         </style>
         <div class="backdrop">
