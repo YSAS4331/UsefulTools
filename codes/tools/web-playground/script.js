@@ -596,6 +596,7 @@ const init = async () => {
     await fs.mkdir("/" + normalized);
     saveProjectState();
     projects.set(normalized, { files: new Map(), folders: new Set() });
+    dirty = true;
     await switchProjectRoot(normalized);
     refreshProjectSelect();
     setStatus(`ルート「${normalized}」を作成しました`);
@@ -634,8 +635,11 @@ const init = async () => {
   };
   const saveCurrent = () => {
     if (!editor || !files.has(activeFile)) return;
-    files.get(activeFile).content = editor.value;
-    writeVfsFile(activeFile, editor.value).catch(error => {
+    const content = editor.value;
+    const metadata = files.get(activeFile);
+    if (metadata.content === content) return;
+    metadata.content = content;
+    writeVfsFile(activeFile, content).catch(error => {
       console.warn("[web-playground] VFSへの保存に失敗しました。", error);
       setStatus("ファイルの保存に失敗しました", true);
     });
@@ -1020,8 +1024,7 @@ const init = async () => {
       const previousBlobUrls = previewBlobUrls;
       previewBlobUrls = nextBlobUrls;
       setTimeout(() => previousBlobUrls.forEach(url => URL.revokeObjectURL(url)), 0);
-      dirty = false;
-      statusMessage.textContent = "実行済み・保存されません";
+      statusMessage.textContent = dirty ? "実行済み・未保存の変更があります" : "実行済み・保存されません";
     } catch (error) {
       log("error", [error.message]);
       setStatus("実行に失敗しました", true);
@@ -1151,6 +1154,7 @@ const init = async () => {
             else skipped.push(entry.name);
           }
           saveProjectState();
+          dirty = true;
           refreshProjectSelect();
           renderTabs();
           continue;
@@ -1166,6 +1170,7 @@ const init = async () => {
       }
     }
     if (added) {
+      dirty = true;
       saveProjectState();
       renderTabs();
       const lastTextFile = [...files.entries()].filter(([, metadata]) => !metadata.binary).at(-1)?.[0];
@@ -1335,6 +1340,7 @@ const init = async () => {
       const extension = name.split(".").pop().toLowerCase();
       const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
       files.set(name, { lang, content: "" });
+      dirty = true;
       writeVfsFile(name, "").then(() => {
         const parent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
         if (parent) expandFolderPath(parent);
@@ -1346,7 +1352,7 @@ const init = async () => {
       if (!path) return;
       if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
       fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
-      fsWriteQueue.then(() => { expandFolderPath(path); renderTabs(); setStatus("フォルダを作成しました"); })
+      fsWriteQueue.then(() => { dirty = true; expandFolderPath(path); renderTabs(); setStatus("フォルダを作成しました"); })
         .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
     }
   }, { signal });
@@ -1400,6 +1406,7 @@ const init = async () => {
     } else renderTabs();
     editor?.refreshModuleCompletion?.();
     saveProjectState();
+    dirty = true;
     setStatus("名前を変更しました");
   };
   const { Dialog } = window.spaRouter?.commonStorage?.get("APIs") ?? {};
@@ -1453,6 +1460,7 @@ const init = async () => {
     }
     editor?.refreshModuleCompletion?.();
     saveProjectState();
+    dirty = true;
     setStatus(type === "folder" ? "フォルダを削除しました" : "ファイルを削除しました");
   };
   tabs.addEventListener("contextmenu", event => {
@@ -1579,7 +1587,6 @@ const init = async () => {
   refreshProjectSelect();
   saveProjectState();
 
-  const { Dialog } = window.spaRouter?.commonStorage?.get("APIs") ?? {};
   const beforeNavigate = async () => {
     if (!dirty) return true;
     if (!Dialog) {
@@ -1620,6 +1627,7 @@ const init = async () => {
         : Uint8Array.from(atob(String(pendingImageResult.dataUrl).split(",")[1] || ""), char => char.charCodeAt(0));
       const mime = isSvg ? "image/svg+xml" : "image/png";
       if (await storeUploadedFile(outputName, bytes, mime, false)) {
+        dirty = true;
         saveProjectState();
         renderTabs();
         refreshProjectSelect();
