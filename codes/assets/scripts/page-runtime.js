@@ -96,17 +96,11 @@ export function createPageInstance({
           const once = element.hasAttribute("once");
           const onceKey = getOnceKey(scriptUrl);
 
-          // Preserve the old once behavior for legacy init() modules.
-          if (mode === "normal" && once && executedOnceScripts.has(onceKey)) {
-            continue;
-          }
-
           try {
             const module = await loadModule(scriptUrl);
             if (controller.signal.aborted) break;
 
             let cleanup = null;
-            let usedLegacyInit = false;
 
             if (typeof module.mount === "function") {
               const result = await module.mount(context);
@@ -116,11 +110,14 @@ export function createPageInstance({
               } else if (typeof result?.unmount === "function") {
                 cleanup = () => result.unmount();
               }
-            } else if (mode === "normal" && typeof module.init === "function") {
+            } else if (
+              mode === "normal" &&
+              typeof module.init === "function" &&
+              !(once && executedOnceScripts.has(onceKey))
+            ) {
               // Compatibility bridge for existing pages. Legacy modules remain
               // normal-navigation-only until they implement mount(context).
               await module.init();
-              usedLegacyInit = true;
 
               if (typeof module.unmount === "function") {
                 cleanup = () => module.unmount();
@@ -142,9 +139,6 @@ export function createPageInstance({
               }
             }
 
-            // The once attribute is retained for legacy init() only. New
-            // mount(context) modules must mount once per PageInstance.
-            void usedLegacyInit;
           } catch (error) {
             console.error("[page-runtime] Script execution failed:", scriptUrl, error);
           }
