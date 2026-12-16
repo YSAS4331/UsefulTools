@@ -107,8 +107,8 @@ const createModuleCompletionContext = (editor, activeName, files, parserTools, e
           symbols,
           memberIndex: {
             classes,
-            objects: Object.fromEntries(objects),
-            instances: Object.fromEntries(instances)
+            objects,
+            instances
           }
         }
       }
