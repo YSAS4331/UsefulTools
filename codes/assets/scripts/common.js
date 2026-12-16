@@ -1,4 +1,5 @@
-const { LibDB, LibDBError } = window;
+const { Modals, LibDB, LibDBError } = window;
+const modals = new Modals();
 
 
 let dialogSequence = 0;
