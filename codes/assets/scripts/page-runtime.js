@@ -110,20 +110,18 @@ export function createPageInstance({
               } else if (typeof result?.unmount === "function") {
                 cleanup = () => result.unmount();
               }
-            } else if (
-              mode === "normal" &&
-              typeof module.init === "function" &&
-              !(once && executedOnceScripts.has(onceKey))
-            ) {
+            } else if (mode === "normal" && typeof module.init === "function") {
               // Compatibility bridge for existing pages. Legacy modules remain
               // normal-navigation-only until they implement mount(context).
-              await module.init();
+              if (!(once && executedOnceScripts.has(onceKey))) {
+                await module.init();
 
-              if (typeof module.unmount === "function") {
-                cleanup = () => module.unmount();
+                if (typeof module.unmount === "function") {
+                  cleanup = () => module.unmount();
+                }
+
+                if (once) executedOnceScripts.add(onceKey);
               }
-
-              if (once) executedOnceScripts.add(onceKey);
             } else {
               console.warn(
                 "[page-runtime] Module has no usable mount(context) export:",
