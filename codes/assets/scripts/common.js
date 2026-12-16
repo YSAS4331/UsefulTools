@@ -121,7 +121,6 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
     settled = true;
     resolve(value);
     modal.close();
-    removalTimer = window.setTimeout(() => modals.remove(id), 260);
   };
 
   modal.addEventListener("close", () => {
