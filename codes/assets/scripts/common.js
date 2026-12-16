@@ -151,7 +151,7 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
   const modal = modals.create(id, {
     title: options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"),
     dialogWidth: options.appearance === "tool" ? "42rem" : "32rem",
-    styles: Object.assign({}, toolStyles, options.styles ?? {})
+    styles: Object.fromEntries([...new Set([...Object.keys(toolStyles), ...Object.keys(options.styles ?? {})])].map(key => [key, Object.assign({}, toolStyles[key] ?? {}, options.styles?.[key] ?? {})]))
   });
   if (options.appearance) modal.setAttribute("appearance", options.appearance);
 
