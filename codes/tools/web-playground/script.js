@@ -1834,8 +1834,12 @@ const init = async () => {
     unregisterBeforeLeave?.();
     unregisterBeforeLeave = null;
     controller.abort();
-    if (imageEditorOverlay.isOpen) imageEditorOverlay.close("unmount");
-    await cleanupImageEditorSession();
+    if (imageEditorOverlay.isOpen) {
+      imageEditorOverlay.close("unmount");
+      await imageEditorCloseTask;
+    } else {
+      await cleanupImageEditorSession();
+    }
     imageEditorOverlay.remove();
     await editorCleanup?.();
     editorCleanup = null;
