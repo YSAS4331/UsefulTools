@@ -1225,7 +1225,7 @@ const init = async () => {
     }
   }, { signal });
 
-  root.addEventListener("click", event => {
+  root.addEventListener("click", async event => {
     const button = event.target.closest("button");
     if (!button) {
       if (!event.target.closest(".file-tree-menu")) {
@@ -1479,7 +1479,7 @@ const init = async () => {
     renameTreeItem(item.dataset.treePath, item.dataset.treeType)
       .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
   }, { signal });
-  addProjectRootButton?.addEventListener("click", () => {
+  addProjectRootButton?.addEventListener("click", async () => {
     const name = await askPrompt({ message: "新しいルート名を入力してください。", placeholder: "api" });
     if (name === null || !name.trim()) return;
     createProjectRoot(name).catch(error => setStatus("ルートを作成できませんでした: " + error.message, true));
