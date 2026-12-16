@@ -34,11 +34,10 @@ const FETCH_RETRY_COUNT = 1;
 const FETCH_RETRY_DELAY = 400;
 
 let beforeEachHooks = []; // [{ fn, page }]
-let beforeLeaveHooks = []; // [{ beforeNavigate, beforeUnload, page }]
+let beforeLeaveHooks = []; // [{ beforeNavigate, beforeUnload }]
 
 window.addEventListener("beforeunload", (event) => {
   for (const guard of [...beforeLeaveHooks]) {
-    if (guard.page != null && !matchesPage(guard.page, normalize(location.href))) continue;
     try {
       if (!guard.beforeUnload?.()) continue;
     } catch (error) {
@@ -302,7 +301,6 @@ async function navigate(pathWithQuery, push = true, hash = "") {
 
   // 共通離脱ガード（SPA遷移）
   for (const guard of [...beforeLeaveHooks]) {
-    if (guard.page != null && !matchesPage(guard.page, from)) continue;
     if (typeof guard.beforeNavigate !== "function") continue;
     let result;
     try {
@@ -335,9 +333,6 @@ async function navigate(pathWithQuery, push = true, hash = "") {
   // page指定ありのフックは、page以外への遷移が確定した時点で自動解除
   beforeEachHooks = beforeEachHooks.filter(
     (hook) => hook.page == null || matchesPage(hook.page, key)
-  );
-  beforeLeaveHooks = beforeLeaveHooks.filter(
-    (guard) => guard.page == null || matchesPage(guard.page, key)
   );
 
   const id = ++navId;
@@ -661,12 +656,8 @@ window.spaRouter = {
       beforeEachHooks = beforeEachHooks.filter((h) => h !== entry);
     };
   },
-  beforeLeave(options = {}) {
-    const entry = {
-      beforeNavigate: options.beforeNavigate,
-      beforeUnload: options.beforeUnload,
-      page: options.page
-    };
+  beforeLeave({ beforeNavigate, beforeUnload } = {}) {
+    const entry = { beforeNavigate, beforeUnload };
     beforeLeaveHooks.push(entry);
     return () => {
       beforeLeaveHooks = beforeLeaveHooks.filter((guard) => guard !== entry);
