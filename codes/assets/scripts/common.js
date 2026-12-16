@@ -9,8 +9,46 @@ const installDialogStyles = () => {
   const style = document.createElement("style");
   style.id = "api-dialog-styles";
   style.textContent = `
-    .api-dialog-button { min-width: 0; min-height: 2.25rem; padding: .4rem .85rem; border: 1px solid var(--border-color); border-radius: 7px; background: var(--surface); color: var(--text-primary); font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; }
-    .api-dialog-button-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .api-dialog-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      min-width: 0;
+      min-height: 2.25rem;
+      padding: .4rem .85rem;
+      border: 1px solid var(--border-color);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: .76rem;
+      font-weight: 600;
+      line-height: 1.25;
+      cursor: pointer;
+      transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+    }
+    .api-dialog-button:hover {
+      border-color: var(--border-strong, var(--border-color));
+      background: var(--surface-muted);
+    }
+    .api-dialog-button-primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .api-dialog-button-primary:hover {
+      border-color: color-mix(in srgb, var(--accent) 90%, #000);
+      background: color-mix(in srgb, var(--accent) 90%, #000);
+      color: #fff;
+    }
+    .api-dialog-button:focus-visible {
+      outline: 2px solid var(--accent-strong);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .api-dialog-button { transition: none; }
+    }
     .api-dialog-message {
       margin: 1em 0;
       color: var(--text-primary);
