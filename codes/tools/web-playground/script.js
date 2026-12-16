@@ -1401,37 +1401,19 @@ const init = async () => {
     saveProjectState();
     setStatus("名前を変更しました");
   };
-  const confirmOverlay = $("#playground-confirm-overlay");
-  const confirmMessage = $("#playground-confirm-message");
-  const promptOverlay = $("#playground-prompt-overlay");
-  const promptMessage = $("#playground-prompt-message");
-  const promptInput = $("#playground-prompt-input");
+  const { Dialog } = window.spaRouter?.commonStorage?.get("APIs") ?? {};
+  if (!Dialog) throw new Error("共通 Dialog API が初期化されていません。");
 
-  $("#playground-confirm-cancel").addEventListener("click", () => confirmOverlay.close(), { signal });
-  $("#playground-confirm-accept").addEventListener("click", () => confirmOverlay.close("confirm"), { signal });
-  $("#playground-prompt-cancel").addEventListener("click", () => promptOverlay.close(), { signal });
-  $("#playground-prompt-accept").addEventListener("click", () => promptOverlay.close("confirm"), { signal });
-  promptInput.addEventListener("keydown", event => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    promptOverlay.close("confirm");
-  }, { signal });
-
-  const askConfirm = message => new Promise(resolve => {
-    const handleClose = event => resolve(event.detail?.reason === "confirm");
-    confirmOverlay.addEventListener("close", handleClose, { once: true });
-    confirmMessage.textContent = message;
-    confirmOverlay.open();
+  const askConfirm = message => Dialog.confirm(message, {
+    title: "確認",
+    confirmText: "削除する"
   });
 
-  const askPrompt = ({ message, value = "", placeholder = "" }) => new Promise(resolve => {
-    const handleClose = event => resolve(event.detail?.reason === "confirm" ? promptInput.value : null);
-    promptOverlay.addEventListener("close", handleClose, { once: true });
-    promptMessage.textContent = message;
-    promptInput.value = value;
-    promptInput.placeholder = placeholder;
-    promptOverlay.open();
-    requestAnimationFrame(() => promptInput.focus());
+  const askPrompt = ({ message, value = "", placeholder = "" }) => Dialog.prompt(message, {
+    title: "入力",
+    value,
+    placeholder,
+    confirmText: "決定"
   });
 
   const deleteTreeItem = async (source, type) => {
