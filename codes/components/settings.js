@@ -23,7 +23,6 @@ class UISettings extends HTMLElement {
     window.addEventListener("popstate", this.handlePopstate);
     this.loadTheme();
     this.loadData();
-    this.syncFromLocation({ allowOpen: !window.__spaRouterIsPopstate && !window.__spaRouterIsNavigating });
   }
 
   disconnectedCallback() {
@@ -648,6 +647,10 @@ class UISettings extends HTMLElement {
     url.searchParams.delete("settings");
     url.searchParams.delete("tab");
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  restoreFromLocation() {
+    this.syncFromLocation({ allowOpen: true });
   }
 
   syncFromLocation({ allowOpen = true } = {}) {
