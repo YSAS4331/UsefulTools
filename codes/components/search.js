@@ -109,7 +109,7 @@ class ToolSearch extends HTMLElement {
 
       if (this.openWhenReady) {
         this.openWhenReady = false;
-        this.open();
+        if (!this.modal.isOpen) this.open();
       }
     } catch (error) {
       console.error("[search] 検索機能の初期化に失敗しました。", error);
