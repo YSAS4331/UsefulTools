@@ -32,7 +32,7 @@
   "tool-fullscreen": true,
   "sidebar-swipe": false,
   "pc-recommended": true,
-  "components": ["tool-tooltip", "tool-status", "tool-toolbar", "tool-overlay", "tool-button"]
+  "components": ["tool-tooltip", "tool-status", "tool-toolbar"]
 }
       </script>
       <article class="tool-container">
@@ -79,21 +79,6 @@
           </div>
           <div class="playground-footer"><tool-status id="project-status" live="polite">準備完了</tool-status><span>ES Modules · iframe</span></div>
         </div>
-      <tool-overlay id="playground-confirm-overlay" label="確認">
-        <p id="playground-confirm-message"></p>
-        <div class="playground-dialog-actions">
-          <tool-button id="playground-confirm-cancel" variant="secondary">キャンセル</tool-button>
-          <tool-button id="playground-confirm-accept" variant="primary">削除する</tool-button>
-        </div>
-      </tool-overlay>
-      <tool-overlay id="playground-prompt-overlay" label="入力">
-        <p id="playground-prompt-message"></p>
-        <input id="playground-prompt-input" class="playground-dialog-input" type="text" autocomplete="off">
-        <div class="playground-dialog-actions">
-          <tool-button id="playground-prompt-cancel" variant="secondary">キャンセル</tool-button>
-          <tool-button id="playground-prompt-accept" variant="primary">決定</tool-button>
-        </div>
-      </tool-overlay>
         <footer class="tool-details">
           <section>
             <h2><i data-lucide="info"></i>このツールについて</h2>
