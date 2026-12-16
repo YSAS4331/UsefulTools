@@ -150,6 +150,14 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     return exports;
   };
 
+  const getExportAllSource = (statement, sourceText) => {
+    if (typeof statement?.source?.value === "string") return statement.source.value;
+    if (!Number.isInteger(statement?.start)) return null;
+    const raw = sourceText.slice(statement.start);
+    const match = raw.match(/^\\s*export\\s*\\*\\s*(?:as\\s+[$\\w]+\\s*)?from\\s*(['"])(.*?)\\1/s);
+    return match?.[2] ?? null;
+  };
+
   const resolveFile = (raw, fromName) => {
     let normalized;
     try { normalized = pathNormalize(raw, fromName); }
@@ -205,7 +213,18 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
         }))
       }))
     };
-    if (!entry) return null;
+    if (!entry) {
+      if (exportedName === "default") return null;
+      for (const statement of target.ast?.body ?? []) {
+        if (statement.type !== "ExportAllDeclaration") continue;
+        const source = getExportAllSource(statement, file.content);
+        const nextFile = source ? resolveFile(source, fileName) : null;
+        if (!nextFile) continue;
+        const result = resolveExportedBinding(nextFile, exportedName, new Set(visited));
+        if (result) return result;
+      }
+      return null;
+    }
     if (entry.source) {
       const nextFile = resolveFile(entry.source, fileName);
       return nextFile ? resolveExportedBinding(nextFile, entry.imported, visited) : null;
@@ -214,6 +233,25 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
       return resolveExpressionShape(fileName, target, entry.declaration, visited);
     }
     return resolveLocalBinding(fileName, target, entry.local, visited);
+  };
+
+  const getModuleExportNames = (fileName, visited = new Set()) => {
+    if (visited.has(fileName)) return [];
+    visited.add(fileName);
+    const file = files.get(fileName);
+    if (!file || typeof file.content !== "string") return [];
+    const target = parseFile(fileName, file.content, "module");
+    const names = new Set(resolveExports(target, file.content).keys());
+    for (const statement of target.ast?.body ?? []) {
+      if (statement.type !== "ExportAllDeclaration") continue;
+      const source = getExportAllSource(statement, file.content);
+      const nextFile = source ? resolveFile(source, fileName) : null;
+      if (!nextFile) continue;
+      for (const name of getModuleExportNames(nextFile, new Set(visited))) {
+        if (name !== "default") names.add(name);
+      }
+    }
+    return [...names];
   };
 
   const resolveLocalBinding = (fileName, target, localName, visited = new Set()) => {
@@ -236,7 +274,10 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
       if (declaration.type !== "ImportDeclaration" || typeof declaration.source?.value !== "string") continue;
       const specifier = (declaration.specifiers ?? []).find(item => item.local?.name === localName);
       if (!specifier) continue;
-      if (specifier.type === "ImportNamespaceSpecifier") return null;
+      if (specifier.type === "ImportNamespaceSpecifier") {
+        const targetName = resolveFile(declaration.source.value, fileName);
+        return targetName ? { namespaceFileName: targetName, fileName: targetName, target: null, exportedName: "*", bindingName: localName, classShape: null, objectShape: null, staticMembers: false } : null;
+      }
       const importedName = specifier.type === "ImportDefaultSpecifier"
         ? "default"
         : specifier.imported?.name ?? specifier.imported?.value;
@@ -272,7 +313,10 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
       if (declaration.type !== "ImportDeclaration" || typeof declaration.source?.value !== "string") continue;
       const specifier = (declaration.specifiers ?? []).find(item => item.local?.name === rootName);
       if (!specifier) continue;
-      if (specifier.type === "ImportNamespaceSpecifier") return null;
+      if (specifier.type === "ImportNamespaceSpecifier") {
+        const targetName = resolveFile(declaration.source.value, activeName);
+        return targetName ? { namespaceFileName: targetName, fileName: targetName, target: null, exportedName: "*", bindingName: rootName, classShape: null, objectShape: null, staticMembers: false } : null;
+      }
       const importedName = specifier.type === "ImportDefaultSpecifier"
         ? "default"
         : specifier.imported?.name ?? specifier.imported?.value;
@@ -340,20 +384,44 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
           return [];
         }
 
-        let items = resolved.classShape
-          ? getMemberItems(resolved.classShape, { staticMembers: resolved.staticMembers })
-          : getObjectItems(resolved.objectShape);
-
-        // Follow nested object members using the object shapes produced by
-        // Editor2's member index, without reparsing member syntax ourselves.
-        if (chain.length > 1 && !resolved.staticMembers) {
-          let shape = resolved.objectShape;
-          for (const segment of chain.slice(1)) {
-            const member = shape?.find(item => item.name === segment);
-            if (!member?.object) { shape = null; break; }
-            shape = member.object;
+        let items;
+        let memberChain = chain.slice(1);
+        if (resolved.namespaceFileName) {
+          if (memberChain.length === 0) {
+            items = getModuleExportNames(resolved.namespaceFileName).map(name => ({
+              label: name, insertText: name, kind: "property", detail: "Module export"
+            }));
+          } else {
+            const namespaceExport = resolveExportedBinding(resolved.namespaceFileName, memberChain[0]);
+            if (!namespaceExport) items = [];
+            else {
+              let current = namespaceExport;
+              for (const segment of memberChain.slice(1)) {
+                const member = current.objectShape?.find(item => item.name === segment);
+                current = member?.object
+                  ? { ...current, objectShape: member.object, classShape: null, staticMembers: false }
+                  : null;
+                if (!current) break;
+              }
+              items = current?.classShape
+                ? getMemberItems(current.classShape, { staticMembers: current.staticMembers })
+                : getObjectItems(current?.objectShape);
+            }
           }
-          if (shape) items = getObjectItems(shape);
+        } else {
+          items = resolved.classShape
+            ? getMemberItems(resolved.classShape, { staticMembers: resolved.staticMembers })
+            : getObjectItems(resolved.objectShape);
+          // Follow nested object members using Editor2's member index.
+          if (memberChain.length > 0 && !resolved.staticMembers) {
+            let shape = resolved.objectShape;
+            for (const segment of memberChain) {
+              const member = shape?.find(item => item.name === segment);
+              if (!member?.object) { shape = null; break; }
+              shape = member.object;
+            }
+            if (shape) items = getObjectItems(shape);
+          }
         }
 
         const prefix = access[2] ?? "";
