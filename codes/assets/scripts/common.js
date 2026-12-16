@@ -455,3 +455,17 @@ if (!setupCommonStorage()) {
 }
 
 setupIcons();
+
+/* ---- 初回起動時のURLモーダル復元 ---- */
+let initialModalRestoreDone = false;
+window.addEventListener("app:ready", async () => {
+  if (initialModalRestoreDone) return;
+  initialModalRestoreDone = true;
+
+  const search = document.querySelector("ui-search");
+  const settings = document.querySelector("ui-settings");
+
+  await search?.restoreFromLocation?.();
+  settings?.restoreFromLocation?.();
+}, { once: true });
+
