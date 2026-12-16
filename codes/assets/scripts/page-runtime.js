@@ -134,6 +134,9 @@ export function createPageInstance({
 
                 if (once) executedOnceScripts.add(onceKey);
               }
+            } else if (mode === "virtual") {
+              // Legacy page scripts are intentionally ignored for virtual instances.
+              continue;
             } else {
               console.warn(
                 "[page-runtime] Module has no usable mount(context) export:",
