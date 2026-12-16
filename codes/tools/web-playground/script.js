@@ -1498,7 +1498,10 @@ const init = async () => {
     hostStyles.textContent = ":host { display: block; width: 100%; min-width: 0; }";
     shadowRoot.append(hostStyles);
 
-    const stylePromises = [...page.doc.querySelectorAll('link[rel="stylesheet"][data-page]')].map(source => {
+    const commonStyles = page.doc.querySelectorAll('link[rel="stylesheet"][href*="common.css"]');
+    const pageStyles = page.doc.querySelectorAll('link[rel="stylesheet"][data-page]');
+    const styleSources = [...commonStyles, ...pageStyles];
+    const stylePromises = styleSources.map(source => {
       const link = document.createElement("link");
       link.rel = "stylesheet";
       link.href = new URL(source.getAttribute("href"), page.baseUrl).href;
