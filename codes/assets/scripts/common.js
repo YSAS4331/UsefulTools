@@ -143,8 +143,10 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
       createDialogButton(options.cancelText ?? "キャンセル", "secondary", () => finish(null)),
       createDialogButton(options.confirmText ?? "決定", "primary", () => finish(input.value))
     );
-    requestAnimationFrame(() => input?.focus());
   }
+
+  modal.open();
+  if (input) requestAnimationFrame(() => input.focus());
 });
 
 const Dialog = Object.freeze({
