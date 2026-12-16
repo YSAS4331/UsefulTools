@@ -66,7 +66,7 @@ const init = () => {
   let historyIndex = -1;
   let applyingHistory = false;
   let cleanSnapshot = null;
-  let unregisterBeforeEach = null;
+  let unregisterBeforeLeave = null;
 
   const selected = () => items.find(item => item.id === selectedId) || null;
   const membersOf = item => item?.groupId ? items.filter(layer => layer.groupId === item.groupId) : item ? [item] : [];
@@ -1764,7 +1764,7 @@ const init = () => {
   };
   $id("leave-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close("confirm"));
   $id("stay-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close());
-  unregisterBeforeEach = window.spaRouter?.beforeLeave({
+  unregisterBeforeLeave = window.spaRouter?.beforeLeave({
     beforeNavigate,
     beforeUnload: isDirty,
     page: location.pathname
@@ -1775,8 +1775,8 @@ const init = () => {
     controller.abort();
     closeContextMenu();
     contextMenu.remove();
-    unregisterBeforeEach?.();
-    unregisterBeforeEach=null;
+    unregisterBeforeLeave?.();
+    unregisterBeforeLeave=null;
 
   };
 };
