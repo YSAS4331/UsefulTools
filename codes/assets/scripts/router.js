@@ -1,3 +1,5 @@
+import { createPageInstance } from "./page-runtime.js";
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const create = (e) => document.createElement(e);
@@ -17,7 +19,7 @@ function normalize(input) {
 }
 
 let activeStyles = [];
-let activeModules = [];
+let activePageInstance = null;
 let navId = 0;
 let historyIndex = 0;
 let pendingPopstateRollback = null;
@@ -28,8 +30,6 @@ const MAX_HTML_CACHE = 30;
 const MAX_SCROLL_ENTRIES = 100;
 const htmlCache = new Map();
 const scrollMap = new Map();
-const executedOnceScripts = new Set();
-const moduleCache = new Map();
 
 const TRANSITION_TIMEOUT = 600;
 const FETCH_RETRY_COUNT = 1;
@@ -373,7 +373,7 @@ async function navigate(pathWithQuery, push = true, hash = "") {
     const nextScripts = $$("page-script[src]", doc);
     const nextStyleLinks = $$("link[data-page]", doc);
 
-    cleanup();
+    await cleanup();
 
     const adopted = document.adoptNode(nextMain);
     main.replaceWith(adopted);
@@ -392,11 +392,20 @@ async function navigate(pathWithQuery, push = true, hash = "") {
       window.scrollTo(0, scroll);
     }
 
+    const nextPageInstance = createPageInstance({
+      scripts: nextScripts,
+      root: document,
+      url: responseUrl,
+      baseUrl,
+      mode: "normal"
+    });
+    activePageInstance = nextPageInstance;
+
     requestAnimationFrame(async () => {
       document.body.classList.remove("load");
       isNavigating = false;
       finishProgress(true);
-      await loadPageScripts(nextScripts, baseUrl, responseUrl);
+      await nextPageInstance.mount();
     });
 
     event({ type: "after", from, to: key, isPop: !push });
@@ -460,59 +469,15 @@ function loadStyles(nextStyleLinks, base) {
   return Promise.all(loadPromises);
 }
 
-/* onceスクリプトのキー */
-function getScriptKey(rawHref) {
-  const u = new URL(rawHref);
-  return u.origin + u.pathname;
-}
+/* 現在のページインスタンスを破棄 */
+async function cleanup() {
+  const instance = activePageInstance;
+  activePageInstance = null;
 
-/* ---- ページスクリプト読み込み ----
-   importは全スクリプト共通で初回の1回のみ。
-   2回目以降のナビゲーションではmoduleCacheから取り出してinit()だけ呼ぶ。
-   once属性は「init()自体を2回目以降スキップするか」を制御する。 */
-async function loadPageScripts(scriptElements, base, responseUrl) {
-  for (const s of scriptElements) {
-    const raw = s.getAttribute("src");
-
-    let resolved;
-    if (raw.startsWith("/")) {
-      resolved = new URL(raw, location.origin);
-    } else {
-      resolved = new URL(raw, responseUrl);
-    }
-
-    log("[script]", raw, "→", resolved.href);
-
-    const isOnce = s.hasAttribute("once");
-    const scriptKey = getScriptKey(resolved.href);
-
-    if (isOnce && executedOnceScripts.has(scriptKey)) continue;
-
-    try {
-      let mod = moduleCache.get(scriptKey);
-      if (!mod) {
-        mod = await import(resolved.href);
-        moduleCache.set(scriptKey, mod);
-      }
-      activeModules.push(mod);
-      await mod.init?.();
-      if (isOnce) executedOnceScripts.add(scriptKey);
-    } catch (err) {
-      console.error("Script load failed:", resolved.href, err);
-    }
+  if (instance) {
+    await instance.unmount();
   }
-}
 
-/* cleanup */
-function cleanup() {
-  activeModules.forEach((m) => {
-    try {
-      m.unmount?.();
-    } catch (err) {
-      console.error("Unmount failed:", err);
-    }
-  });
-  activeModules = [];
   activeStyles = [];
 }
 
@@ -615,7 +580,16 @@ window.addEventListener("DOMContentLoaded", () => {
   const initBase = resolveBase(document, location.href);
   log("[init]", "base:", initBase);
 
-  loadPageScripts($$("page-script[src]"), initBase, location.href).then(() => {
+  const initialPageInstance = createPageInstance({
+    scripts: $("page-script[src]"),
+    root: document,
+    url: location.href,
+    baseUrl: initBase,
+    mode: "normal"
+  });
+  activePageInstance = initialPageInstance;
+
+  initialPageInstance.mount().then(() => {
     // page-script が動的に要素を挿入するケースで、ネイティブの
     // アンカーへのジャンプが間に合わないことがあるためフォールバック
     if (location.hash) scrollToHash(location.hash, false);
@@ -677,6 +651,7 @@ const commonStorage = new Proxy(commonStorageBase, {
 /* 外部公開 */
 window.spaRouter = {
   navigate,
+  fetchPage,
   invalidateCache,
   debug: DEBUG, // window.spaRouter.debug.on = true; で有効化
   beforeEach(fn, page) {
