@@ -1834,6 +1834,9 @@ const init = async () => {
     unregisterBeforeLeave?.();
     unregisterBeforeLeave = null;
     controller.abort();
+    if (imageEditorOverlay.isOpen) imageEditorOverlay.close("unmount");
+    await cleanupImageEditorSession();
+    imageEditorOverlay.remove();
     await editorCleanup?.();
     editorCleanup = null;
     frame.srcdoc = "";
@@ -1882,8 +1885,9 @@ const init = async () => {
 };
 
 const unmount = () => {
-  cleanup?.();
+  const task = cleanup?.();
   cleanup = null;
+  return task;
 };
 
 export { init, unmount };
