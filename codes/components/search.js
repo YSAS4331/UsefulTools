@@ -65,7 +65,7 @@ class ToolSearch extends HTMLElement {
     };
     window.addEventListener("spa:storage", this.handleStorage);
 
-    this.handlePopstate = () => this.syncFromLocation();
+    this.handlePopstate = () => this.syncFromLocation({ allowOpen: false });
     window.addEventListener("popstate", this.handlePopstate);
 
     this.initializeModal();
@@ -105,7 +105,7 @@ class ToolSearch extends HTMLElement {
       });
 
       this.createSearchPanel();
-      this.syncFromLocation();
+      this.syncFromLocation({ allowOpen: !window.__spaRouterIsPopstate });
 
       if (this.openWhenReady) {
         this.openWhenReady = false;
@@ -279,7 +279,7 @@ class ToolSearch extends HTMLElement {
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
-  syncFromLocation() {
+  syncFromLocation({ allowOpen = true } = {}) {
     const params = new URL(location.href).searchParams;
 
     if (!params.has("search")) {
@@ -295,7 +295,7 @@ class ToolSearch extends HTMLElement {
       this.renderResults();
     }
 
-    if (!this.modal.isOpen) this.modal.open();
+    if (!this.modal.isOpen && allowOpen) this.modal.open();
   }
 
   open() {
