@@ -295,6 +295,7 @@ window.addEventListener(
 /* ---- router core ---- */
 async function navigate(pathWithQuery, push = true, hash = "") {
   if (!pathWithQuery) return;
+  if (push) window.__spaRouterIsPopstate = false;
 
   const key = normalize(pathWithQuery);
   const from = normalize(location.href);
@@ -531,6 +532,7 @@ function showErrorPage() {
 
 /* back/forward */
 window.addEventListener("popstate", async (event) => {
+  window.__spaRouterIsPopstate = true;
   const to = normalize(location.href);
   const eventIndex = event.state?.__spaRouterIndex;
 
