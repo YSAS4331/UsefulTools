@@ -65,7 +65,10 @@ class ToolSearch extends HTMLElement {
     };
     window.addEventListener("spa:storage", this.handleStorage);
 
-    this.handlePopstate = () => this.syncFromLocation({ allowOpen: false });
+    this.handlePopstate = () => {
+      this.openWhenReady = false;
+      this.syncFromLocation({ allowOpen: false });
+    };
     window.addEventListener("popstate", this.handlePopstate);
 
     this.initializeModal();
