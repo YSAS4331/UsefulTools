@@ -123,7 +123,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
       let reExportSource = statement.source?.value ?? null;
       if (!reExportSource && typeof sourceText === "string" && Number.isInteger(statement.start)) {
         const rawStatement = sourceText.slice(statement.start);
-        const match = rawStatement.match(/^\\s*export\\s*\\{[^}]*\\}\\s*from\\s*(['"])(.*?)\\1/s);
+        const match = rawStatement.match(/^\s*export\s*\{[^}]*\}\s*from\s*(['"])(.*?)\1/s);
         if (match) reExportSource = match[2];
       }
       if (reExportSource) {
