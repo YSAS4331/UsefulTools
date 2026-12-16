@@ -36,6 +36,7 @@ class UISettings extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host { display:block; color:var(--text-primary); }
+        :host([hidden]) { display:none; }
         .tabs {
           position:sticky; top:-20px; z-index:5;
           display:flex; gap:0.2em; margin:0 -20px;
@@ -666,6 +667,7 @@ class UISettings extends HTMLElement {
   }
 
   open() {
+    this.hidden = false;
     const modals = window.spaRouter?.commonStorage?.get("Modals");
     if (!modals) {
       this.openWhenReady = true;
