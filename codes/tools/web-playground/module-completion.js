@@ -44,7 +44,7 @@ const getObjectItems = shape => {
   }));
 };
 
-export const createModuleCompletionExtension = (editor, activeName, files, parserTools) => {
+const createModuleCompletionProvider = (editor, activeName, files, parserTools) => {
   const parsedCache = new Map();
 
   const parseFile = (name, source, sourceType = "module") => {
@@ -253,4 +253,44 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
       }
     }
   });
+};
+
+
+const MODULE_COMPLETION_EXTENSION_ID = "WebPlaygroundModuleCompletion";
+
+const ensureModuleCompletionExtension = editor => {
+  const extensions = editor.Extensions;
+  if (extensions.RegisteredExtensions.includes(MODULE_COMPLETION_EXTENSION_ID)) return;
+
+  extensions.register(MODULE_COMPLETION_EXTENSION_ID, {
+    activate(_context, options) {
+      const dispose = createModuleCompletionProvider(
+        options.editor,
+        options.activeName,
+        options.files,
+        options.parserTools
+      );
+      return { dispose };
+    },
+    deactivate(_context, api) {
+      api?.dispose?.();
+    }
+  });
+};
+
+export const enableModuleCompletionExtension = async (editor, activeName, files, parserTools) => {
+  ensureModuleCompletionExtension(editor);
+  await editor.Extensions.enable(MODULE_COMPLETION_EXTENSION_ID, {
+    editor,
+    activeName,
+    files,
+    parserTools
+  });
+
+  let active = true;
+  return async () => {
+    if (!active) return;
+    active = false;
+    await editor.Extensions.disable(MODULE_COMPLETION_EXTENSION_ID);
+  };
 };
