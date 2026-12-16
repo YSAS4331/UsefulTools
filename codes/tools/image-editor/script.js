@@ -10,6 +10,10 @@ const mount = async (context) => {
   if (!root) return;
 
   const storage = window.spaRouter?.commonStorage;
+  const createIcons = storage?.get("createIcons");
+  const lucideIcons = storage?.get("lucideIcons");
+  createIcons?.({ icons: lucideIcons, root });
+
   const canvas = $("#editor-canvas", root);
   const ctx = canvas.getContext("2d");
   const $id = id => $("#" + id, root);
@@ -1389,7 +1393,7 @@ const mount = async (context) => {
     fullscreenButton.innerHTML=active?'<i data-lucide="minimize-2"></i>':'<i data-lucide="maximize-2"></i>';
     fullscreenButton.title=active?"全画面を終了":"全画面表示";
     fullscreenButton.setAttribute("aria-label",fullscreenButton.title);
-    window.spaRouter?.commonStorage?.get("createIcons")?.({icons:window.spaRouter?.commonStorage?.get("lucideIcons")});
+    createIcons?.({ icons: lucideIcons, root });
   };
   fullscreenButton.addEventListener("click",async()=>{
     try {
