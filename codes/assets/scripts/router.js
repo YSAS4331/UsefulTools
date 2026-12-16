@@ -34,6 +34,21 @@ const FETCH_RETRY_COUNT = 1;
 const FETCH_RETRY_DELAY = 400;
 
 let beforeEachHooks = []; // [{ fn, page }]
+let beforeLeaveHooks = []; // [{ beforeNavigate, beforeUnload, page }]
+
+window.addEventListener("beforeunload", (event) => {
+  for (const guard of [...beforeLeaveHooks]) {
+    if (guard.page != null && !matchesPage(guard.page, normalize(location.href))) continue;
+    try {
+      if (!guard.beforeUnload?.()) continue;
+    } catch (error) {
+      console.error("[router] beforeLeave beforeUnload failed:", error);
+    }
+    event.preventDefault();
+    event.returnValue = "";
+    return;
+  }
+});
 
 function matchesPage(page, key) {
   if (page == null) return true;
@@ -622,9 +637,19 @@ window.spaRouter = {
   beforeEach(fn, page) {
     const entry = { fn, page };
     beforeEachHooks.push(entry);
-    // 呼び出し側が明示的に解除したい場合用（任意）
     return () => {
       beforeEachHooks = beforeEachHooks.filter((h) => h !== entry);
+    };
+  },
+  beforeLeave(options = {}) {
+    const entry = {
+      beforeNavigate: options.beforeNavigate,
+      beforeUnload: options.beforeUnload,
+      page: options.page
+    };
+    beforeLeaveHooks.push(entry);
+    return () => {
+      beforeLeaveHooks = beforeLeaveHooks.filter((guard) => guard !== entry);
     };
   },
   isNavigating: () => isNavigating,
