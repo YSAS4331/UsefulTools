@@ -1,5 +1,6 @@
-// UsefulTools-side Editor2 completion extension for local ES modules.
-// Each imported file is analyzed with Editor2's public ScopeAnalyzer API.
+// Web Playground module completion based on Editor2 Symbols / Scopes / memberIndex.
+// Imported declarations are resolved to their source-file analysis; local bindings
+// are then followed through their initializer (e.g. const user = new User()).
 
 const pathNormalize = (value, from = "") => {
   const parts = from ? from.split("/").slice(0, -1) : [];
@@ -15,12 +16,42 @@ const pathNormalize = (value, from = "") => {
   return parts.join("/");
 };
 
+const getMemberItems = (shape, { staticMembers = false } = {}) => {
+  if (!shape) return [];
+  const names = staticMembers
+    ? [...(shape.static ?? []), ...(shape.staticFields ?? [])]
+    : [...(shape.instance ?? []), ...(shape.instanceFields ?? [])];
+  const functions = new Set(staticMembers
+    ? (shape.staticFunctions ?? [])
+    : (shape.instanceFunctions ?? []));
+  return [...new Map(names.map(name => [name, {
+    label: name,
+    insertText: name,
+    kind: functions.has(name) ? "function" : "property",
+    detail: functions.has(name)
+      ? (staticMembers ? "Static method" : "Instance method")
+      : (staticMembers ? "Static property" : "Instance property")
+  }])).values()];
+};
+
+const getObjectItems = shape => {
+  if (!Array.isArray(shape)) return [];
+  return shape.map(member => ({
+    label: member.name,
+    insertText: member.name,
+    kind: member.kind === "function" ? "function" : "property",
+    detail: member.kind === "function" ? "Object method" : "Object property"
+  }));
+};
+
 export const createModuleCompletionExtension = (editor, activeName, files, parserTools) => {
   const parsedCache = new Map();
+
   const parseFile = (name, source, sourceType = "module") => {
     const key = sourceType + "\\0" + source;
     const cached = parsedCache.get(name);
     if (cached?.key === key) return cached.result;
+
     const tokens = parserTools.JavaScriptLexer.tokenize(source);
     const parsed = parserTools.JavaScriptParser.parse(tokens, source, { sourceType });
     const analysis = parserTools.ScopeAnalyzer.analyze(parsed.ast, source);
@@ -29,48 +60,101 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
     return result;
   };
 
-  const getClassMembers = (className, memberIndex, visited = new Set()) => {
-    if (!className || visited.has(className)) return [];
-    visited.add(className);
-    const classes = new Map((memberIndex?.classes ?? []).map(item => [item.name, item]));
-    const shape = classes.get(className);
-    if (!shape) return [];
-    const members = new Map();
-    if (shape.superClass) {
-      for (const member of getClassMembers(shape.superClass, memberIndex, visited)) {
-        members.set(member.label, member);
+  const resolveExports = target => {
+    const exports = new Map();
+    for (const statement of target.ast?.body ?? []) {
+      if (statement.type === "ExportDefaultDeclaration") {
+        const declaration = statement.declaration;
+        const name = declaration?.id?.name;
+        if (name) exports.set("default", name);
+        else if (declaration?.type === "Identifier") exports.set("default", declaration.name);
+        else if (declaration) exports.set("default", declaration);
+        continue;
+      }
+      if (statement.type !== "ExportNamedDeclaration") continue;
+      const declaration = statement.declaration;
+      if (declaration?.id?.name) {
+        exports.set(declaration.id.name, declaration.id.name);
+      } else if (declaration?.type === "VariableDeclaration") {
+        for (const item of declaration.declarations ?? []) {
+          if (item.id?.type === "Identifier") exports.set(item.id.name, item.id.name);
+        }
+      }
+      for (const specifier of statement.specifiers ?? []) {
+        const local = specifier.local?.name ?? specifier.local?.value;
+        const exported = specifier.exported?.name ?? specifier.exported?.value;
+        if (local && exported) exports.set(exported, local);
       }
     }
-    for (const name of shape.instance ?? []) {
-      const isFunction = (shape.instanceFunctions ?? []).includes(name);
-      members.set(name, {
-        label: name, insertText: name,
-        kind: isFunction ? "function" : "property",
-        detail: isFunction ? "Instance method" : "Instance property"
-      });
-    }
-    for (const name of shape.instanceFields ?? []) {
-      const isFunction = (shape.instanceFunctions ?? []).includes(name);
-      members.set(name, {
-        label: name, insertText: name,
-        kind: isFunction ? "function" : "property",
-        detail: "Instance property"
-      });
-    }
-    return [...members.values()];
+    return exports;
   };
 
-  const getObjectMembers = (nameOrShape, memberIndex) => {
-    const shape = typeof nameOrShape === "string"
-      ? memberIndex?.objects?.[nameOrShape]
-      : nameOrShape;
-    if (!Array.isArray(shape)) return [];
-    return shape.map(member => ({
-      label: member.name,
-      insertText: member.name,
-      kind: member.kind === "function" ? "function" : "property",
-      detail: member.kind === "function" ? "Object method" : "Object property"
-    }));
+  const resolveImportedBinding = (localName, currentAst) => {
+    for (const declaration of currentAst?.body ?? []) {
+      if (declaration.type !== "ImportDeclaration" ||
+          typeof declaration.source?.value !== "string") continue;
+      const raw = declaration.source.value;
+      if (!raw.startsWith("./") && !raw.startsWith("../")) continue;
+
+      let targetName;
+      try { targetName = pathNormalize(raw, activeName); }
+      catch { continue; }
+
+      const specifier = (declaration.specifiers ?? []).find(item => item.local?.name === localName);
+      if (!specifier) continue;
+      const importedName = specifier.type === "ImportDefaultSpecifier" ? "default" :
+        specifier.type === "ImportNamespaceSpecifier" ? "*" :
+        specifier.imported?.name ?? specifier.imported?.value;
+      if (importedName === "*") return null;
+
+      const file = files.get(targetName);
+      if (!file || typeof file.content !== "string") return null;
+      const target = parseFile(targetName, file.content, "module");
+      const exports = resolveExports(target);
+      const exported = exports.get(importedName);
+      if (!exported) return null;
+
+      const globalScope = target.scopes?.find(scope => scope.type === "global");
+      const symbol = target.symbols?.find(item =>
+        item.name === exported && item.scopeId === globalScope?.id
+      );
+      if (!symbol && typeof exported !== "object") return null;
+
+      return {
+        targetName,
+        target,
+        exportedName: importedName,
+        bindingName: typeof exported === "string" ? exported : null,
+        symbol,
+        declaration: typeof exported === "object" ? exported : symbol?.declaration
+      };
+    }
+    return null;
+  };
+
+  const findImportedClassForExpression = (expression, currentAst, symbols) => {
+    if (!expression) return null;
+    let identifier = null;
+    let staticMembers = false;
+
+    if (expression.type === "NewExpression" && expression.callee?.type === "Identifier") {
+      identifier = expression.callee.name;
+    } else if (expression.type === "Identifier") {
+      identifier = expression.name;
+      staticMembers = true;
+    } else if (expression.type === "CallExpression" &&
+               expression.callee?.type === "Identifier") {
+      identifier = expression.callee.name;
+    }
+    if (!identifier) return null;
+
+    const imported = resolveImportedBinding(identifier, currentAst);
+    if (!imported?.target || !imported.bindingName) return null;
+    const classShape = imported.target.memberIndex?.classes?.find(item =>
+      item.name === imported.bindingName
+    );
+    if (!classShape) return null;
+    return { imported, classShape, staticMembers };
   };
 
   return editor.completions.add({
@@ -78,82 +162,72 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
     priority: 100,
 
     provide(context) {
-      const { source, position, ast, symbols } = context;
+      const { source, position, ast, symbols = [], scopes = [] } = context;
       const before = source.slice(0, position);
-      const access = before.match(/((?:[$A-Z_a-z][$\w]*\s*(?:\?\.|\.)\s*)*[$A-Z_a-z][$\w]*)\s*(?:\?\.|\.)\s*([$A-Z_a-z][$\w]*)?$/);
+      const access = before.match(/((?:[$A-Z_a-z][$\\w]*\\s*(?:\\?\\.|\\.)\\s*)*[$A-Z_a-z][$\\w]*)\\s*(?:\\?\\.|\\.)\\s*([$A-Z_a-z][$\\w]*)?$/);
       if (!access) return [];
 
       try {
         const currentAst = ast ?? parseFile(activeName, source, editor.sourceType).ast;
-        const imports = new Map();
-        for (const declaration of currentAst?.body ?? []) {
-          if (declaration.type !== "ImportDeclaration" || typeof declaration.source?.value !== "string") continue;
-          const raw = declaration.source.value;
-          if (!raw.startsWith("./") && !raw.startsWith("../")) continue;
-          let target;
-          try { target = pathNormalize(raw, activeName); } catch { continue; }
-          for (const specifier of declaration.specifiers ?? []) {
-            const local = specifier.local?.name;
-            if (!local) continue;
-            const imported = specifier.type === "ImportDefaultSpecifier" ? "default" :
-              specifier.type === "ImportNamespaceSpecifier" ? "*" :
-              specifier.imported?.name ?? specifier.imported?.value;
-            imports.set(local, { target, imported });
+        const chain = access[1].match(/[$A-Z_a-z][$\\w]*/g) ?? [];
+        const rootName = chain[0];
+        if (!rootName) return [];
+
+        // Use the active lexical scope's Symbols as the source of truth for
+        // local bindings, rather than assuming the expression root is imported.
+        const activeScope = scopes
+          .filter(scope => scope.type === "global" || scope.symbols?.some(item => item.name === rootName))
+          .sort((a, b) => (a.type === "global" ? 1 : 0) - (b.type === "global" ? 1 : 0))[0];
+        const localSymbol = symbols.find(symbol => symbol.name === rootName) ??
+          activeScope?.symbols?.find(symbol => symbol.name === rootName);
+
+        let expression = null;
+        if (localSymbol?.initializer) {
+          expression = localSymbol.initializer;
+        } else {
+          const importedRoot = resolveImportedBinding(rootName, currentAst);
+          if (importedRoot?.declaration) {
+            expression = importedRoot.declaration;
           }
         }
 
-        const chain = access[1].match(/[$A-Z_a-z][$\w]*/g) ?? [];
-        const rootName = chain.shift();
-        const importedBinding = imports.get(rootName);
-        if (!importedBinding || importedBinding.imported === "*") return [];
-        const targetFile = files.get(importedBinding.target);
-        if (!targetFile) return [];
+        // If the expression is a local instance declaration, follow its
+        // initializer back to the imported class declaration.
+        let resolved = findImportedClassForExpression(expression, currentAst, symbols);
 
-        const target = parseFile(importedBinding.target, targetFile.content, "module");
-        const exported = new Map();
-        for (const statement of target.ast?.body ?? []) {
-          if (statement.type !== "ExportNamedDeclaration") continue;
-          const declaration = statement.declaration;
-          if (declaration?.type === "ClassDeclaration" && declaration.id?.name) {
-            exported.set(declaration.id.name, declaration.id.name);
-          } else if (declaration?.type === "VariableDeclaration") {
-            for (const item of declaration.declarations ?? []) {
-              if (item.id?.type === "Identifier") exported.set(item.id.name, item.id.name);
-            }
+        // Also support direct completion on an imported class identifier.
+        if (!resolved) {
+          const imported = resolveImportedBinding(rootName, currentAst);
+          if (imported?.target && imported.bindingName) {
+            const classShape = imported.target.memberIndex?.classes?.find(item =>
+              item.name === imported.bindingName
+            );
+            if (classShape) resolved = { imported, classShape, staticMembers: true };
           }
         }
+        if (!resolved) return [];
 
-        const exportedName = importedBinding.imported;
-        const bindingName = exported.get(exportedName);
-        if (!bindingName) return [];
+        let items = getMemberItems(resolved.classShape, {
+          staticMembers: resolved.staticMembers
+        });
 
-        const globalScope = target.scopes?.find(scope => scope.type === "global");
-        const globalBinding = globalScope?.symbols?.find(symbol => symbol.name === bindingName);
-        const importedSymbol = target.symbols?.find(symbol =>
-          symbol.name === bindingName && symbol.scopeId === globalScope?.id
-        );
-        if (!globalBinding || !importedSymbol) return [];
-
-        const memberIndex = target.analysis?.memberIndex ?? target.memberIndex;
-        const className = memberIndex?.instances?.[bindingName] ??
-          (importedSymbol.kind === "class" ? bindingName : null);
-        let items = className
-          ? getClassMembers(className, memberIndex)
-          : getObjectMembers(bindingName, memberIndex);
-
-        // Follow nested object properties, e.g. User.profile.settings.
-        if (!className) {
-          let shape = memberIndex?.objects?.[bindingName];
-          for (const segment of chain) {
+        // Follow nested object members when the imported class exposes an
+        // object-valued property indexed by Editor2's member analysis.
+        if (chain.length > 1 && !resolved.staticMembers) {
+          const objectShape = resolved.imported.target.memberIndex?.objects?.[resolved.imported.bindingName];
+          let shape = objectShape;
+          for (const segment of chain.slice(1)) {
             const member = shape?.find(item => item.name === segment);
-            if (!member?.object) return [];
+            if (!member?.object) { shape = null; break; }
             shape = member.object;
           }
-          if (chain.length) items = getObjectMembers(shape, memberIndex);
+          if (shape) items = getObjectItems(shape);
         }
 
         const prefix = access[2] ?? "";
-        items = items.filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase()));
+        items = items.filter(item =>
+          item.label.toLowerCase().startsWith(prefix.toLowerCase())
+        );
         if (!items.length) return [];
         return {
           items,
@@ -163,7 +237,7 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
           shouldShow: true
         };
       } catch (error) {
-        console.warn("[web-playground] 依存関係の補完解析に失敗しました。", error);
+        console.warn("[web-playground] Symbols / Scopes based module completion failed.", error);
         return [];
       }
     }
