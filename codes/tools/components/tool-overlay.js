@@ -123,7 +123,9 @@ class ToolOverlay extends HTMLElement {
         </div>
       `;
 
-      this.shadowRoot.querySelector(".close").addEventListener("click", () => this.close());
+      this.shadowRoot.querySelector(".close").addEventListener("click", () => {
+        if (this.getAttribute("dismissible") !== "false") this.close();
+      });
       this.shadowRoot.querySelector(".backdrop").addEventListener("click", this.handleBackdropClick);
     }
 
@@ -166,6 +168,8 @@ class ToolOverlay extends HTMLElement {
   sync() {
     const label = this.shadowRoot.querySelector("#overlay-label");
     if (label) label.textContent = this.getAttribute("label") || "";
+    const closeButton = this.shadowRoot.querySelector(".close");
+    if (closeButton) closeButton.hidden = this.getAttribute("dismissible") === "false";
   }
 
   activate() {
