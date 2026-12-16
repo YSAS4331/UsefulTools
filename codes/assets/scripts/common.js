@@ -107,9 +107,51 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
   installDialogStyles();
 
   const id = "api-dialog-" + (++dialogSequence);
+  const toolStyles = options.appearance === "tool" ? {
+    backdrop: {
+      zIndex: "1100",
+      padding: "1rem",
+      background: "color-mix(in srgb, var(--bg) 55%, transparent)",
+      transitionDuration: ".18s"
+    },
+    dialog: {
+      maxHeight: "min(88dvh, 60rem)",
+      overflow: "auto",
+      borderRadius: "var(--radius-lg, 12px)",
+      background: "var(--surface)",
+      boxShadow: "var(--glass-inner-shadow)",
+      transform: "translateY(8px)",
+      transitionDuration: ".18s"
+    },
+    header: {
+      minHeight: "0",
+      padding: ".9rem 1rem",
+      background: "var(--surface)"
+    },
+    close: {
+      width: "2rem",
+      height: "2rem",
+      border: "0",
+      borderRadius: "var(--radius-md, 8px)",
+      background: "transparent",
+      color: "var(--text-secondary)",
+      transition: "none"
+    },
+    content: {
+      overflow: "visible",
+      padding: "1rem",
+      color: "var(--text-primary)",
+      lineHeight: "normal"
+    },
+    footer: {
+      display: "none"
+    }
+  } : {};
+
   const modal = modals.create(id, {
     title: options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"),
-    dialogWidth: options.appearance === "tool" ? "42rem" : "32rem"
+    dialogWidth: options.appearance === "tool" ? "42rem" : "32rem",
+    styles: Object.assign({}, toolStyles, options.styles ?? {})
   });
   if (options.appearance) modal.setAttribute("appearance", options.appearance);
 
