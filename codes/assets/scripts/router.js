@@ -581,7 +581,7 @@ window.addEventListener("DOMContentLoaded", () => {
   log("[init]", "base:", initBase);
 
   const initialPageInstance = createPageInstance({
-    scripts: $("page-script[src]"),
+    scripts: $$("page-script[src]"),
     root: document,
     url: location.href,
     baseUrl: initBase,
