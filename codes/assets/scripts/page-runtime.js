@@ -45,13 +45,19 @@ async function runCleanup(cleanup, url) {
  * @param {string|URL} options.url The page URL.
  * @param {string|URL} options.baseUrl Base URL used to resolve script sources.
  * @param {"normal"|"virtual"} [options.mode="normal"] Execution mode.
+ * @param {*} [options.data] Caller-provided page data.
+ * @param {(value: *) => (void|Promise<void>)} [options.complete] Generic completion callback.
+ * @param {AbortSignal} [options.signal] Optional parent cancellation signal.
  */
 export function createPageInstance({
   scripts = [],
   root,
   url,
   baseUrl = url,
-  mode = "normal"
+  mode = "normal",
+  data,
+  complete,
+  signal: parentSignal
 } = {}) {
   if (!root) throw new TypeError("A page root is required.");
   if (!url) throw new TypeError("A page URL is required.");
@@ -62,11 +68,17 @@ export function createPageInstance({
   const scriptList = [...scripts];
   const controller = new AbortController();
   const cleanups = [];
+  const abortFromParent = () => controller.abort(parentSignal?.reason);
+  if (parentSignal?.aborted) abortFromParent();
+  else parentSignal?.addEventListener("abort", abortFromParent, { once: true });
+
   const context = Object.freeze({
     root,
     url: new URL(url, baseUrl),
     signal: controller.signal,
-    mode
+    mode,
+    data,
+    complete: typeof complete === "function" ? complete : undefined
   });
 
   let state = "new";
@@ -158,6 +170,7 @@ export function createPageInstance({
 
       state = "disposing";
       controller.abort();
+      parentSignal?.removeEventListener("abort", abortFromParent);
 
       unmountPromise = (async () => {
         // Wait for an in-flight mount to settle. Any disposer returned after
