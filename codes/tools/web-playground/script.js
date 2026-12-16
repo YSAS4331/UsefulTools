@@ -28,6 +28,27 @@ const pathNormalize = (value, from = "") => {
   return parts.join("/");
 };
 
+const resolveVfsUrl = (raw, { root = "", from = "index.html" } = {}) => {
+  const value = String(raw ?? "").trim();
+  if (!value || /^(?:data:|blob:|https?:|mailto:|tel:|javascript:|#|\/\/)/i.test(value)) return null;
+  try {
+    if (/^vfs:\/\//i.test(value)) {
+      const url = new URL(value);
+      if (url.protocol !== "vfs:" || !url.hostname || url.username || url.password || url.port) return null;
+      const path = pathNormalize(decodeURIComponent(url.pathname).replace(/^\/+/, ""), "index.html");
+      return { root: url.hostname, path, search: url.search, hash: url.hash };
+    }
+    if (/^[a-z][a-z\d+.-]*:/i.test(value)) return null;
+    const url = new URL(value, "https://playground.local/" + from);
+    if (url.origin !== "https://playground.local" || url.username || url.password) return null;
+    const pathname = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    const path = pathNormalize(pathname, "index.html");
+    return { root, path, search: url.search, hash: url.hash };
+  } catch {
+    return null;
+  }
+};
+
 const toDataUrl = (content, mime) =>
   `data:${mime};charset=utf-8,${encodeURIComponent(content)}`;
 
@@ -721,17 +742,15 @@ const init = async () => {
       const nextBlobUrls = [];
       const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", apng:"image/apng", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", bmp:"image/bmp", ico:"image/x-icon", tif:"image/tiff", tiff:"image/tiff", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", mp4:"video/mp4", pdf:"application/pdf" };
       const createAssetUrl = async (raw, from) => {
-        const value = String(raw || "").trim();
-        if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#|data:|blob:)/i.test(value)) return null;
+        const resolved = resolveVfsUrl(raw, { root: activeRoot, from });
+        if (!resolved) return null;
+        const project = resolved.root === activeRoot ? { files } : projects.get(resolved.root);
+        const metadata = project?.files.get(resolved.path);
+        if (!metadata) return null;
         try {
-          const resolved = new URL(value, "https://playground.local/" + from);
-          if (resolved.origin !== "https://playground.local" || resolved.username || resolved.password) return null;
-          const name = decodeURIComponent(resolved.pathname).replace(/^\/+/, "");
-          const normalized = pathNormalize(name, "index.html");
-          const metadata = files.get(normalized);
-          if (!metadata) return null;
-          const bytes = await fs.readFile("/" + vfsPath(normalized));
-          const extension = normalized.split(".").pop().toLowerCase();
+          const fullPath = [resolved.root, resolved.path].filter(Boolean).join("/");
+          const bytes = await fs.readFile("/" + fullPath);
+          const extension = resolved.path.split(".").pop().toLowerCase();
           const mime = metadata.mime && metadata.mime !== "application/octet-stream"
             ? metadata.mime
             : mimeTypes[extension] || metadata.mime || "application/octet-stream";
@@ -739,7 +758,7 @@ const init = async () => {
           for (let offset = 0; offset < bytes.length; offset += 0x8000) {
             binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
           }
-          return `data:${mime};base64,${btoa(binary)}`;
+          return \`data:\${mime};base64,\${btoa(binary)}\`;
         } catch { return null; }
       };
       const rewriteCssUrls = async (css, from) => {
@@ -1437,23 +1456,9 @@ const init = async () => {
       let body = null;
       let mime = "application/octet-stream";
       try {
-        const namedRootRequest = /^vfs:\/\//i.test(data.path);
-        const target = new URL(data.path, "https://playground.local/");
-        let rootName = activeRoot;
-        if (namedRootRequest) {
-          if (target.protocol !== "vfs:" || !target.hostname || target.username || target.password || target.port) {
-            throw new Error("Invalid named VFS URL");
-          }
-          rootName = target.hostname;
-          if (!projects.has(rootName)) {
-            status = 404;
-            throw new TypeError("VFS root not found");
-          }
-        } else if (target.origin !== "https://playground.local" || target.username || target.password) {
-          throw new Error("Invalid VFS path");
-        }
-        const name = decodeURIComponent(target.pathname).replace(/^\\/+/, "");
-        const normalized = pathNormalize(name, "index.html");
+        const resolved = resolveVfsUrl(data.path, { root: activeRoot, from: "index.html" });
+        if (!resolved) throw new Error("Invalid VFS URL");
+        const { root: rootName, path: normalized } = resolved;
         await fsWriteQueue;
         const project = rootName === activeRoot ? { files } : projects.get(rootName);
         const metadata = project?.files.get(normalized);
