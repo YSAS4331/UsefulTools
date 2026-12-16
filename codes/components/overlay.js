@@ -34,7 +34,7 @@ class UIOverlay extends HTMLElement {
           .panel {
             display: flex;
             flex-direction: column;
-            width: min(100%, 42rem);
+            width: min(100%, var(--ui-overlay-width, 42rem));
             max-height: min(88dvh, 60rem);
             overflow: auto;
             border: 1px solid var(--border-color);
