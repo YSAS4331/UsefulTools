@@ -132,7 +132,7 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
     return null;
   };
 
-  const findImportedClassForExpression = (expression, currentAst, symbols) => {
+  const findImportedShapeForExpression = (expression, currentAst) => {
     if (!expression) return null;
     let identifier = null;
     let staticMembers = false;
@@ -150,11 +150,18 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
 
     const imported = resolveImportedBinding(identifier, currentAst);
     if (!imported?.target || !imported.bindingName) return null;
-    const classShape = imported.target.memberIndex?.classes?.find(item =>
+    const memberIndex = imported.target.memberIndex;
+    const classShape = memberIndex?.classes?.find(item =>
       item.name === imported.bindingName
     );
-    if (!classShape) return null;
-    return { imported, classShape, staticMembers };
+    if (classShape) {
+      return { imported, classShape, staticMembers, objectShape: null };
+    }
+    const objectShape = memberIndex?.objects?.[imported.bindingName];
+    if (Array.isArray(objectShape)) {
+      return { imported, classShape: null, staticMembers: false, objectShape };
+    }
+    return null;
   };
 
   return editor.completions.add({
@@ -193,29 +200,33 @@ export const createModuleCompletionExtension = (editor, activeName, files, parse
 
         // If the expression is a local instance declaration, follow its
         // initializer back to the imported class declaration.
-        let resolved = findImportedClassForExpression(expression, currentAst, symbols);
+        let resolved = findImportedShapeForExpression(expression, currentAst);
 
-        // Also support direct completion on an imported class identifier.
+        // Direct imports are resolved through the same exported Symbol lookup.
         if (!resolved) {
           const imported = resolveImportedBinding(rootName, currentAst);
           if (imported?.target && imported.bindingName) {
-            const classShape = imported.target.memberIndex?.classes?.find(item =>
+            const memberIndex = imported.target.memberIndex;
+            const classShape = memberIndex?.classes?.find(item =>
               item.name === imported.bindingName
             );
-            if (classShape) resolved = { imported, classShape, staticMembers: true };
+            const objectShape = memberIndex?.objects?.[imported.bindingName];
+            if (classShape) resolved = { imported, classShape, staticMembers: true, objectShape: null };
+            else if (Array.isArray(objectShape)) {
+              resolved = { imported, classShape: null, staticMembers: false, objectShape };
+            }
           }
         }
         if (!resolved) return [];
 
-        let items = getMemberItems(resolved.classShape, {
-          staticMembers: resolved.staticMembers
-        });
+        let items = resolved.classShape
+          ? getMemberItems(resolved.classShape, { staticMembers: resolved.staticMembers })
+          : getObjectItems(resolved.objectShape);
 
-        // Follow nested object members when the imported class exposes an
-        // object-valued property indexed by Editor2's member analysis.
+        // Follow nested object members using the object shapes produced by
+        // Editor2's member index, without reparsing member syntax ourselves.
         if (chain.length > 1 && !resolved.staticMembers) {
-          const objectShape = resolved.imported.target.memberIndex?.objects?.[resolved.imported.bindingName];
-          let shape = objectShape;
+          let shape = resolved.objectShape;
           for (const segment of chain.slice(1)) {
             const member = shape?.find(item => item.name === segment);
             if (!member?.object) { shape = null; break; }
