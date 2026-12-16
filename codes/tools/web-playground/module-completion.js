@@ -89,6 +89,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     })),
     parsedCache: [...parsedCache.keys()],
     last: debugState.last,
+    lastExportDebug: debugState.lastExportDebug ?? null,
     history: [...debugState.history]
   });
 
@@ -176,8 +177,27 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     const file = files.get(fileName);
     if (!file || typeof file.content !== "string") return null;
     const target = parseFile(fileName, file.content, "module");
-    const entry = resolveExports(target).get(exportedName);
-    if (!entry) return null;
+    const exportMap = resolveExports(target);
+    const entry = exportMap.get(exportedName);
+    if (!entry) {
+      debugState.lastExportDebug = {
+        fileName,
+        requestedExport: exportedName,
+        exportKeys: [...exportMap.keys()],
+        body: (target.ast?.body ?? []).map(statement => ({
+          type: statement?.type ?? null,
+          keys: statement && typeof statement === "object" ? Object.keys(statement) : [],
+          source: summarize(statement?.source),
+          specifiers: (statement?.specifiers ?? []).map(specifier => ({
+            type: specifier?.type ?? null,
+            keys: specifier && typeof specifier === "object" ? Object.keys(specifier) : [],
+            local: summarize(specifier?.local),
+            exported: summarize(specifier?.exported)
+          }))
+        }))
+      };
+      return null;
+    }
     if (entry.source) {
       const nextFile = resolveFile(entry.source, fileName);
       return nextFile ? resolveExportedBinding(nextFile, entry.imported, visited) : null;
