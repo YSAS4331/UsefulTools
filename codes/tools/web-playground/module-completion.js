@@ -179,25 +179,25 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
     const target = parseFile(fileName, file.content, "module");
     const exportMap = resolveExports(target);
     const entry = exportMap.get(exportedName);
-    if (!entry) {
-      debugState.lastExportDebug = {
-        fileName,
-        requestedExport: exportedName,
-        exportKeys: [...exportMap.keys()],
-        body: (target.ast?.body ?? []).map(statement => ({
-          type: statement?.type ?? null,
-          keys: statement && typeof statement === "object" ? Object.keys(statement) : [],
-          source: summarize(statement?.source),
-          specifiers: (statement?.specifiers ?? []).map(specifier => ({
-            type: specifier?.type ?? null,
-            keys: specifier && typeof specifier === "object" ? Object.keys(specifier) : [],
-            local: summarize(specifier?.local),
-            exported: summarize(specifier?.exported)
-          }))
+    debugState.lastExportDebug = {
+      fileName,
+      requestedExport: exportedName,
+      exportKeys: [...exportMap.keys()],
+      resolvedEntry: entry ? { ...entry } : null,
+      body: (target.ast?.body ?? []).map(statement => ({
+        type: statement?.type ?? null,
+        keys: statement && typeof statement === "object" ? Object.keys(statement) : [],
+        source: summarize(statement?.source),
+        sourceValue: typeof statement?.source === "string" ? statement.source : undefined,
+        specifiers: (statement?.specifiers ?? []).map(specifier => ({
+          type: specifier?.type ?? null,
+          keys: specifier && typeof specifier === "object" ? Object.keys(specifier) : [],
+          local: summarize(specifier?.local),
+          exported: summarize(specifier?.exported)
         }))
-      };
-      return null;
-    }
+      }))
+    };
+    if (!entry) return null;
     if (entry.source) {
       const nextFile = resolveFile(entry.source, fileName);
       return nextFile ? resolveExportedBinding(nextFile, entry.imported, visited) : null;
