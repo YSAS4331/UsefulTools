@@ -73,8 +73,8 @@ const installDialogStyles = () => {
 const createDialogButton = (label, variant, onClick) => {
   const button = document.createElement("button");
   button.type = "button";
-  button.slot = "footer";
-  button.className = "api-dialog-button" + (variant === "primary" ? " api-dialog-button-primary" : "");
+  if (variant !== "tool") button.slot = "footer";
+  button.className = "api-dialog-button" + (variant === "primary" || variant === "tool-primary" ? " api-dialog-button-primary" : "");
   button.textContent = label;
   button.addEventListener("click", onClick);
   return button;
@@ -113,6 +113,9 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
     content.append(input);
   }
 
+  const actions = document.createElement("div");
+  actions.className = "api-dialog-actions";
+  content.append(actions);
   modal.append(content);
 
   let settled = false;
@@ -133,17 +136,23 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
   }, { once: true });
 
   if (type === "alert") {
-    modal.append(createDialogButton(options.confirmText ?? "閉じる", "primary", () => finish(undefined)));
+    const button = createDialogButton(options.confirmText ?? "閉じる", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(undefined));
+    if (options.appearance === "tool") actions.append(button);
+    else modal.append(button);
   } else if (type === "confirm") {
-    modal.append(
+    const buttons = [
       createDialogButton(options.cancelText ?? "キャンセル", "secondary", () => finish(false)),
-      createDialogButton(options.confirmText ?? "確認する", "primary", () => finish(true))
-    );
+      createDialogButton(options.confirmText ?? "確認する", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(true))
+    ];
+    if (options.appearance === "tool") actions.append(...buttons);
+    else modal.append(...buttons);
   } else {
-    modal.append(
+    const buttons = [
       createDialogButton(options.cancelText ?? "キャンセル", "secondary", () => finish(null)),
-      createDialogButton(options.confirmText ?? "決定", "primary", () => finish(input.value))
-    );
+      createDialogButton(options.confirmText ?? "決定", options.appearance === "tool" ? "tool-primary" : "primary", () => finish(input.value))
+    ];
+    if (options.appearance === "tool") actions.append(...buttons);
+    else modal.append(...buttons);
   }
 
   modal.open();
