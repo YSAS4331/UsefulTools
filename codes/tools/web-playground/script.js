@@ -97,7 +97,8 @@ const createProjectRuntime = async (filesByRoot, parserTools, entries = [], acti
     const replacements = [];
     for (const node of nodes) {
       const raw = node.value;
-      if (typeof raw !== "string") continue;
+      if (typeof raw !== "string" ||
+          (!raw.startsWith("./") && !raw.startsWith("../") && !raw.startsWith("/") && !/^vfs:\/\//i.test(raw))) continue;
       const resolved = resolveVfsUrl(raw, { root, from: name });
       if (!resolved) continue;
       const target = resolved.path;
