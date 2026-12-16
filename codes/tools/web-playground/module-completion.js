@@ -292,20 +292,6 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
 
         const resolved = resolveRootShape(rootName, currentAst);
         if (!resolved) {
-          const imported = resolveImportedBinding(rootName, currentAst);
-          if (imported?.target && imported.bindingName) {
-            const memberIndex = imported.target.memberIndex;
-            const classShape = memberIndex?.classes?.find(item =>
-              item.name === imported.bindingName
-            );
-            const objectShape = memberIndex?.objects?.[imported.bindingName];
-            if (classShape) resolved = { imported, classShape, staticMembers: true, objectShape: null };
-            else if (Array.isArray(objectShape)) {
-              resolved = { imported, classShape: null, staticMembers: false, objectShape };
-            }
-          }
-        }
-        if (!resolved) {
           debugState.misses++;
           record({
             status: "miss",
@@ -348,7 +334,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
         );
         if (!items.length) {
           debugState.misses++;
-          record({ status: "miss", reason: "no-members-or-prefix-match", activeFile: activeName, rootName, chain, prefix, resolvedFile: resolved.imported?.targetName, candidates: [] });
+          record({ status: "miss", reason: "no-members-or-prefix-match", activeFile: activeName, rootName, chain, prefix, resolvedFile: resolved.fileName, candidates: [] });
           return [];
         }
         const debugEntry = {
@@ -358,7 +344,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
           chain,
           prefix,
           resolvedFile: resolved.imported?.targetName,
-          exportedName: resolved.imported?.exportedName,
+          exportedName: resolved.exportedName,
           symbols: summarize(symbols),
           scopes: summarize(scopes),
           candidates: items.map(item => ({ label: item.label, kind: item.kind, detail: item.detail }))
