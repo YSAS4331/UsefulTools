@@ -1406,11 +1406,13 @@ const init = async () => {
 
   const askConfirm = message => Dialog.confirm(message, {
     title: "確認",
+    appearance: "tool",
     confirmText: "削除する"
   });
 
   const askPrompt = ({ message, value = "", placeholder = "" }) => Dialog.prompt(message, {
     title: "入力",
+    appearance: "tool",
     value,
     placeholder,
     confirmText: "決定"
