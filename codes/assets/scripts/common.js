@@ -86,8 +86,9 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
   const id = "api-dialog-" + (++dialogSequence);
   const modal = modals.create(id, {
     title: options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"),
-    dialogWidth: "32rem"
+    dialogWidth: options.appearance === "tool" ? "42rem" : "32rem"
   });
+  if (options.appearance) modal.setAttribute("appearance", options.appearance);
 
   const content = document.createElement("div");
   const messageElement = document.createElement("p");
