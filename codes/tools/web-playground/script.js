@@ -73,54 +73,56 @@ const collectImportNodes = (value, output = [], visited = new Set()) => {
   return output;
 };
 
-const createProjectRuntime = async (files, parserTools, entries = []) => {
+const createProjectRuntime = async (filesByRoot, parserTools, entries = [], activeRoot = "") => {
   const { JavaScriptLexer, JavaScriptParser } = parserTools;
-  const imports = Object.create(null);
   const moduleContents = new Map();
   const parseErrors = [];
   const pending = [...entries];
   const visited = new Set();
+  const moduleKey = (root, path) => \`__playground__/\${root || "root"}/\${path}\`;
   while (pending.length) {
-    const name = pending.shift();
-    if (visited.has(name)) continue;
-    visited.add(name);
-    const file = files[name];
+    const entry = pending.shift();
+    const root = entry.root || "";
+    const name = entry.path;
+    const key = moduleKey(root, name);
+    if (visited.has(key)) continue;
+    visited.add(key);
+    const file = filesByRoot.get(root)?.[name];
     if (!file || !/\.(?:m?js)$/i.test(name)) continue;
     const source = file.content ?? "";
     const tokens = JavaScriptLexer.tokenize(source);
     const parsed = JavaScriptParser.parse(tokens, source, { sourceType: "module" });
-    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => `${name}: ${item.message}`));
+    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => \`\${root ? root + "/" : ""}\${name}: \${item.message}\`));
     const nodes = collectImportNodes(parsed.ast);
     const replacements = [];
     for (const node of nodes) {
       const raw = node.value;
-      if (typeof raw !== "string" || (!raw.startsWith("./") && !raw.startsWith("../"))) continue;
-      const target = pathNormalize(raw, name);
-      if (!files[target]) {
-        parseErrors.push(`${name}: module not found: ${raw}`);
+      if (typeof raw !== "string") continue;
+      const resolved = resolveVfsUrl(raw, { root, from: name });
+      if (!resolved) continue;
+      const target = resolved.path;
+      const targetFile = filesByRoot.get(resolved.root)?.[target];
+      if (!targetFile) {
+        parseErrors.push(\`\${root ? root + "/" : ""}\${name}: module not found: \${raw}\`);
         continue;
       }
       if (!/\.(?:m?js)$/i.test(target)) {
-        parseErrors.push(`${name}: JavaScript module以外はimportできません: ${raw}`);
+        parseErrors.push(\`\${root ? root + "/" : ""}\${name}: JavaScript module以外はimportできません: \${raw}\`);
         continue;
       }
-      const alias = `__playground__/${target}`;
-      imports[alias] = target;
-      pending.push(target);
+      const alias = moduleKey(resolved.root, target);
+      pending.push({ root: resolved.root, path: target });
       replacements.push({ start: node.start, end: node.end, value: JSON.stringify(alias) });
     }
     let transformed = source;
-    for (const item of replacements.sort((a, b) => b.start - a.start)) {
+    for (const item of replacements.sort((x, y) => y.start - x.start)) {
       transformed = transformed.slice(0, item.start) + item.value + transformed.slice(item.end);
     }
-    moduleContents.set(name, transformed);
-  }
-  for (const name of visited) {
-    if (moduleContents.has(name)) imports[`__playground__/${name}`] = name;
+    moduleContents.set(key, transformed);
   }
   const importMap = { imports: {} };
-  for (const [alias, target] of Object.entries(imports)) {
-    importMap.imports[alias] = toDataUrl(moduleContents.get(target), "text/javascript");
+  for (const [alias, content] of moduleContents) {
+    importMap.imports[alias] = toDataUrl(content, "text/javascript");
   }
   return { importMap, parseErrors };
 };
