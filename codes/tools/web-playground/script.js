@@ -710,8 +710,13 @@ const init = async () => {
       next.setAttribute("lang", file.lang);
       next.value = file.content;
       next.addEventListener("input", () => {
-        files.get(name).content = next.value;
-        writeVfsFile(name, next.value).catch(error => {
+        const currentName = [...editorInstances].find(([, instance]) => instance === next)?.[0]
+          ?? (files.has(name) ? name : null);
+        if (!currentName) return;
+        const metadata = files.get(currentName);
+        if (!metadata) return;
+        metadata.content = next.value;
+        writeVfsFile(currentName, next.value).catch(error => {
           console.warn("[web-playground] VFSへの保存に失敗しました。", error);
           setStatus("ファイルの保存に失敗しました", true);
         });
