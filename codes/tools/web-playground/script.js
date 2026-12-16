@@ -739,7 +739,7 @@ const init = async () => {
     });
     editorCleanup = await initEditors([next]);
     next.sourceType = moduleEntry ? "module" : "script";
-    const cleanupDependencyCompletion = await enableModuleCompletionContext(next, name, files, parserTools);
+    const cleanupDependencyCompletion = await enableModuleCompletionContext(next, name, files, parserTools, editorInstances);
     const previousCleanup = editorCleanup;
     editorCleanup = async () => {
       await cleanupDependencyCompletion();
