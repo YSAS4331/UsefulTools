@@ -1,5 +1,4 @@
 const COMPONENTS = Object.freeze({
-  "tool-button": "/tools/components/tool-button.js",
   "icon-button": "/tools/components/icon-button.js",
   "tool-input": "/tools/components/tool-input.js",
   "tool-select": "/tools/components/tool-select.js",
