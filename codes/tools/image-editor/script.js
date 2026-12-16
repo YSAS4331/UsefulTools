@@ -1,9 +1,12 @@
 const $ = (selector, root = document) => root.querySelector(selector);
-let cleanup = null;
 
-const init = () => {
-  cleanup?.();
-  const root = $("#tool.image-editor");
+const mount = async (context) => {
+  const pageRoot = context?.root || document;
+  const doc = pageRoot.nodeType === 9 ? pageRoot : pageRoot.ownerDocument;
+  const mode = context?.mode || "normal";
+  const root = pageRoot.matches?.("#tool.image-editor")
+    ? pageRoot
+    : $("#tool.image-editor", pageRoot);
   if (!root) return;
 
   const storage = window.spaRouter?.commonStorage;
@@ -11,8 +14,7 @@ const init = () => {
   const ctx = canvas.getContext("2d");
   const $id = id => $("#" + id, root);
   const status = $id("editor-status");
-  const controller = new AbortController();
-  const {signal} = controller;
+  const signal = context.signal || new AbortController().signal;
   let W = canvas.width, H = canvas.height;
   const canvasStage = $id("editor-body").querySelector(".canvas-stage");
   const canvasBoard = $id("editor-body").querySelector(".canvas-board");
@@ -228,12 +230,12 @@ const init = () => {
     const imported = [];
     let groupCounter = 0;
     const getPathBounds = element => {
-      const probe = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      const probe = doc.createElementNS("http://www.w3.org/2000/svg","svg");
       probe.setAttribute("width","1"); probe.setAttribute("height","1");
       probe.style.cssText = "position:fixed;left:-10000px;top:-10000px;visibility:hidden;overflow:visible";
       const clone = element.cloneNode(true);
       clone.removeAttribute("transform");
-      probe.append(clone); document.body.append(probe);
+      probe.append(clone); doc.body.append(probe);
       let box;
       try { box = clone.getBBox(); } finally { probe.remove(); }
       return {x:box.x,y:box.y,width:box.width,height:box.height};
@@ -506,7 +508,7 @@ const init = () => {
     }
     if (alignmentGuides) {
       ctx.save();
-      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#16845b";
+      ctx.strokeStyle = getComputedStyle(root).getPropertyValue("--accent").trim() || getComputedStyle(doc.documentElement).getPropertyValue("--accent").trim() || getComputedStyle(doc.body).getPropertyValue("--accent").trim() || "#16845b";
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 4]);
       if (alignmentGuides.x !== null) {
@@ -530,42 +532,42 @@ const init = () => {
     list.replaceChildren();
     $id("layer-count").textContent = String(items.length);
     if (!items.length) {
-      const empty = document.createElement("p");
+      const empty = doc.createElement("p");
       empty.className = "panel-empty layer-empty";
       empty.textContent = "レイヤーはありません";
       list.append(empty);
       return;
     }
     [...items].reverse().forEach(item => {
-      const row = document.createElement("div");
+      const row = doc.createElement("div");
       row.className = "layer-row" + (selectedIds.has(item.id) || item.id === selectedId ? " is-selected" : "");
 
-      const select = document.createElement("button");
+      const select = doc.createElement("button");
       select.type = "button";
       select.className = "layer-select nostyle";
       select.title = labelFor(item);
       select.setAttribute("aria-pressed", String(selectedIds.has(item.id) || item.id === selectedId));
 
-      const typeIcon = document.createElement("span");
+      const typeIcon = doc.createElement("span");
       typeIcon.className = "layer-type-icon layer-type-" + item.type;
       typeIcon.setAttribute("aria-hidden", "true");
       typeIcon.textContent = ({image:"IMG",text:"T",rect:"▧"}[item.type] || "•");
 
-      const name = document.createElement("span");
+      const name = doc.createElement("span");
       name.className = "layer-name";
       name.textContent = labelFor(item);
 
-      const type = document.createElement("span");
+      const type = doc.createElement("span");
       type.className = "layer-type-label";
       type.textContent = item.groupId ? "グループ内 · " + ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー") : ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー");
 
-      const details = document.createElement("span");
+      const details = doc.createElement("span");
       details.className = "layer-details";
       details.append(name,type);
       select.append(typeIcon,details);
       select.addEventListener("click",event => { selectItem(item,event.shiftKey); renderAll(); },{signal});
 
-      const visibility = document.createElement("button");
+      const visibility = doc.createElement("button");
       visibility.type = "button";
       visibility.className = "layer-action layer-visibility nostyle";
       visibility.textContent = item.visible ? "◉" : "○";
@@ -574,7 +576,7 @@ const init = () => {
       visibility.setAttribute("aria-pressed",String(!!item.visible));
       visibility.addEventListener("click",() => { item.visible=!item.visible; saveHistory(); renderAll(); },{signal});
 
-      const lock = document.createElement("button");
+      const lock = doc.createElement("button");
       lock.type = "button";
       lock.className = "layer-action layer-lock nostyle";
       lock.textContent = item.locked ? "▣" : "◇";
@@ -699,7 +701,7 @@ const init = () => {
     const scaleY = canvasRect.height / H;
     const offsetX = canvasRect.left - boardRect.left;
     const offsetY = canvasRect.top - boardRect.top;
-    const editor = document.createElement("div");
+    const editor = doc.createElement("div");
     const layout = textLayout(item);
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
     const renderRuns = () => textRuns(item).map(run => {
@@ -774,13 +776,13 @@ const init = () => {
         editor.focus();
         const selection=window.getSelection();
         if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) {
-          const range=document.createRange();
+          const range=doc.createRange();
           range.selectNodeContents(editor);
           range.collapse(false);
           selection?.removeAllRanges();
           selection?.addRange(range);
         }
-        document.execCommand("insertLineBreak",false);
+        doc.execCommand("insertLineBreak",false);
         syncEditorModel();
       } else if (event.key==="Escape") {
         event.preventDefault();
@@ -790,7 +792,7 @@ const init = () => {
     editor.addEventListener("blur",()=>{if(inlineTextEditor?.element===editor)finishInlineTextEdit();},{signal});
     editor.focus();
     const selection=window.getSelection();
-    const range=document.createRange();
+    const range=doc.createRange();
     range.selectNodeContents(editor);
     range.collapse(false);
     selection.removeAllRanges();
@@ -816,19 +818,19 @@ const init = () => {
     return null;
   };
 
-  const contextMenu = document.createElement("div");
+  const contextMenu = doc.createElement("div");
   contextMenu.className = "editor-context-menu";
   contextMenu.setAttribute("role", "menu");
   contextMenu.setAttribute("aria-label", "編集メニュー");
   contextMenu.hidden = true;
-  document.body.append(contextMenu);
+  root.append(contextMenu);
 
   const closeContextMenu = () => {
     contextMenu.hidden = true;
     contextMenu.replaceChildren();
   };
   const addMenuItem = (label, action, options = {}) => {
-    const button = document.createElement("button");
+    const button = doc.createElement("button");
     button.type = "button";
     button.className = "editor-context-item nostyle" + (options.danger ? " is-danger" : "");
     button.setAttribute("role", "menuitem");
@@ -841,7 +843,7 @@ const init = () => {
     contextMenu.append(button);
   };
   const addMenuSeparator = () => {
-    const separator = document.createElement("div");
+    const separator = doc.createElement("div");
     separator.className = "editor-context-separator";
     separator.setAttribute("role", "separator");
     contextMenu.append(separator);
@@ -915,10 +917,10 @@ const init = () => {
     const point = toPoint(event);
     showContextMenu(event, hitTest(point));
   }, {signal});
-  document.addEventListener("pointerdown", event => {
+  root.addEventListener("pointerdown", event => {
     if (!contextMenu.hidden && !contextMenu.contains(event.target)) closeContextMenu();
   }, {signal});
-  document.addEventListener("keydown", event => {
+  root.addEventListener("keydown", event => {
     if (!contextMenu.hidden && event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -1383,7 +1385,7 @@ const init = () => {
 
   const fullscreenButton=$id("editor-fullscreen");
   const syncFullscreenButton=()=>{
-    const active=document.fullscreenElement===root;
+    const active=doc.fullscreenElement===root;
     fullscreenButton.innerHTML=active?'<i data-lucide="minimize-2"></i>':'<i data-lucide="maximize-2"></i>';
     fullscreenButton.title=active?"全画面を終了":"全画面表示";
     fullscreenButton.setAttribute("aria-label",fullscreenButton.title);
@@ -1391,11 +1393,11 @@ const init = () => {
   };
   fullscreenButton.addEventListener("click",async()=>{
     try {
-      if(document.fullscreenElement===root) await document.exitFullscreen();
-      else if(!document.fullscreenElement) await root.requestFullscreen();
+      if(doc.fullscreenElement===root) await doc.exitFullscreen();
+      else if(!doc.fullscreenElement) await root.requestFullscreen();
     } catch { setStatus("全画面表示に切り替えられませんでした"); }
   },{signal});
-  document.addEventListener("fullscreenchange",syncFullscreenButton,{signal});
+  doc.addEventListener("fullscreenchange",syncFullscreenButton,{signal});
   $id("editor-undo").addEventListener("click",()=>restore(historyIndex-1),{signal});
   $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
   const isEditingField = target => target?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target?.tagName);
@@ -1439,7 +1441,7 @@ const init = () => {
   };
 
   let clipboardLayers = [];
-  document.addEventListener("copy",event=>{
+  root.addEventListener("copy",event=>{
     if(isEditingField(event.target)) return;
     const originals=items.filter(item=>selectedIds.has(item.id));
     if(!originals.length) return;
@@ -1473,7 +1475,7 @@ const init = () => {
     setStatus(`${copies.length}個のレイヤーを貼り付けました`);
     return true;
   };
-  document.addEventListener("paste",async event=>{
+  root.addEventListener("paste",async event=>{
     if(isEditingField(event.target)) return;
     const custom=event.clipboardData?.getData("application/x-usefultools-image-editor");
     if(custom) {
@@ -1509,13 +1511,13 @@ const init = () => {
       addItem({type:"text",name:"貼り付けたテキスト",text,x:80,y:80,size:48,color:"#16845b",weight:400});
     }
   },{signal});
-  document.addEventListener("keydown",event=>{
+  root.addEventListener("keydown",event=>{
     const key=event.key.toLowerCase();
     const command=event.ctrlKey||event.metaKey;
     if(command && inlineTextEditor?.element===event.target && (key==="b" || key==="i")) {
       event.preventDefault();
       event.stopPropagation();
-      document.execCommand(key==="b"?"bold":"italic",false);
+      doc.execCommand(key==="b"?"bold":"italic",false);
       inlineTextEditor.sync();
       return;
     }
@@ -1534,7 +1536,7 @@ const init = () => {
     }
     if (command && key==="s") {
       event.preventDefault();
-      const link=document.createElement("a");
+      const link=doc.createElement("a");
       link.download="image.png"; link.href=exportPng(); link.click();
       setStatus("PNGを書き出しました");
       return;
@@ -1646,10 +1648,10 @@ const init = () => {
     exportMenu.hidden=!open;
     exportTrigger.setAttribute("aria-expanded",String(open));
   },{signal});
-  document.addEventListener("pointerdown",event=>{
+  root.addEventListener("pointerdown",event=>{
     if(!event.target.closest(".editor-export-menu")) closeExportMenu();
   },{signal});
-  document.addEventListener("keydown",event=>{
+  root.addEventListener("keydown",event=>{
     if(event.key==="Escape" && !exportMenu.hidden){
       closeExportMenu();
       exportTrigger.focus();
@@ -1658,7 +1660,7 @@ const init = () => {
 
   $id("editor-export-svg").addEventListener("click",()=>{
     const url=URL.createObjectURL(new Blob([exportSvg()],{type:"image/svg+xml;charset=utf-8"}));
-    const link=document.createElement("a");link.download="image.svg";link.href=url;link.click();
+    const link=doc.createElement("a");link.download="image.svg";link.href=url;link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
     closeExportMenu();setStatus("SVGを書き出しました");
   },{signal});
@@ -1671,7 +1673,7 @@ const init = () => {
     return data;
   };
   $id("editor-export-png").addEventListener("click",()=>{
-    const link=document.createElement("a");
+    const link=doc.createElement("a");
     link.download="image.png"; link.href=exportPng(); link.click();
     closeExportMenu();setStatus("PNGを書き出しました");
   },{signal});
@@ -1719,7 +1721,7 @@ const init = () => {
     return true;
   };
 
-  (async()=>{
+  await (async()=>{
     if(handoff){
       $id("canvas-size-controls").hidden = true;
       $id("editor-apply").hidden=!handoff.returnTo;
@@ -1764,21 +1766,20 @@ const init = () => {
   };
   $id("leave-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close("confirm"));
   $id("stay-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close());
-  unregisterBeforeLeave = window.spaRouter?.beforeLeave({
-    beforeNavigate,
-    beforeUnload: isDirty,
-  }) || null;
+  if (mode === "normal") {
+    unregisterBeforeLeave = window.spaRouter?.beforeLeave({
+      beforeNavigate,
+      beforeUnload: isDirty,
+    }) || null;
+  }
 
-  cleanup=()=>{
+  return () => {
     zoomObserver.disconnect();
-    controller.abort();
     closeContextMenu();
     contextMenu.remove();
     unregisterBeforeLeave?.();
-    unregisterBeforeLeave=null;
-
+    unregisterBeforeLeave = null;
   };
 };
 
-const unmount=()=>{ cleanup?.(); cleanup=null; };
-export {init,unmount};
+export { mount };
