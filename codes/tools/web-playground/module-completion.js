@@ -14,7 +14,7 @@ const normalizePath = (value, from = "") => {
   return parts.join("/");
 };
 
-const createModuleCompletionContext = (editor, activeName, files, parserTools) => {
+const createModuleCompletionContext = (editor, activeName, files, parserTools, editorInstances = new Map()) => {
   const { JavaScriptLexer, JavaScriptParser, ScopeAnalyzer } = parserTools;
   const cache = new Map();
   const contextId = "web-playground:project";
@@ -118,7 +118,9 @@ const createModuleCompletionContext = (editor, activeName, files, parserTools) =
     });
   };
 
-  editor.addEventListener("input", queueRefresh);
+  const observedEditors = new Set(editorInstances.values());
+  observedEditors.add(editor);
+  for (const instance of observedEditors) instance.addEventListener("input", queueRefresh);
   refresh();
 
   return {
@@ -126,13 +128,15 @@ const createModuleCompletionContext = (editor, activeName, files, parserTools) =
     dispose() {
       if (disposed) return;
       disposed = true;
-      editor.removeEventListener("input", queueRefresh);
+      for (const instance of observedEditors) instance.removeEventListener("input", queueRefresh);
       editor.completion.removeContext(contextId);
     }
   };
 };
 
-export const enableModuleCompletionContext = async (editor, activeName, files, parserTools) => {
-  const context = createModuleCompletionContext(editor, activeName, files, parserTools);
-  return async () => context.dispose();
+export const enableModuleCompletionContext = async (editor, activeName, files, parserTools, editorInstances) => {
+  const context = createModuleCompletionContext(editor, activeName, files, parserTools, editorInstances);
+  const cleanup = async () => context.dispose();
+  cleanup.refresh = () => context.refresh();
+  return cleanup;
 };
