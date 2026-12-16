@@ -4,6 +4,7 @@ window.USEFULTOOLS_EDITOR2_VERSION = EDITOR2_VERSION;
 import "/components/collapse.js";
 import "/components/switch.js";
 import "/components/modal.js";
+import "/components/overlay.js";
 import "/components/search.js";
 import "/components/settings.js";
 import "/components/sidebar.js";
