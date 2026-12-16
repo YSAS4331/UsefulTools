@@ -23,7 +23,7 @@ class UISettings extends HTMLElement {
     window.addEventListener("popstate", this.handlePopstate);
     this.loadTheme();
     this.loadData();
-    this.syncFromLocation({ allowOpen: !window.__spaRouterIsPopstate });
+    this.syncFromLocation({ allowOpen: !window.__spaRouterIsPopstate && !window.__spaRouterIsNavigating });
   }
 
   disconnectedCallback() {
@@ -651,6 +651,7 @@ class UISettings extends HTMLElement {
   }
 
   syncFromLocation({ allowOpen = true } = {}) {
+    if (!allowOpen) this.openWhenReady = false;
     const params = new URL(location.href).searchParams;
     const modal = window.spaRouter?.commonStorage?.get("Modals")?.get("settings");
 
