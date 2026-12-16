@@ -111,102 +111,150 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
       if (statement.type === "ExportDefaultDeclaration") {
         const declaration = statement.declaration;
         const name = declaration?.id?.name;
-        if (name) exports.set("default", name);
-        else if (declaration?.type === "Identifier") exports.set("default", declaration.name);
-        else if (declaration) exports.set("default", declaration);
+        if (name) exports.set("default", { local: name });
+        else if (declaration?.type === "Identifier") exports.set("default", { local: declaration.name });
+        else if (declaration) exports.set("default", { declaration });
         continue;
       }
       if (statement.type !== "ExportNamedDeclaration") continue;
+      if (statement.source?.value) {
+        for (const specifier of statement.specifiers ?? []) {
+          const imported = specifier.local?.name ?? specifier.local?.value;
+          const exported = specifier.exported?.name ?? specifier.exported?.value;
+          if (imported && exported) exports.set(exported, { source: statement.source.value, imported });
+        }
+        continue;
+      }
       const declaration = statement.declaration;
-      if (declaration?.id?.name) {
-        exports.set(declaration.id.name, declaration.id.name);
-      } else if (declaration?.type === "VariableDeclaration") {
+      if (declaration?.id?.name) exports.set(declaration.id.name, { local: declaration.id.name });
+      else if (declaration?.type === "VariableDeclaration") {
         for (const item of declaration.declarations ?? []) {
-          if (item.id?.type === "Identifier") exports.set(item.id.name, item.id.name);
+          if (item.id?.type === "Identifier") exports.set(item.id.name, { local: item.id.name });
         }
       }
       for (const specifier of statement.specifiers ?? []) {
         const local = specifier.local?.name ?? specifier.local?.value;
         const exported = specifier.exported?.name ?? specifier.exported?.value;
-        if (local && exported) exports.set(exported, local);
+        if (local && exported) exports.set(exported, { local });
       }
     }
     return exports;
   };
 
-  const resolveImportedBinding = (localName, currentAst) => {
-    for (const declaration of currentAst?.body ?? []) {
-      if (declaration.type !== "ImportDeclaration" ||
-          typeof declaration.source?.value !== "string") continue;
-      const raw = declaration.source.value;
-      if (!raw.startsWith("./") && !raw.startsWith("../")) continue;
+  const resolveFile = (raw, fromName) => {
+    let normalized;
+    try { normalized = pathNormalize(raw, fromName); }
+    catch { return null; }
+    const candidates = [normalized];
+    if (!/\\.[a-z0-9]+$/i.test(normalized)) {
+      candidates.push(normalized + ".js", normalized + ".mjs", normalized + ".ts", normalized + "/index.js");
+    }
+    return candidates.find(name => {
+      const file = files.get(name);
+      return file && typeof file.content === "string";
+    }) ?? null;
+  };
 
-      let targetName;
-      try { targetName = pathNormalize(raw, activeName); }
-      catch { continue; }
-
-      const specifier = (declaration.specifiers ?? []).find(item => item.local?.name === localName);
-      if (!specifier) continue;
-      const importedName = specifier.type === "ImportDefaultSpecifier" ? "default" :
-        specifier.type === "ImportNamespaceSpecifier" ? "*" :
-        specifier.imported?.name ?? specifier.imported?.value;
-      if (importedName === "*") return null;
-
-      const file = files.get(targetName);
-      if (!file || typeof file.content !== "string") return null;
-      const target = parseFile(targetName, file.content, "module");
-      const exports = resolveExports(target);
-      const exported = exports.get(importedName);
-      if (!exported) return null;
-
-      const globalScope = target.scopes?.find(scope => scope.type === "global");
-      const symbol = target.symbols?.find(item =>
-        item.name === exported && item.scopeId === globalScope?.id
-      );
-      if (!symbol && typeof exported !== "object") return null;
-
-      return {
-        targetName,
-        target,
-        exportedName: importedName,
-        bindingName: typeof exported === "string" ? exported : null,
-        symbol,
-        declaration: typeof exported === "object" ? exported : symbol?.declaration
-      };
+  const getLocalDeclaration = (target, name) => {
+    for (const statement of target.ast?.body ?? []) {
+      const declaration = statement.type === "ExportNamedDeclaration"
+        ? statement.declaration
+        : statement;
+      if (declaration?.type !== "VariableDeclaration") continue;
+      const item = (declaration.declarations ?? []).find(entry => entry.id?.type === "Identifier" && entry.id.name === name);
+      if (item) return item;
     }
     return null;
   };
 
-  const findImportedShapeForExpression = (expression, currentAst) => {
-    if (!expression) return null;
-    let identifier = null;
-    let staticMembers = false;
-
-    if (expression.type === "NewExpression" && expression.callee?.type === "Identifier") {
-      identifier = expression.callee.name;
-    } else if (expression.type === "Identifier") {
-      identifier = expression.name;
-      staticMembers = true;
-    } else if (expression.type === "CallExpression" &&
-               expression.callee?.type === "Identifier") {
-      identifier = expression.callee.name;
+  // Resolve an exported name through aliases and imported bindings. The visited
+  // set prevents circular imports/re-exports from recursing forever.
+  const resolveExportedBinding = (fileName, exportedName, visited = new Set()) => {
+    const visitKey = fileName + "::export::" + exportedName;
+    if (visited.has(visitKey)) return null;
+    visited.add(visitKey);
+    const file = files.get(fileName);
+    if (!file || typeof file.content !== "string") return null;
+    const target = parseFile(fileName, file.content, "module");
+    const entry = resolveExports(target).get(exportedName);
+    if (!entry) return null;
+    if (entry.source) {
+      const nextFile = resolveFile(entry.source, fileName);
+      return nextFile ? resolveExportedBinding(nextFile, entry.imported, visited) : null;
     }
-    if (!identifier) return null;
-
-    const imported = resolveImportedBinding(identifier, currentAst);
-    if (!imported?.target || !imported.bindingName) return null;
-    const memberIndex = imported.target.memberIndex;
-    const classShape = memberIndex?.classes?.find(item =>
-      item.name === imported.bindingName
-    );
-    if (classShape) {
-      return { imported, classShape, staticMembers, objectShape: null };
+    if (entry.declaration) {
+      return resolveExpressionShape(fileName, target, entry.declaration, visited);
     }
-    const objectShape = memberIndex?.objects?.[imported.bindingName];
+    return resolveLocalBinding(fileName, target, entry.local, visited);
+  };
+
+  const resolveLocalBinding = (fileName, target, localName, visited = new Set()) => {
+    if (!localName) return null;
+    const visitKey = fileName + "::local::" + localName;
+    if (visited.has(visitKey)) return null;
+    visited.add(visitKey);
+
+    const classShape = target.memberIndex?.classes?.find(item => item.name === localName);
+    if (classShape) return { fileName, target, exportedName: localName, bindingName: localName, classShape, objectShape: null, staticMembers: true };
+
+    const objectShape = target.memberIndex?.objects?.[localName];
     if (Array.isArray(objectShape)) {
-      return { imported, classShape: null, staticMembers: false, objectShape };
+      return { fileName, target, exportedName: localName, bindingName: localName, classShape: null, objectShape, staticMembers: false };
+    }
+
+    // An imported local binding may itself be an alias for a binding in
+    // another module (import { a } from "./mod.js"; const obj = a).
+    for (const declaration of target.ast?.body ?? []) {
+      if (declaration.type !== "ImportDeclaration" || typeof declaration.source?.value !== "string") continue;
+      const specifier = (declaration.specifiers ?? []).find(item => item.local?.name === localName);
+      if (!specifier) continue;
+      if (specifier.type === "ImportNamespaceSpecifier") return null;
+      const importedName = specifier.type === "ImportDefaultSpecifier"
+        ? "default"
+        : specifier.imported?.name ?? specifier.imported?.value;
+      const nextFile = resolveFile(declaration.source.value, fileName);
+      return nextFile ? resolveExportedBinding(nextFile, importedName, visited) : null;
+    }
+
+    const variable = getLocalDeclaration(target, localName);
+    if (variable?.init) {
+      return resolveExpressionShape(fileName, target, variable.init, visited);
     }
     return null;
+  };
+
+  const resolveExpressionShape = (fileName, target, expression, visited = new Set()) => {
+    if (!expression) return null;
+    if (expression.type === "Identifier") {
+      return resolveLocalBinding(fileName, target, expression.name, visited);
+    }
+    if (expression.type === "NewExpression" && expression.callee?.type === "Identifier") {
+      const result = resolveLocalBinding(fileName, target, expression.callee.name, visited);
+      return result ? { ...result, staticMembers: false } : null;
+    }
+    if (expression.type === "CallExpression" && expression.callee?.type === "Identifier") {
+      return resolveLocalBinding(fileName, target, expression.callee.name, visited);
+    }
+    return null;
+  };
+
+  const resolveRootShape = (rootName, currentAst) => {
+    // Imported roots are resolved as exports of their source module.
+    for (const declaration of currentAst?.body ?? []) {
+      if (declaration.type !== "ImportDeclaration" || typeof declaration.source?.value !== "string") continue;
+      const specifier = (declaration.specifiers ?? []).find(item => item.local?.name === rootName);
+      if (!specifier) continue;
+      if (specifier.type === "ImportNamespaceSpecifier") return null;
+      const importedName = specifier.type === "ImportDefaultSpecifier"
+        ? "default"
+        : specifier.imported?.name ?? specifier.imported?.value;
+      const targetName = resolveFile(declaration.source.value, activeName);
+      return targetName ? resolveExportedBinding(targetName, importedName) : null;
+    }
+    const activeFile = files.get(activeName);
+    if (!activeFile || typeof activeFile.content !== "string") return null;
+    const activeParsed = parseFile(activeName, activeFile.content, editor.sourceType);
+    return resolveLocalBinding(activeName, activeParsed, rootName);
   };
 
   const dispose = editor.completions.add({
@@ -242,21 +290,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
         const localSymbol = symbols.find(symbol => symbol.name === rootName) ??
           activeScope?.symbols?.find(symbol => symbol.name === rootName);
 
-        let expression = null;
-        if (localSymbol?.initializer) {
-          expression = localSymbol.initializer;
-        } else {
-          const importedRoot = resolveImportedBinding(rootName, currentAst);
-          if (importedRoot?.declaration) {
-            expression = importedRoot.declaration;
-          }
-        }
-
-        // If the expression is a local instance declaration, follow its
-        // initializer back to the imported class declaration.
-        let resolved = findImportedShapeForExpression(expression, currentAst);
-
-        // Direct imports are resolved through the same exported Symbol lookup.
+        const resolved = resolveRootShape(rootName, currentAst);
         if (!resolved) {
           const imported = resolveImportedBinding(rootName, currentAst);
           if (imported?.target && imported.bindingName) {
