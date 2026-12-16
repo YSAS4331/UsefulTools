@@ -64,11 +64,16 @@ class ToolSearch extends HTMLElement {
       }
     };
     window.addEventListener("spa:storage", this.handleStorage);
+
+    this.handlePopstate = () => this.syncFromLocation();
+    window.addEventListener("popstate", this.handlePopstate);
+
     this.initializeModal();
   }
 
   disconnectedCallback() {
     window.removeEventListener("spa:storage", this.handleStorage);
+    window.removeEventListener("popstate", this.handlePopstate);
     document.removeEventListener("keydown", this.handleGlobalKeydown);
   }
 
@@ -100,6 +105,8 @@ class ToolSearch extends HTMLElement {
       });
 
       this.createSearchPanel();
+      this.syncFromLocation();
+
       if (this.openWhenReady) {
         this.openWhenReady = false;
         this.open();
@@ -174,7 +181,10 @@ class ToolSearch extends HTMLElement {
     this.status = panel.querySelector(".search-status");
     this.results = panel.querySelector(".search-results");
 
-    this.input.addEventListener("input", () => this.renderResults());
+    this.input.addEventListener("input", () => {
+      this.updateSearchUrl(this.input.value);
+      this.renderResults();
+    });
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === "Search") {
         event.preventDefault();
@@ -183,10 +193,13 @@ class ToolSearch extends HTMLElement {
     });
     this.input.addEventListener("search", () => this.input.blur());
     this.modal.addEventListener("open", () => {
-      this.input.value = "";
+      const params = new URL(location.href).searchParams;
+      this.input.value = params.get("q") || "";
       this.renderResults();
       requestAnimationFrame(() => this.input.focus());
     });
+
+    this.modal.addEventListener("close", () => this.clearSearchUrl());
 
     const createIcons = window.spaRouter?.commonStorage.get("createIcons");
     const icons = window.spaRouter?.commonStorage.get("lucideIcons");
@@ -252,6 +265,39 @@ class ToolSearch extends HTMLElement {
     }
   }
 
+  updateSearchUrl(query = "") {
+    const url = new URL(location.href);
+    url.searchParams.set("search", "");
+    url.searchParams.set("q", query);
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  clearSearchUrl() {
+    const url = new URL(location.href);
+    url.searchParams.delete("search");
+    url.searchParams.delete("q");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  syncFromLocation() {
+    const params = new URL(location.href).searchParams;
+
+    if (!params.has("search")) {
+      if (this.modal?.isOpen) this.modal.close();
+      return;
+    }
+
+    if (!this.modal) return;
+
+    const query = params.get("q") || "";
+    if (this.input.value !== query) {
+      this.input.value = query;
+      this.renderResults();
+    }
+
+    if (!this.modal.isOpen) this.modal.open();
+  }
+
   open() {
     if (!this.modal) {
       this.openWhenReady = true;
@@ -259,6 +305,7 @@ class ToolSearch extends HTMLElement {
       return;
     }
 
+    this.updateSearchUrl("");
     this.modal.open();
   }
 
