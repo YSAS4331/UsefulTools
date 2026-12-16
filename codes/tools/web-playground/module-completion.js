@@ -343,7 +343,7 @@ const createModuleCompletionProvider = (editor, activeName, files, parserTools) 
           rootName,
           chain,
           prefix,
-          resolvedFile: resolved.imported?.targetName,
+          resolvedFile: resolved.fileName,
           exportedName: resolved.exportedName,
           symbols: summarize(symbols),
           scopes: summarize(scopes),
