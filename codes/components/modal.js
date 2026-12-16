@@ -178,6 +178,37 @@ class UIModal extends HTMLElement {
     }
   }
 
+  setStyles(styles = {}) {
+    const targets = {
+      backdrop: ".backdrop",
+      dialog: ".dialog",
+      panel: ".dialog",
+      header: ".header",
+      title: ".title",
+      close: ".close",
+      content: ".content",
+      footer: ".footer"
+    };
+
+    for (const [name, declarations] of Object.entries(styles)) {
+      const selector = targets[name];
+      if (!selector || !declarations || typeof declarations !== "object") continue;
+      const element = this.shadowRoot?.querySelector(selector);
+      if (!element) continue;
+
+      const regular = {};
+      for (const [property, value] of Object.entries(declarations)) {
+        if (value == null) continue;
+        if (property.startsWith("--")) {
+          element.style.setProperty(property, String(value));
+        } else {
+          regular[property] = value;
+        }
+      }
+      Object.assign(element.style, regular);
+    }
+  }
+
   get isOpen() {
     return this.hasAttribute("open");
   }
