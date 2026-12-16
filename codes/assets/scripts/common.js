@@ -138,7 +138,7 @@ const showDialog = (type, message, options = {}) => new Promise((resolve) => {
 
   const actions = document.createElement("div");
   actions.className = "api-dialog-actions";
-  content.append(actions);
+  if (options.appearance === "tool") content.append(actions);
   modal.append(content);
 
   let settled = false;
