@@ -9,6 +9,8 @@ const installDialogStyles = () => {
   const style = document.createElement("style");
   style.id = "api-dialog-styles";
   style.textContent = `
+    .api-dialog-button { min-width: 0; min-height: 2.25rem; padding: .4rem .85rem; border: 1px solid var(--border-color); border-radius: 7px; background: var(--surface); color: var(--text-primary); font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; }
+    .api-dialog-button-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
     .api-dialog-message {
       margin: 1em 0;
       color: var(--text-primary);
@@ -45,12 +47,11 @@ const installDialogStyles = () => {
 
 const showDialog = async (type, message, options = {}) => {
   await Promise.all([
-    import("/tools/components/tool-overlay.js"),
-    import("/tools/components/tool-button.js")
+    import("/components/overlay.js"),
   ]);
   installDialogStyles();
 
-  const overlay = document.createElement("tool-overlay");
+  const overlay = document.createElement("ui-overlay");
   overlay.id = "api-dialog-" + (++dialogSequence);
   overlay.setAttribute("label", options.title ?? (type === "alert" ? "通知" : type === "confirm" ? "確認" : "入力"));
   if (options.dismissible === false) overlay.setAttribute("dismissible", "false");
@@ -79,10 +80,11 @@ const showDialog = async (type, message, options = {}) => {
   overlay.append(content);
 
   const createButton = (label, variant, value) => {
-    const button = document.createElement("tool-button");
-    button.setAttribute("variant", variant);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "api-dialog-button" + (variant === "primary" ? " api-dialog-button-primary" : "");
     button.textContent = label;
-    button.addEventListener("click", () => overlay.close(value === true ? "confirm" : value === false ? "cancel" : "confirm"));
+    button.addEventListener("click", () => overlay.close(value === false ? "cancel" : "confirm"));
     return button;
   };
 
