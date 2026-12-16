@@ -194,3 +194,28 @@
   object-fit:contain;
   margin:auto;
 }
+
+.playground-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: 1.15rem;
+}
+.playground-dialog-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: .8rem;
+  padding: .65rem .75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: .9rem;
+}
+.playground-dialog-input:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}

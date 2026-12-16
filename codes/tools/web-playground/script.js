@@ -1328,7 +1328,7 @@ const init = async () => {
     }
     if (button.id === "upload-files") { uploadInput.click(); return; }
     if (button.id === "add-file") {
-      const name = prompt("ファイルパスを入力してください（例: src/helper.js）");
+      const name = await askPrompt({ message: "作成するファイルのパスを入力してください。", placeholder: "src/helper.js" });
       if (!name) return;
       if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) || [...folderPaths].some(path => path.startsWith(name + "/"))) { setStatus("使用できないファイルパスです", true); return; }
       const extension = name.split(".").pop().toLowerCase();
@@ -1341,7 +1341,7 @@ const init = async () => {
       }).catch(error => { files.delete(name); setStatus("ファイルを作成できませんでした: " + error.message, true); });
     }
     if (button.id === "add-folder") {
-      const path = prompt("フォルダパスを入力してください（例: src/components）");
+      const path = await askPrompt({ message: "作成するフォルダのパスを入力してください。", placeholder: "src/components" });
       if (!path) return;
       if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
       fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
@@ -1352,7 +1352,7 @@ const init = async () => {
 
   const renameTreeItem = async (source, type) => {
     const oldName = source.split("/").pop();
-    const nextName = prompt("新しい名前を入力してください", oldName);
+    const nextName = await askPrompt({ message: "新しい名前を入力してください。", value: oldName, placeholder: oldName });
     if (!nextName || nextName === oldName || /[\\/]/.test(nextName)) return;
     const parent = source.includes("/") ? source.slice(0, source.lastIndexOf("/") + 1) : "";
     const target = parent + nextName;
@@ -1401,9 +1401,42 @@ const init = async () => {
     saveProjectState();
     setStatus("名前を変更しました");
   };
+  const confirmOverlay = $("#playground-confirm-overlay");
+  const confirmMessage = $("#playground-confirm-message");
+  const promptOverlay = $("#playground-prompt-overlay");
+  const promptMessage = $("#playground-prompt-message");
+  const promptInput = $("#playground-prompt-input");
+
+  $("#playground-confirm-cancel").addEventListener("click", () => confirmOverlay.close(), { signal });
+  $("#playground-confirm-accept").addEventListener("click", () => confirmOverlay.close("confirm"), { signal });
+  $("#playground-prompt-cancel").addEventListener("click", () => promptOverlay.close(), { signal });
+  $("#playground-prompt-accept").addEventListener("click", () => promptOverlay.close("confirm"), { signal });
+  promptInput.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    promptOverlay.close("confirm");
+  }, { signal });
+
+  const askConfirm = message => new Promise(resolve => {
+    const handleClose = event => resolve(event.detail?.reason === "confirm");
+    confirmOverlay.addEventListener("close", handleClose, { once: true });
+    confirmMessage.textContent = message;
+    confirmOverlay.open();
+  });
+
+  const askPrompt = ({ message, value = "", placeholder = "" }) => new Promise(resolve => {
+    const handleClose = event => resolve(event.detail?.reason === "confirm" ? promptInput.value : null);
+    promptOverlay.addEventListener("close", handleClose, { once: true });
+    promptMessage.textContent = message;
+    promptInput.value = value;
+    promptInput.placeholder = placeholder;
+    promptOverlay.open();
+    requestAnimationFrame(() => promptInput.focus());
+  });
+
   const deleteTreeItem = async (source, type) => {
     const label = source.split("/").pop();
-    const confirmed = confirm(type === "folder"
+    const confirmed = await askConfirm(type === "folder"
       ? `フォルダ「${label}」と中身をすべて削除しますか？`
       : `ファイル「${label}」を削除しますか？`);
     if (!confirmed) return;
@@ -1447,7 +1480,7 @@ const init = async () => {
       .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
   }, { signal });
   addProjectRootButton?.addEventListener("click", () => {
-    const name = prompt("新しいルート名を入力してください（例: api）");
+    const name = await askPrompt({ message: "新しいルート名を入力してください。", placeholder: "api" });
     if (name === null || !name.trim()) return;
     createProjectRoot(name).catch(error => setStatus("ルートを作成できませんでした: " + error.message, true));
   }, { signal });
