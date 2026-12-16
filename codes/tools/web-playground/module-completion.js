@@ -102,9 +102,15 @@ const createModuleCompletionContext = (editor, activeName, files, parserTools, e
     }
 
     editor.completion.addContext(contextId, {
-      javascript: {
-        symbols,
-        memberIndex: { classes, objects, instances }
+      languages: {
+        javascript: {
+          symbols,
+          memberIndex: {
+            classes,
+            objects: Object.fromEntries(objects),
+            instances: Object.fromEntries(instances)
+          }
+        }
       }
     });
   };
