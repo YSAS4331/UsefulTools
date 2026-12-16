@@ -196,13 +196,6 @@ const showDialog = async (type, message, options = {}) => {
 
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-      overlay.close("confirm");
-    };
-
     overlay.addEventListener("close", (event) => {
       if (settled) return;
       settled = true;
