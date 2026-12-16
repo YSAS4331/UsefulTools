@@ -1,5 +1,6 @@
 import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
 import { enableModuleCompletionContext } from "./module-completion.js";
+import { loadToolComponents } from "/tools/components/loader.js";
 import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -1104,6 +1105,55 @@ const init = async () => {
     }
     return true;
   };
+
+  const storeImageEditorResult = async result => {
+    const target = result?.target;
+    if (target?.type !== "web-playground") {
+      throw new Error("編集結果の保存先が不正です。");
+    }
+
+    if (target.root !== activeRoot && projects.has(target.root)) {
+      await switchProjectRoot(target.root);
+    }
+
+    const sourceName = target.path || "image";
+    const extension = sourceName.split(".").pop().toLowerCase();
+    const isSvg = extension === "svg" && typeof result.svg === "string";
+    const suffix = isSvg ? ".svg" : ".png";
+    const stem = sourceName.replace(/\.[^.]+$/, "");
+    const directory = stem.includes("/") ? stem.slice(0, stem.lastIndexOf("/") + 1) : "";
+    const base = stem.split("/").pop() + "-edited";
+    let outputName = directory + base + suffix;
+    let index = 2;
+
+    while (files.has(outputName) || folderPaths.has(outputName)) {
+      outputName = directory + base + "-" + index++ + suffix;
+    }
+
+    let bytes;
+    if (isSvg) {
+      bytes = new TextEncoder().encode(result.svg);
+    } else {
+      const encoded = String(result.dataUrl || "").split(",")[1];
+      if (!encoded) throw new Error("編集画像のデータを取得できませんでした。");
+      const binary = atob(encoded);
+      bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+    }
+
+    const mime = isSvg ? "image/svg+xml" : "image/png";
+    if (!await storeUploadedFile(outputName, bytes, mime, false)) {
+      throw new Error("編集結果をVFSに保存できませんでした。");
+    }
+
+    dirty = true;
+    saveProjectState();
+    renderTabs();
+    refreshProjectSelect();
+    await switchFile(outputName);
+    setStatus("編集結果を「" + outputName + "」として保存しました");
+    return outputName;
+  };
+
   const uploadFiles = async fileList => {
     const selected = [...fileList];
     if (!selected.length) return;
@@ -1287,15 +1337,13 @@ const init = async () => {
             });
           }
           const playgroundState = await captureWorkspaceState();
-          storage?.set("imageEditor:handoff", {
+          await openVirtualImageEditor({
             source,
             svgSource,
             fileName: itemPath.split("/").pop(),
             target: { type: "web-playground", root: activeRoot, path: itemPath },
-            returnTo: "/tools/web-playground/",
             playgroundState
           });
-          window.spaRouter?.navigate("/tools/image-editor/");
         })().catch(error => setStatus("Image Editorを開けませんでした: " + error.message, true));
       } else if (action === "download" && itemType === "file") {
         (async () => {
@@ -1411,6 +1459,116 @@ const init = async () => {
   };
   const { Dialog } = window.spaRouter?.commonStorage?.get("APIs") ?? {};
   if (!Dialog) throw new Error("共通 Dialog API が初期化されていません。");
+
+  const openVirtualImageEditor = async handoff => {
+    const router = window.spaRouter;
+    if (!router?.fetchPage || !router?.mountPage) {
+      throw new Error("SPARouterの仮想ページAPIを利用できません。");
+    }
+
+    await Promise.all([
+      import("/components/overlay.js"),
+      import("/components/button.js")
+    ]);
+
+    const page = await router.fetchPage("/tools/image-editor/");
+    const settingsElement = page.doc.querySelector("#tool-settings");
+    let settings = {};
+    if (settingsElement) {
+      try {
+        settings = JSON.parse(settingsElement.textContent);
+      } catch (error) {
+        console.warn("[web-playground] Image Editorの設定を解析できませんでした。", error);
+      }
+    }
+    await loadToolComponents(settings.components ?? []);
+
+    const tool = page.doc.querySelector("#tool.image-editor");
+    if (!tool) throw new Error("Image Editorの #tool が見つかりません。");
+
+    const overlay = document.createElement("ui-overlay");
+    overlay.setAttribute("label", "画像編集");
+    overlay.style.setProperty("--ui-overlay-width", "min(96vw, 96rem)");
+
+    const host = document.createElement("div");
+    host.className = "virtual-image-editor-host";
+    const shadowRoot = host.attachShadow({ mode: "open" });
+
+    const hostStyles = document.createElement("style");
+    hostStyles.textContent = ":host { display: block; width: 100%; min-width: 0; }";
+    shadowRoot.append(hostStyles);
+
+    const stylePromises = [...page.doc.querySelectorAll('link[rel="stylesheet"][data-page]')].map(source => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = new URL(source.getAttribute("href"), page.baseUrl).href;
+      const loaded = new Promise(resolve => {
+        link.addEventListener("load", resolve, { once: true });
+        link.addEventListener("error", () => {
+          console.warn("[web-playground] Image EditorのCSSを読み込めませんでした:", link.href);
+          resolve();
+        }, { once: true });
+      });
+      shadowRoot.append(link);
+      return loaded;
+    });
+
+    shadowRoot.append(document.adoptNode(tool));
+    overlay.append(host);
+    document.body.append(overlay);
+
+    const mountController = new AbortController();
+    let mountPromise = Promise.resolve(null);
+    let closing = false;
+
+    const dispose = async () => {
+      if (closing) return;
+      closing = true;
+      mountController.abort();
+
+      try {
+        const instance = await mountPromise;
+        await instance?.unmount();
+      } catch (error) {
+        console.warn("[web-playground] 仮想Image Editorの終了処理に失敗しました。", error);
+      }
+
+      window.setTimeout(() => overlay.remove(), 220);
+    };
+
+    overlay.addEventListener("close", () => {
+      void dispose();
+    }, { once: true });
+
+    overlay.open();
+
+    try {
+      await Promise.all(stylePromises);
+      if (closing) return null;
+
+      mountPromise = router.mountPage({
+        scripts: page.doc.querySelectorAll("page-script[src]"),
+        root: shadowRoot,
+        url: page.responseUrl,
+        baseUrl: page.baseUrl,
+        mode: "virtual",
+        data: { handoff },
+        signal: mountController.signal,
+        complete: async result => {
+          await storeImageEditorResult(result);
+          overlay.close("confirm");
+        }
+      });
+
+      const instance = await mountPromise;
+      if (closing) await instance.unmount();
+      return instance;
+    } catch (error) {
+      overlay.close("error");
+      await dispose();
+      throw error;
+    }
+  };
 
   const askConfirm = message => Dialog.confirm(message, {
     title: "確認",
@@ -1609,32 +1767,7 @@ const init = async () => {
 
   if (pendingImageResult?.target?.type === "web-playground") {
     try {
-      const target = pendingImageResult.target;
-      if (target.root !== activeRoot && projects.has(target.root)) await switchProjectRoot(target.root);
-      const sourceName = target.path || "image";
-      const extension = sourceName.split(".").pop().toLowerCase();
-      const isSvg = extension === "svg" && typeof pendingImageResult.svg === "string";
-      const suffix = isSvg ? ".svg" : ".png";
-      const stem = sourceName.replace(/\.[^.]+$/, "");
-      const directory = stem.includes("/") ? stem.slice(0, stem.lastIndexOf("/") + 1) : "";
-      const base = stem.split("/").pop() + "-edited";
-      let outputName = directory + base + suffix;
-      let index = 2;
-      while (files.has(outputName) || folderPaths.has(outputName)) outputName = directory + base + "-" + index++ + suffix;
-      const bytes = isSvg
-        ? new TextEncoder().encode(pendingImageResult.svg)
-        : Uint8Array.from(atob(String(pendingImageResult.dataUrl).split(",")[1] || ""), char => char.charCodeAt(0));
-      const mime = isSvg ? "image/svg+xml" : "image/png";
-      if (await storeUploadedFile(outputName, bytes, mime, false)) {
-        dirty = true;
-        saveProjectState();
-        renderTabs();
-        refreshProjectSelect();
-        await switchFile(outputName);
-        setStatus("編集結果を「" + outputName + "」として保存しました");
-      } else {
-        setStatus("編集結果を保存できませんでした", true);
-      }
+      await storeImageEditorResult(pendingImageResult);
     } catch (error) {
       setStatus("編集結果の取り込みに失敗しました: " + error.message, true);
     }
