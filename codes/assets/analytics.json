@@ -1,26 +1,31 @@
 {
-  "generated_at": "2026-12-15T01:53:59.507640+00:00",
+  "generated_at": "2026-12-16T07:23:36.134738+00:00",
   "period": {
-    "start": "2026-12-09",
-    "end": "2026-12-15",
+    "start": "2026-12-10",
+    "end": "2026-12-16",
     "days": 7
   },
   "host": "ysas4331.pages.dev",
   "summary": {
-    "pageviews": 583,
-    "visits": 280,
-    "sample_interval": 1.0156794425087108
+    "pageviews": 784,
+    "visits": 386,
+    "sample_interval": 1.0116129032258065
   },
   "pages": [
     {
       "path": "/",
-      "pageviews": 175,
-      "visits": 86
+      "pageviews": 215,
+      "visits": 95
     },
     {
       "path": "/tools/image-editor/",
-      "pageviews": 172,
-      "visits": 95
+      "pageviews": 201,
+      "visits": 105
+    },
+    {
+      "path": "/tools/web-playground/",
+      "pageviews": 141,
+      "visits": 99
     },
     {
       "path": "/tools/business-card-maker/",
@@ -29,23 +34,28 @@
     },
     {
       "path": "/tools/json-formatter/",
-      "pageviews": 53,
+      "pageviews": 59,
       "visits": 36
     },
     {
-      "path": "/tools/web-playground/",
-      "pageviews": 39,
-      "visits": 18
-    },
-    {
       "path": "/tools/media-player/",
-      "pageviews": 22,
+      "pageviews": 31,
       "visits": 11
     },
     {
       "path": "/sitemap/",
-      "pageviews": 14,
+      "pageviews": 16,
       "visits": 7
+    },
+    {
+      "path": "/tools/character-counter/",
+      "pageviews": 13,
+      "visits": 6
+    },
+    {
+      "path": "/tools/base-converter/",
+      "pageviews": 11,
+      "visits": 4
     },
     {
       "path": "/privacy/",
@@ -56,24 +66,9 @@
       "path": "/terms/",
       "pageviews": 8,
       "visits": 1
-    },
-    {
-      "path": "/tools/base-converter/",
-      "pageviews": 6,
-      "visits": 2
-    },
-    {
-      "path": "/tools/character-counter/",
-      "pageviews": 5,
-      "visits": 2
     }
   ],
   "daily": [
-    {
-      "date": "2026-12-09",
-      "pageviews": 7,
-      "visits": 5
-    },
     {
       "date": "2026-12-10",
       "pageviews": 47,
@@ -101,8 +96,13 @@
     },
     {
       "date": "2026-12-15",
-      "pageviews": 45,
-      "visits": 18
+      "pageviews": 223,
+      "visits": 101
+    },
+    {
+      "date": "2026-12-16",
+      "pageviews": 30,
+      "visits": 28
     }
   ]
 }
