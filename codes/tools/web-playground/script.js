@@ -1472,7 +1472,7 @@ const init = async () => {
 
     const overlay = document.createElement("ui-overlay");
     overlay.setAttribute("label", "画像編集");
-    overlay.style.setProperty("--ui-overlay-width", "min(90vw, 76rem)");
+    overlay.style.setProperty("--ui-overlay-width", "min(90vw, 1216px)");
 
     const host = document.createElement("div");
     host.className = "virtual-image-editor-host";
