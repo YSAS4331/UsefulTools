@@ -491,6 +491,7 @@ const init = async () => {
     } else {
       renderTabs();
     }
+    editor?.refreshModuleCompletion?.();
     expandFolderPath(destination);
     setStatus("項目を移動しました");
     return true;
@@ -740,6 +741,7 @@ const init = async () => {
     editorCleanup = await initEditors([next]);
     next.sourceType = moduleEntry ? "module" : "script";
     const cleanupDependencyCompletion = await enableModuleCompletionContext(next, name, files, parserTools, editorInstances);
+    next.refreshModuleCompletion = cleanupDependencyCompletion.refresh;
     const previousCleanup = editorCleanup;
     editorCleanup = async () => {
       await cleanupDependencyCompletion();
@@ -1395,6 +1397,7 @@ const init = async () => {
       activeFile = remap(activeFile);
       await switchFile(activeFile);
     } else renderTabs();
+    editor?.refreshModuleCompletion?.();
     saveProjectState();
     setStatus("名前を変更しました");
   };
@@ -1432,6 +1435,7 @@ const init = async () => {
     } else {
       renderTabs();
     }
+    editor?.refreshModuleCompletion?.();
     saveProjectState();
     setStatus(type === "folder" ? "フォルダを削除しました" : "ファイルを削除しました");
   };
