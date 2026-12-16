@@ -103,6 +103,10 @@ a.header-brand:focus-visible {
   </div>
 </header>
     `;
+    this.settingsElement = document.createElement("ui-settings");
+    this.settingsElement.style.display = "none";
+    document.body.append(this.settingsElement);
+
     const menuButton = this.querySelector("#hamburger");
     menuButton.addEventListener("click", () => {
       const sidebar = document.querySelector("app-sidebar");
@@ -118,8 +122,7 @@ a.header-brand:focus-visible {
     });
 
     this.querySelector("#settings-button").addEventListener("click", () => {
-      const settings = document.createElement("ui-settings");
-      settings.open();
+      this.settingsElement.open();
     });
   }
 }
