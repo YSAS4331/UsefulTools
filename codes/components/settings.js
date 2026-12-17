@@ -1,5 +1,3 @@
-import { initEditors, loadEditor2, loadJSONCParser } from "/assets/scripts/editor2.js";
-
 class UISettings extends HTMLElement {
   constructor() {
     super();
@@ -34,9 +32,6 @@ class UISettings extends HTMLElement {
     this.unsubscribe = null;
     this.dataUnsubscribe?.();
     this.dataUnsubscribe = null;
-    this.snippetEditorCleanup?.();
-    this.snippetEditorCleanup = null;
-    this.snippetEditorReady = false;
   }
 
   render() {
@@ -194,14 +189,8 @@ class UISettings extends HTMLElement {
           </ui-collapse>
           <ui-collapse label="ユーザースニペット" group="coding">
             <div class="setting">
-              <p>VS Code形式のスニペットJSONを編集します。言語IDをキーにして、各スニペットのprefix・body・descriptionを定義してください。</p>
-              <div class="snippet-editor" id="snippet-editor-host">
-                <com-editor id="user-snippets-editor" lang="jsonc" tab="2" aria-label="ユーザースニペット JSONC"></com-editor>
-              </div>
-              <div class="backup-actions">
-                <button class="action" id="save-user-snippets" type="button">保存</button>
-                <button class="action" id="reset-user-snippets" type="button">初期値に戻す</button>
-              </div>
+              <p>VS Code形式のスニペットファイルをWeb Playgroundで編集します。</p>
+              <button class="action" id="edit-user-snippets" type="button">スニペットを編集</button>
               <p class="status" id="snippet-status" role="status" aria-live="polite"></p>
             </div>
           </ui-collapse>
@@ -264,10 +253,7 @@ class UISettings extends HTMLElement {
     this.codingIndent = this.shadowRoot.querySelector("#coding-indent");
     this.codingShowSyntaxError = this.shadowRoot.querySelector("#coding-show-syntax-error");
     this.codingTheme = this.shadowRoot.querySelector("#coding-theme");
-    this.snippetEditor = this.shadowRoot.querySelector("#user-snippets-editor");
     this.snippetStatus = this.shadowRoot.querySelector("#snippet-status");
-    this.snippetEditorReady = false;
-    this.snippetSaveSequence = 0;
 
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
       tab.addEventListener("click", () => this.selectTab(
@@ -280,8 +266,7 @@ class UISettings extends HTMLElement {
     this.codingIndent.addEventListener("change", () => this.saveCodingSettings());
     this.codingShowSyntaxError.addEventListener("change", () => this.saveCodingSettings());
     this.codingTheme.addEventListener("change", () => this.saveCodingSettings());
-    this.shadowRoot.querySelector("#save-user-snippets").addEventListener("click", () => this.saveUserSnippets());
-    this.shadowRoot.querySelector("#reset-user-snippets").addEventListener("click", () => this.resetUserSnippets());
+    this.shadowRoot.querySelector("#edit-user-snippets").addEventListener("click", () => this.openUserSnippetsPlayground());
     this.shadowRoot.querySelector("#clear-history").addEventListener("click", () => this.clearHistory());
     this.shadowRoot.querySelector("#clear-favorites").addEventListener("click", () => this.clearFavorites());
     this.shadowRoot.querySelector("#export-data").addEventListener("click", () => this.exportData());
@@ -311,7 +296,7 @@ class UISettings extends HTMLElement {
       this.shadowRoot.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
     }
     if (name === "data") this.loadData();
-    if (name === "coding") { this.loadTheme(); this.loadUserSnippets(); }
+    if (name === "coding") this.loadTheme();
 
     const url = new URL(location.href);
     if (url.searchParams.has("settings")) {
@@ -409,6 +394,93 @@ class UISettings extends HTMLElement {
     }
   }
 
+  async openUserSnippetsPlayground() {
+    const button = this.shadowRoot.querySelector("#edit-user-snippets");
+    if (button.disabled) return;
+    button.disabled = true;
+    let modal = null, controller = null, mountPromise = null, closeTask = Promise.resolve();
+    const host = document.createElement("div");
+    host.style.cssText = "width:100%;height:min(78dvh,56rem);min-height:24rem;overflow:hidden;";
+    const shadow = host.attachShadow({ mode: "open" });
+    const router = window.spaRouter;
+    const cleanup = async () => {
+      controller?.abort();
+      closeTask = (async () => {
+        try { const instance = await mountPromise; await instance?.unmount(); }
+        catch (error) { if (error?.name !== "AbortError") console.warn("[settings] Web Playgroundの終了に失敗しました。", error); }
+        mountPromise = null; controller = null; shadow.replaceChildren();
+      })();
+      await closeTask;
+    };
+    try {
+      const db = await this.getDB();
+      const record = await db.store("snippets").get("user-snippets");
+      const current = record?.value && typeof record.value === "object" ? record.value : this.getDefaultUserSnippets();
+      const initialFiles = {};
+      for (const [language, snippets] of Object.entries(current)) {
+        const path = language === "global" ? "global.code-snippets" : language + ".json";
+        initialFiles[path] = { lang: "json", content: JSON.stringify(snippets, null, 2) };
+      }
+      if (!Object.keys(initialFiles).length) initialFiles["javascript.json"] = { lang: "json", content: "{}" };
+      const modals = router?.commonStorage?.get("Modals");
+      if (!router?.fetchPage || !router?.mountPage || !modals) throw new Error("仮想ページAPIを利用できません。");
+      modal = modals.create("user-snippets-editor", {
+        title: "ユーザースニペット",
+        dialogWidth: "min(96vw, 90rem)",
+        dialogHeight: "min(88dvh, 64rem)",
+        sheetHeight: "94dvh",
+        content: host
+      });
+      modal.addEventListener("close", () => { void cleanup(); }, { once: true });
+      modal.open();
+      controller = new AbortController();
+      const { signal } = controller;
+      const page = await router.fetchPage("/tools/web-playground/", { signal });
+      const tool = page.doc.querySelector("#tool.web-playground");
+      if (!tool) throw new Error("Web Playgroundを読み込めませんでした。");
+      for (const link of page.doc.querySelectorAll('link[rel="stylesheet"][href]')) {
+        const stylesheet = document.createElement("link");
+        stylesheet.rel = "stylesheet";
+        stylesheet.href = new URL(link.getAttribute("href"), page.baseUrl).href;
+        shadow.append(stylesheet);
+      }
+      const style = document.createElement("style");
+      style.textContent = ":host{display:block;width:100%;height:100%;}#tool.web-playground{height:100%;min-height:0}.tool-header,.tool-details{display:none!important}";
+      shadow.append(style, tool);
+      mountPromise = router.mountPage({
+        scripts: page.doc.querySelectorAll("page-script[src]"),
+        root: shadow,
+        url: page.responseUrl,
+        baseUrl: page.baseUrl,
+        mode: "virtual",
+        data: { restricted: true, initialFiles },
+        signal,
+        complete: async result => {
+          const files = result?.files;
+          if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error("スニペットファイルを取得できませんでした。");
+          const value = {};
+          for (const [path, file] of Object.entries(files)) {
+            if (!/^(?:[a-z0-9_-]+\.json|global\.code-snippets)$/i.test(path)) throw new Error("許可されていないファイル名です: " + path);
+            let parsed;
+            try { parsed = JSON.parse(file.content); } catch { throw new Error(path + " のJSONが不正です。"); }
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(path + " はオブジェクト形式にしてください。");
+            value[path === "global.code-snippets" ? "global" : path.replace(/\.json$/i, "")] = parsed;
+          }
+          await db.store("snippets").put({ id: "user-snippets", value, updatedAt: Date.now() });
+          window.dispatchEvent(new CustomEvent("app:user-snippets-change"));
+          this.snippetStatus.textContent = "スニペットを保存しました。";
+          modal?.close();
+        }
+      });
+      await mountPromise;
+    } catch (error) {
+      this.snippetStatus.textContent = error.message || "Web Playgroundを開けませんでした。";
+      console.error("[settings] スニペットエディターを開けませんでした。", error);
+      modal?.close();
+      await cleanup();
+    } finally { button.disabled = false; }
+  }
+
   getDefaultUserSnippets() {
     return {
       javascript: {
@@ -419,128 +491,6 @@ class UISettings extends HTMLElement {
         }
       }
     };
-  }
-
-  validateUserSnippets(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new Error("ルートは言語IDをキーにしたオブジェクトにしてください。");
-    }
-    for (const [language, snippets] of Object.entries(value)) {
-      if (!language.trim() || !snippets || typeof snippets !== "object" || Array.isArray(snippets)) {
-        throw new Error(`"${language}" の定義が不正です。`);
-      }
-      for (const [name, snippet] of Object.entries(snippets)) {
-        if (!snippet || typeof snippet !== "object" || Array.isArray(snippet)) {
-          throw new Error(`"${language}.${name}" の定義が不正です。`);
-        }
-        if (!(typeof snippet.prefix === "string" || (Array.isArray(snippet.prefix) && snippet.prefix.every(item => typeof item === "string")))) {
-          throw new Error(`"${language}.${name}" の prefix は文字列または文字列配列にしてください。`);
-        }
-        if (!(typeof snippet.body === "string" || (Array.isArray(snippet.body) && snippet.body.every(item => typeof item === "string")))) {
-          throw new Error(`"${language}.${name}" の body は文字列または文字列配列にしてください。`);
-        }
-        if (snippet.description != null && typeof snippet.description !== "string") {
-          throw new Error(`"${language}.${name}" の description は文字列にしてください。`);
-        }
-      }
-    }
-    return value;
-  }
-
-  async ensureSnippetEditor() {
-    if (this.snippetEditorReady) return;
-    await loadEditor2();
-    if (!this.isConnected) return;
-    this.snippetEditor.editorSettings = {
-      showSyntaxError: true,
-      indent: { tabSize: 2, insertSpaces: true }
-    };
-    this.snippetEditorReady = true;
-    const cleanup = await initEditors(this.snippetEditor);
-    if (!this.isConnected) cleanup();
-    else this.snippetEditorCleanup = cleanup;
-  }
-
-  async loadUserSnippets() {
-    if (!this.snippetEditor || !window.spaRouter?.commonStorage?.get("getDatabase")) return;
-    try {
-      await this.ensureSnippetEditor();
-      if (!this.isConnected || !this.snippetEditorReady) return;
-      const db = await this.getDB();
-      const record = await db.store("snippets").get("user-snippets");
-      const value = record?.value ?? this.getDefaultUserSnippets();
-      this.snippetEditor.value = JSON.stringify(value, null, 2);
-      this.snippetStatus.textContent = "";
-      this.snippetEditor.refresh?.({ mode: "render" });
-    } catch (error) {
-      this.snippetStatus.textContent = "スニペットを読み込めませんでした。";
-      console.error("[settings] スニペットの読み込みに失敗しました。", error);
-    }
-  }
-
-  async parseUserSnippets(source) {
-    const { JSONLexer, JSONParser } = await loadJSONCParser();
-    const tokens = JSONLexer.tokenize(source);
-    const result = JSONParser.parse(tokens, source, { language: "jsonc" });
-
-    if (result.diagnostics.length) {
-      const diagnostic = result.diagnostics[0];
-      const before = source.slice(0, diagnostic.start);
-      const line = before.split("\n").length;
-      const column = diagnostic.start - before.lastIndexOf("\n");
-      throw new Error(`JSONC構文エラー（${line}行 ${column}列）: ${diagnostic.message}`);
-    }
-
-    const removals = [];
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
-      if (token.type === "comment") {
-        removals.push([token.start, token.end]);
-        continue;
-      }
-      if (token.type !== "punctuation" || token.value !== ",") continue;
-
-      let next = i + 1;
-      while (next < tokens.length &&
-        ((tokens[next].type === "plain" && /^\\s*$/.test(tokens[next].value)) ||
-          tokens[next].type === "comment")) next++;
-
-      const following = tokens[next];
-      if (following?.type === "punctuation" &&
-        (following.value === "}" || following.value === "]")) {
-        removals.push([token.start, token.end]);
-      }
-    }
-
-    let json = source;
-    for (const [start, end] of removals.sort((a, b) => b[0] - a[0])) {
-      json = json.slice(0, start) + json.slice(end);
-    }
-    return JSON.parse(json);
-  }
-
-  async saveUserSnippets() {
-    const button = this.shadowRoot.querySelector("#save-user-snippets");
-    button.disabled = true;
-    try {
-      const parsed = await this.parseUserSnippets(this.snippetEditor.value);
-      const value = this.validateUserSnippets(parsed);
-      const db = await this.getDB();
-      await db.store("snippets").put({ id: "user-snippets", value, updatedAt: Date.now() });
-      this.snippetStatus.textContent = "スニペットを保存しました。";
-      window.dispatchEvent(new CustomEvent("app:user-snippets-change"));
-    } catch (error) {
-      this.snippetStatus.textContent = error.message || "JSONCの解析・保存に失敗しました。";
-      console.error("[settings] スニペットの保存に失敗しました。", error);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  async resetUserSnippets() {
-    this.snippetEditor.value = JSON.stringify(this.getDefaultUserSnippets(), null, 2);
-    this.snippetEditor.refresh?.({ mode: "render" });
-    await this.saveUserSnippets();
   }
 
   async saveAccentColor() {
