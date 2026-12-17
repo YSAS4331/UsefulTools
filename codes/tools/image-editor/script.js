@@ -1516,8 +1516,8 @@ const mount = async (context) => {
     }
   },{signal});
   window.addEventListener("keydown",event=>{
+    if (!root.isConnected) return;
     const eventPath = event.composedPath?.() || [];
-    if (!eventPath.includes(root)) return;
     const target = eventPath[0] || event.target;
     const key=event.key.toLowerCase();
     const command=event.ctrlKey||event.metaKey;
