@@ -198,13 +198,15 @@ const collectAstNodes = (root, predicate) => {
 
 
 
-const init = async () => {
+const init = async (context = {}) => {
   await cleanup?.();
-  const root = $("#tool.web-playground");
+  const pageRoot = context?.root || document;
+  const root = $("#tool.web-playground", pageRoot);
   if (!root) return;
   const controller = new AbortController();
   const { signal } = controller;
-  const initialFiles = DEFAULT_FILES;
+  const restrictedMode = context?.data?.restricted === true;
+  const initialFiles = context?.data?.initialFiles && typeof context.data.initialFiles === "object" ? context.data.initialFiles : DEFAULT_FILES;
   const initialFolders = [];
   const fs = new VFS();
   await fs.ready;
@@ -253,6 +255,16 @@ const init = async () => {
     return snapshot;
   };
   const host = $("#editor-host", root);
+  if (restrictedMode) {
+    for (const selector of ["#add-project-root", "#add-file", "#add-folder", "#upload-files", "#download-project"]) {
+      const control = $(selector, root);
+      if (control) control.hidden = true;
+    }
+    const uploadInput = $("#upload-file-input", root);
+    if (uploadInput) uploadInput.disabled = true;
+    const projectLabel = $(".playground-project-label", root);
+    if (projectLabel) projectLabel.hidden = true;
+  }
   const svgViewTabs = $("#svg-view-tabs", root);
   const tabs = $("#file-tabs", root);
   const status = $("#project-status", root);
@@ -264,7 +276,7 @@ const init = async () => {
   const consoleOutput = $("#console-output", root);
   const consolePane = $(".console-pane", root);
   const toggleConsoleButton = $("#toggle-console", root);
-  let activeFile = "index.html";
+  let activeFile = Object.keys(initialFiles)[0] || "index.html";
   projects.set("", { files: new Map(files), folders: new Set(folderPaths) });
   let editor = null;
   const editorInstances = new Map();
@@ -374,11 +386,11 @@ const init = async () => {
         item.querySelector("span").textContent = label;
         menu.append(item);
       };
-      if (type === "folder") {
+      if (!restrictedMode && type === "folder") {
         addAction("ファイルを追加", "add-file-here", "file-plus-2");
         addAction("フォルダを追加", "add-folder-here", "folder-plus");
       }
-      addAction("名前を変更", "rename", "pencil");
+      if (!restrictedMode) addAction("名前を変更", "rename", "pencil");
       addAction("パスをコピー", "copy", "copy");
       if (type === "file") {
         const metadata = files.get(path);
@@ -387,7 +399,7 @@ const init = async () => {
         }
         addAction("ダウンロード", "download", "download");
       }
-      addAction("削除", "delete", "trash-2");
+      if (!restrictedMode) addAction("削除", "delete", "trash-2");
       menuHost.append(menuButton, menu);
       menuHost.addEventListener("ui-menu-close", () => {
         menuHost.style.removeProperty("position");
@@ -1169,6 +1181,7 @@ const init = async () => {
   };
 
   const uploadFiles = async fileList => {
+    if (restrictedMode) return;
     const selected = [...fileList];
     if (!selected.length) return;
     let added = 0;
@@ -1252,6 +1265,7 @@ const init = async () => {
 
   const downloadProjectButton = $("#download-project", root);
   downloadProjectButton?.addEventListener("click", async () => {
+    if (restrictedMode) return;
     if (!window.JSZip) {
       setStatus("ZIPライブラリを読み込めませんでした。ページを再読み込みしてください", true);
       return;
@@ -1307,6 +1321,7 @@ const init = async () => {
       tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
     }
     if (button.dataset.fileAction) {
+      if (restrictedMode && button.dataset.fileAction !== "copy") return;
       const menu = button.closest(".file-tree-menu");
       const row = button.closest(".file-tree-row");
       const itemPath = row?.dataset.treePath;
@@ -1846,6 +1861,7 @@ const init = async () => {
   };
 
   tabs.addEventListener("contextmenu", event => {
+    if (restrictedMode) { event.preventDefault(); return; }
     if (event.target.closest(".file-tree-item[data-tree-path]")) return;
     event.preventDefault();
     tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
@@ -1853,6 +1869,7 @@ const init = async () => {
   }, { signal });
 
   tabs.addEventListener("contextmenu", event => {
+    if (restrictedMode) { event.preventDefault(); return; }
     const item = event.target.closest(".file-tree-item[data-tree-path]");
     if (!item) return;
     event.preventDefault();
@@ -1885,6 +1902,7 @@ const init = async () => {
     menuHost.style.setProperty("top", top + "px");
   }, { signal });
   addProjectRootButton?.addEventListener("click", async () => {
+    if (restrictedMode) return;
     const name = await askPrompt({ message: "新しいルート名を入力してください。", placeholder: "api" });
     if (name === null || !name.trim()) return;
     createProjectRoot(name).catch(error => setStatus("ルートを作成できませんでした: " + error.message, true));
@@ -1893,6 +1911,7 @@ const init = async () => {
     switchProjectRoot(projectSelect.value).catch(error => setStatus("ルートを切り替えられませんでした: " + error.message, true));
   }, { signal });
   tabs.addEventListener("dragstart", event => {
+    if (restrictedMode) { event.preventDefault(); return; }
     const item = event.target.closest("[data-tree-path]");
     if (!item) return;
     event.dataTransfer.effectAllowed = "move";
@@ -1906,6 +1925,7 @@ const init = async () => {
     tabs.querySelectorAll(".is-dragging,.is-drop-target").forEach(item => item.classList.remove("is-dragging", "is-drop-target"));
   }, { signal });
   tabs.addEventListener("dragover", event => {
+    if (restrictedMode) return;
     const target = event.target.closest("[data-tree-type='folder']");
     if (!event.dataTransfer.types.includes("application/x-playground-item")) return;
     event.preventDefault();
@@ -1918,6 +1938,7 @@ const init = async () => {
     if (item && !item.contains(event.relatedTarget)) item.classList.remove("is-drop-target");
   }, { signal });
   tabs.addEventListener("drop", async event => {
+    if (restrictedMode) return;
     if (!event.dataTransfer.types.includes("application/x-playground-item")) return;
     event.preventDefault();
     tabs.querySelectorAll(".is-drop-target").forEach(item => item.classList.remove("is-drop-target"));
@@ -2005,6 +2026,19 @@ const init = async () => {
     editor = null;
     fsWriteQueue.finally(() => fs.close()).catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
   };
+  if (restrictedMode && typeof context.complete === "function") {
+    const actions = $(".playground-actions", root);
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "primary tool-button-primary";
+    saveButton.textContent = "保存して閉じる";
+    saveButton.addEventListener("click", async () => {
+      saveButton.disabled = true;
+      try { saveCurrent(); await context.complete({ files: await readProjectSnapshot() }); }
+      catch (error) { setStatus("保存できませんでした: " + error.message, true); saveButton.disabled = false; }
+    }, { signal });
+    actions?.append(saveButton);
+  }
   renderTabs();
   refreshProjectSelect();
   saveProjectState();
