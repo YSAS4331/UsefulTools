@@ -264,6 +264,21 @@ const init = async (context = {}) => {
     if (uploadInput) uploadInput.disabled = true;
     const projectLabel = $(".playground-project-label", root);
     if (projectLabel) projectLabel.hidden = true;
+
+    const addFileButton = $("#add-file", root);
+    const workspace = $(".playground-workspace", root);
+    if (addFileButton && workspace) {
+      addFileButton.classList.add("snippet-add-file");
+      addFileButton.innerHTML = '<i data-lucide="file-plus-2" aria-hidden="true"></i><span>ファイルを追加</span>';
+      workspace.append(addFileButton);
+      Object.assign(addFileButton.style, {
+        position: "absolute", right: "1em", bottom: "1em", zIndex: "5",
+        minHeight: "2.5em", padding: ".55em .85em", borderRadius: "999px",
+        background: "var(--accent)", color: "#fff", boxShadow: "0 2px 10px #0002"
+      });
+      const iconStorage = window.spaRouter?.commonStorage;
+      iconStorage?.get("createIcons")?.({ icons: iconStorage.get("lucideIcons"), root: addFileButton });
+    }
   }
   const svgViewTabs = $("#svg-view-tabs", root);
   const tabs = $("#file-tabs", root);
@@ -1826,13 +1841,15 @@ const init = async (context = {}) => {
     menu.style.width = "max-content";
     menu.style.maxWidth = "min(22rem, calc(100vw - 8px))";
 
-    const actions = [
-      ["ファイルを追加", "add-file", "file-plus-2"],
-      ["フォルダを追加", "add-folder", "folder-plus"],
-      ["アップロード", "upload-files", "upload"],
-      ["プロジェクトをダウンロード", "download-project", "download"],
-      ["ルートを作成", "add-project-root", "folder-plus"]
-    ];
+    const actions = restrictedMode
+      ? [["ファイルを追加", "add-file", "file-plus-2"]]
+      : [
+          ["ファイルを追加", "add-file", "file-plus-2"],
+          ["フォルダを追加", "add-folder", "folder-plus"],
+          ["アップロード", "upload-files", "upload"],
+          ["プロジェクトをダウンロード", "download-project", "download"],
+          ["ルートを作成", "add-project-root", "folder-plus"]
+        ];
     for (const [label, action, iconName] of actions) {
       const item = document.createElement("button");
       item.type = "button";
@@ -1869,7 +1886,6 @@ const init = async (context = {}) => {
   };
 
   tabs.addEventListener("contextmenu", event => {
-    if (restrictedMode) { event.preventDefault(); return; }
     if (event.target.closest(".file-tree-item[data-tree-path]")) return;
     event.preventDefault();
     tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
@@ -1877,10 +1893,14 @@ const init = async (context = {}) => {
   }, { signal });
 
   tabs.addEventListener("contextmenu", event => {
-    if (restrictedMode) { event.preventDefault(); return; }
     const item = event.target.closest(".file-tree-item[data-tree-path]");
     if (!item) return;
     event.preventDefault();
+
+    if (restrictedMode) {
+      openExplorerContextMenu(event);
+      return;
+    }
 
     const row = item.closest(".file-tree-row");
     const menuHost = row?.querySelector(":scope > ui-menu.file-tree-menu");
