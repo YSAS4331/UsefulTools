@@ -73,6 +73,7 @@ export const initEditors = async (editors, options = {}) => {
   let indent = 2;
   let showSyntaxError = true;
   let codingTheme = "auto";
+  let userSnippets = {};
   let db = null;
   let unsubscribe = null;
   let observer = null;
@@ -82,9 +83,12 @@ export const initEditors = async (editors, options = {}) => {
   const readSettings = async () => {
     if (!db) return;
     const store = db.store("settings");
-    const [savedIndent, savedSyntax, savedTheme] = await Promise.all([
-      store.get("codingIndent"), store.get("codingShowSyntaxError"), store.get("codingTheme")
+    const [savedIndent, savedSyntax, savedTheme, savedSnippets] = await Promise.all([
+      store.get("codingIndent"), store.get("codingShowSyntaxError"), store.get("codingTheme"),
+      db.store("snippets").get("user-snippets")
     ]);
+    userSnippets = savedSnippets?.value && typeof savedSnippets.value === "object"
+      ? savedSnippets.value : {};
     indent = savedIndent?.value === "tab" ? "\t" :
       ["2", "4"].includes(String(savedIndent?.value)) ? Number(savedIndent.value) : 2;
     showSyntaxError = savedSyntax?.value !== false;
@@ -102,9 +106,15 @@ export const initEditors = async (editors, options = {}) => {
       for (const [property, value] of Object.entries(palette)) editor.style.setProperty(property, value);
       editor.editorSettings = {
         ...options.editorSettings,
+        extensions: {
+          ...options.editorSettings?.extensions,
+          UserSnippets: { enabled: true, snippets: userSnippets }
+        },
         showSyntaxError,
-        indent: { tabSize: indent === "\t" ? 4 : indent, insertSpaces: indent !== "\t" }
+        indent: { tabSize: indent === "\\t" ? 4 : indent, insertSpaces: indent !== "\\t" }
       };
+      editor.Extensions?.enable("UserSnippets", { snippets: userSnippets })
+        .catch(error => console.warn("[Editor2] ユーザースニペット拡張を有効化できませんでした。", error));
     }
   };
 
@@ -114,7 +124,7 @@ export const initEditors = async (editors, options = {}) => {
       db = await getDatabase();
       await readSettings();
       unsubscribe = db.on("change", event => {
-        if (event.stores?.includes("settings")) {
+        if (event.stores?.some(store => ["settings", "snippets"].includes(store))) {
           readSettings().then(apply).catch(error => console.warn("[Editor2] 設定の同期に失敗しました。", error));
         }
       });
