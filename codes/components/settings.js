@@ -710,10 +710,11 @@ class UISettings extends HTMLElement {
   async exportData() {
     try {
       const db = await this.getDB();
-      const [settings, favorites, history] = await Promise.all([
+      const [settings, favorites, history, snippets] = await Promise.all([
         db.store("settings").getAll(),
         db.store("favorite").getAll(),
-        db.store("history").getAll()
+        db.store("history").getAll(),
+        db.store("snippets").getAll()
       ]);
       const backup = {
         format: "UsefulTools-backup",
@@ -721,6 +722,7 @@ class UISettings extends HTMLElement {
         exportedAt: new Date().toISOString(),
         data: {
           settings,
+          snippets,
           favorites: favorites.map(({ id }) => ({ id })),
           history: history
             .sort((a, b) => (b.visitedAt || 0) - (a.visitedAt || 0))
@@ -745,8 +747,8 @@ class UISettings extends HTMLElement {
     if (!backup || backup.format !== "UsefulTools-backup" || backup.version !== 1 || !backup.data) {
       throw new Error("対応していないバックアップ形式です。");
     }
-    const { settings, favorites, history } = backup.data;
-    if (![settings, favorites, history].every(Array.isArray)) {
+    const { settings, favorites, history, snippets = [] } = backup.data;
+    if (![settings, favorites, history, snippets].every(Array.isArray)) {
       throw new Error("バックアップのデータ構造が不正です。");
     }
     if (!settings.every((item) => item && typeof item.key === "string" && "value" in item)) {
@@ -757,7 +759,10 @@ class UISettings extends HTMLElement {
     ))) {
       throw new Error("お気に入りまたは履歴のデータが不正です。");
     }
-    return { settings, favorites, history };
+    if (!snippets.every(item => item && typeof item.id === "string" && typeof item.language === "string" && typeof item.prefix === "string" && typeof item.body === "string")) {
+      throw new Error("スニペットデータが不正です。");
+    }
+    return { settings, favorites, history, snippets };
   }
 
   async importData(event) {
@@ -770,13 +775,15 @@ class UISettings extends HTMLElement {
       const summary = `設定 ${data.settings.length}件、お気に入り ${data.favorites.length}件、履歴 ${data.history.length}件です。\n現在のデータを置き換えて復元しますか？`;
       if (!confirm(summary)) return;
       const db = await this.getDB();
-      await db.transaction(["settings", "favorite", "history"], "readwrite", (stores) => {
+      await db.transaction(["settings", "favorite", "history", "snippets"], "readwrite", (stores) => {
         const requests = [
           stores.settings.clear(),
           stores.favorite.clear(),
-          stores.history.clear()
+          stores.history.clear(),
+          stores.snippets.clear()
         ];
         for (const item of data.settings) requests.push(stores.settings.put(item));
+        for (const item of data.snippets) requests.push(stores.snippets.put(item));
         for (const item of data.favorites) requests.push(stores.favorite.put(item));
         for (const item of data.history) requests.push(stores.history.put(item));
         return requests;
@@ -794,10 +801,11 @@ class UISettings extends HTMLElement {
     if (!confirm("設定・お気に入り・履歴をすべて初期化します。\nこの操作は取り消せません。続行しますか？")) return;
     try {
       const db = await this.getDB();
-      await db.transaction(["settings", "favorite", "history"], "readwrite", (stores) => [
+      await db.transaction(["settings", "favorite", "history", "snippets"], "readwrite", (stores) => [
         stores.settings.clear(),
         stores.favorite.clear(),
-        stores.history.clear()
+        stores.history.clear(),
+        stores.snippets.clear()
       ]);
       await this.loadTheme();
       await this.loadData();
