@@ -2072,7 +2072,7 @@ const init = async (context = {}) => {
     }
     storage?.delete("imageEditor:result");
   }
-  run();
+  if (!restrictedMode) run();
 };
 
 const unmount = () => {
