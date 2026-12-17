@@ -21,7 +21,7 @@ const getEditorLanguage = name => {
     html: "html", htm: "html",
     js: "javascript", mjs: "javascript",
     css: "css",
-    json: "json"
+    json: "json", snippets: "json"
   })[extension] || "plain";
 };
 
@@ -356,7 +356,7 @@ const init = async (context = {}) => {
       row.className = "file-tree-row";
       row.dataset.treePath = path;
       row.dataset.treeType = type;
-      row.draggable = true;
+      row.draggable = !restrictedMode;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "file-tree-item " + className;
@@ -1311,6 +1311,7 @@ const init = async (context = {}) => {
 
   root.addEventListener("click", async event => {
     const button = event.target.closest("button");
+    if (restrictedMode && button && ["add-file", "add-folder", "upload-files", "download-project", "add-project-root"].includes(button.id)) return;
     if (!button) {
       if (!event.target.closest(".file-tree-menu")) {
         tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
