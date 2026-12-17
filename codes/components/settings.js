@@ -424,7 +424,7 @@ class UISettings extends HTMLElement {
       if (!Object.keys(initialFiles).length) initialFiles["javascript.json"] = { lang: "json", content: "{}" };
       const modals = router?.commonStorage?.get("Modals");
       if (!router?.fetchPage || !router?.mountPage || !modals) throw new Error("仮想ページAPIを利用できません。");
-      modal = modals.create("user-snippets-editor", {
+      modal = modals.create("user-snippets-editor-" + Date.now(), {
         title: "ユーザースニペット",
         dialogWidth: "min(96vw, 90rem)",
         dialogHeight: "min(88dvh, 64rem)",
@@ -436,6 +436,15 @@ class UISettings extends HTMLElement {
       controller = new AbortController();
       const { signal } = controller;
       const page = await router.fetchPage("/tools/web-playground/", { signal });
+      await import("/components/button.js");
+      const settingsElement = page.doc.querySelector("#tool-settings");
+      let pageSettings = {};
+      if (settingsElement) {
+        try { pageSettings = JSON.parse(settingsElement.textContent); }
+        catch (error) { console.warn("[settings] Web Playgroundの設定を解析できませんでした。", error); }
+      }
+      const { loadToolComponents } = await import("/tools/components/loader.js");
+      await loadToolComponents(pageSettings.components ?? []);
       const tool = page.doc.querySelector("#tool.web-playground");
       if (!tool) throw new Error("Web Playgroundを読み込めませんでした。");
       for (const link of page.doc.querySelectorAll('link[rel="stylesheet"][href]')) {
