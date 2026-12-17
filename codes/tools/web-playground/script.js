@@ -374,6 +374,10 @@ const init = async () => {
         item.querySelector("span").textContent = label;
         menu.append(item);
       };
+      if (type === "folder") {
+        addAction("ファイルを追加", "add-file-here", "file-plus-2");
+        addAction("フォルダを追加", "add-folder-here", "folder-plus");
+      }
       addAction("名前を変更", "rename", "pencil");
       addAction("パスをコピー", "copy", "copy");
       if (type === "file") {
@@ -1309,7 +1313,38 @@ const init = async () => {
       const itemType = row?.dataset.treeType;
       const action = button.dataset.fileAction;
       menu?.closest("ui-menu")?.remove();
-      if (action === "rename") {
+      if (action === "add-file-here" && itemType === "folder") {
+        (async () => {
+          const name = await askPrompt({ message: "作成するファイル名を入力してください。", placeholder: itemPath + "/new-file.js" });
+          if (!name) return;
+          const path = name.startsWith(itemPath + "/") ? name : itemPath + "/" + name;
+          if (!isValidProjectPath(path) || files.has(path) || folderPaths.has(path) || [...folderPaths].some(folder => folder.startsWith(path + "/"))) {
+            setStatus("使用できないファイルパスです", true);
+            return;
+          }
+          const extension = path.split(".").pop().toLowerCase();
+          const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
+          files.set(path, { lang, content: "" });
+          dirty = true;
+          writeVfsFile(path, "").then(() => {
+            expandFolderPath(itemPath);
+            switchFile(path);
+          }).catch(error => { files.delete(path); setStatus("ファイルを作成できませんでした: " + error.message, true); });
+        })().catch(error => setStatus("ファイルを作成できませんでした: " + error.message, true));
+      } else if (action === "add-folder-here" && itemType === "folder") {
+        (async () => {
+          const name = await askPrompt({ message: "作成するフォルダ名を入力してください。", placeholder: itemPath + "/new-folder" });
+          if (!name) return;
+          const path = name.startsWith(itemPath + "/") ? name : itemPath + "/" + name;
+          if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) {
+            setStatus("使用できないフォルダパスです", true);
+            return;
+          }
+          fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
+          fsWriteQueue.then(() => { dirty = true; expandFolderPath(path); renderTabs(); setStatus("フォルダを作成しました"); })
+            .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
+        })().catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
+      } else if (action === "rename") {
         renameTreeItem(itemPath, itemType).catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
       } else if (action === "copy") {
         navigator.clipboard.writeText(itemPath)
