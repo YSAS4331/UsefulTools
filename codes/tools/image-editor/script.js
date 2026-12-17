@@ -1645,25 +1645,8 @@ const mount = async (context) => {
 <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${gradients.join("")}</defs><rect width="100%" height="100%" fill="${escapeXml(backgroundColor)}"/>${content}</svg>`;
   };
   const exportMenu=$id("editor-export-options");
-  const exportTrigger=$id("editor-export");
-  const closeExportMenu=()=>{
-    exportMenu.hidden=true;
-    exportTrigger.setAttribute("aria-expanded","false");
-  };
-  exportTrigger.addEventListener("click",()=>{
-    const open=exportMenu.hidden;
-    exportMenu.hidden=!open;
-    exportTrigger.setAttribute("aria-expanded",String(open));
-  },{signal});
-  root.addEventListener("pointerdown",event=>{
-    if(!event.target.closest(".editor-export-menu")) closeExportMenu();
-  },{signal});
-  root.addEventListener("keydown",event=>{
-    if(event.key==="Escape" && !exportMenu.hidden){
-      closeExportMenu();
-      exportTrigger.focus();
-    }
-  },{signal});
+  const exportMenuComponent=$(".editor-export-menu",root);
+  const closeExportMenu=()=>exportMenuComponent.close();
 
   $id("editor-export-svg").addEventListener("click",()=>{
     const url=URL.createObjectURL(new Blob([exportSvg()],{type:"image/svg+xml;charset=utf-8"}));
