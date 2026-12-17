@@ -1748,8 +1748,8 @@ const init = async () => {
       position: "fixed",
       left: event.clientX + "px",
       top: event.clientY + "px",
-      width: "0",
-      height: "0",
+      width: "max-content",
+      minWidth: "14rem",
       zIndex: "1000"
     });
 
@@ -1764,6 +1764,9 @@ const init = async () => {
     menu.style.top = "0";
     menu.style.left = "0";
     menu.style.right = "auto";
+    menu.style.minWidth = "14rem";
+    menu.style.width = "max-content";
+    menu.style.maxWidth = "min(22rem, calc(100vw - 8px))";
 
     const actions = [
       ["ファイルを追加", "add-file", "file-plus-2"],
@@ -1792,6 +1795,9 @@ const init = async () => {
     menuHost.append(trigger, menu);
     document.body.append(menuHost);
     explorerContextMenu = menuHost;
+    menuHost.addEventListener("ui-menu-close", () => {
+      if (explorerContextMenu === menuHost) closeExplorerContextMenu();
+    }, { once: true });
 
     const storage = window.spaRouter?.commonStorage;
     storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: menuHost });
