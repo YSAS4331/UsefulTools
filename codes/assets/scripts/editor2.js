@@ -83,8 +83,7 @@ export const initEditors = async (editors, options = {}) => {
     if (!db) return;
     const store = db.store("settings");
     const [savedIndent, savedSyntax, savedTheme] = await Promise.all([
-      store.get("codingIndent"), store.get("codingShowSyntaxError"), store.get("codingTheme"),
-      db.store("snippets").get("user-snippets")
+      store.get("codingIndent"), store.get("codingShowSyntaxError"), store.get("codingTheme")
     ]);
     indent = savedIndent?.value === "tab" ? "\t" :
       ["2", "4"].includes(String(savedIndent?.value)) ? Number(savedIndent.value) : 2;
