@@ -259,7 +259,8 @@ const setupCommonStorage = () => {
       const db = new LibDB("UsefulTools", "auto", {
         favorite: { keyPath: "id" },
         history: { keyPath: "id" },
-        settings: { keyPath: "key" }
+        settings: { keyPath: "key" },
+        snippets: { keyPath: "id" }
       });
       promise = db.ready.then(() => db).catch((error) => {
         cs.delete("databasePromise");
@@ -276,6 +277,10 @@ const setupCommonStorage = () => {
   cs.set("createIcons", createIcons);
   cs.set("lucideIcons", icons);
   cs.set("getDatabase", getDatabase);
+  cs.set("getUserSnippets", async () => {
+    const db = await getDatabase();
+    return db.store("snippets").getAll();
+  });
   cs.set("LibDB", LibDB);
   cs.set("LibDBError", LibDBError);
   cs.set("Modals", modals);
