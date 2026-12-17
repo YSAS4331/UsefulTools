@@ -9,6 +9,8 @@ class UIMenu extends HTMLElement {
       return;
     }
 
+    installStyles(this.getRootNode());
+
     this._trigger.setAttribute("aria-haspopup", "menu");
     this._trigger.setAttribute("aria-expanded", "false");
     this._menu.setAttribute("role", "menu");
@@ -38,7 +40,7 @@ class UIMenu extends HTMLElement {
   };
 
   _onOutsidePointerDown = (event) => {
-    if (!this.contains(event.target)) this.close();
+    if (!event.composedPath().includes(this)) this.close();
   };
 
   _onKeyDown = (event) => {
@@ -70,56 +72,60 @@ class UIMenu extends HTMLElement {
 if (!customElements.get("ui-menu")) customElements.define("ui-menu", UIMenu);
 
 const styleId = "ui-menu-styles";
-if (!document.getElementById(styleId)) {
+const styleText = `
+  ui-menu { position: relative; display: inline-flex; min-width: 0; }
+  ui-menu > [slot="trigger"] { white-space: nowrap; }
+  ui-menu > [slot="menu"] {
+    position: absolute;
+    z-index: 100;
+    top: calc(100% + .4rem);
+    right: 0;
+    min-width: 9rem;
+    padding: .25rem;
+    border: 1px solid var(--border-subtle, var(--border-color));
+    border-radius: 7px;
+    background: var(--surface);
+  }
+  ui-menu > [slot="menu"][hidden] { display: none !important; }
+  ui-menu > [slot="menu"] > button,
+  ui-menu > [slot="menu"] > [role="menuitem"] {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    width: 100%;
+    padding: .6rem .7rem;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    font: inherit;
+    font-size: .76rem;
+    cursor: pointer;
+    box-shadow: none;
+    outline: none;
+    transition: none;
+  }
+  ui-menu > [slot="menu"] > button:hover,
+  ui-menu > [slot="menu"] > [role="menuitem"]:hover {
+    border: 0;
+    background: var(--surface-muted);
+    color: var(--text-primary);
+    box-shadow: none;
+    transform: none;
+  }
+  ui-menu > [slot="menu"] i { width: 1rem; height: 1rem; flex: none; }
+  @media (max-width: 520px) {
+    ui-menu.editor-export-menu { grid-column: 1 / -1; width: 100%; margin-top: .25rem; }
+    ui-menu.editor-export-menu > [slot="trigger"] { width: 100%; justify-content: center; }
+  }
+`;
+
+function installStyles(root) {
+  if (!root || root.querySelector?.(`#${styleId}`)) return;
   const style = document.createElement("style");
   style.id = styleId;
-  style.textContent = `
-    ui-menu { position: relative; display: inline-flex; min-width: 0; }
-    ui-menu > [slot="trigger"] { white-space: nowrap; }
-    ui-menu > [slot="menu"] {
-      position: absolute;
-      z-index: 100;
-      top: calc(100% + .4rem);
-      right: 0;
-      min-width: 9rem;
-      padding: .25rem;
-      border: 1px solid var(--border-subtle, var(--border-color));
-      border-radius: 7px;
-      background: var(--surface);
-    }
-    ui-menu > [slot="menu"][hidden] { display: none !important; }
-    ui-menu > [slot="menu"] > button,
-    ui-menu > [slot="menu"] > [role="menuitem"] {
-      display: flex;
-      align-items: center;
-      gap: .6rem;
-      width: 100%;
-      padding: .6rem .7rem;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-      color: var(--text-primary);
-      text-align: left;
-      font: inherit;
-      font-size: .76rem;
-      cursor: pointer;
-      box-shadow: none;
-      outline: none;
-      transition: none;
-    }
-    ui-menu > [slot="menu"] > button:hover,
-    ui-menu > [slot="menu"] > [role="menuitem"]:hover {
-      border: 0;
-      background: var(--surface-muted);
-      color: var(--text-primary);
-      box-shadow: none;
-      transform: none;
-    }
-    ui-menu > [slot="menu"] i { width: 1rem; height: 1rem; flex: none; }
-    @media (max-width: 520px) {
-      ui-menu.editor-export-menu { grid-column: 1 / -1; width: 100%; margin-top: .25rem; }
-      ui-menu.editor-export-menu > [slot="trigger"] { width: 100%; justify-content: center; }
-    }
-  `;
-  document.head.append(style);
+  style.textContent = styleText;
+  if (root instanceof ShadowRoot) root.append(style);
+  else (root.head || root).append(style);
 }
