@@ -436,6 +436,7 @@ class UISettings extends HTMLElement {
       controller = new AbortController();
       const { signal } = controller;
       const page = await router.fetchPage("/tools/web-playground/", { signal });
+      await import("/assets/scripts/load.js");
       await import("/components/button.js");
       const settingsElement = page.doc.querySelector("#tool-settings");
       let pageSettings = {};
@@ -454,7 +455,7 @@ class UISettings extends HTMLElement {
         shadow.append(stylesheet);
       }
       const style = document.createElement("style");
-      style.textContent = ":host{display:block;width:100%;height:100%;}#tool.web-playground{height:100%;min-height:0}.tool-header,.tool-details{display:none!important}";
+      style.textContent = ":host{display:block;width:100%;height:100%;}#tool.web-playground{height:100%;min-height:0}.tool-header,.tool-details,.playground-view-tabs,#run-project,#refresh-preview,.preview-pane,#svg-view-tabs,.playground-footer,.editor-status{display:none!important}.playground-topbar{display:flex;justify-content:flex-end;min-height:0;padding:0;border:0}.playground-workspace{height:100%;min-height:0}.project-sidebar{height:100%}.editor-pane{min-height:0;height:100%}";
       shadow.append(style, tool);
       mountPromise = router.mountPage({
         scripts: page.doc.querySelectorAll("page-script[src]"),
