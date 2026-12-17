@@ -726,7 +726,7 @@ class UISettings extends HTMLElement {
     ))) {
       throw new Error("お気に入りまたは履歴のデータが不正です。");
     }
-    if (!snippets.every(item => item && typeof item.id === "string" && typeof item.language === "string" && typeof item.prefix === "string" && typeof item.body === "string")) {
+    if (!snippets.every(item => item && item.id === "user-snippets" && item.value && typeof item.value === "object" && !Array.isArray(item.value))) {
       throw new Error("スニペットデータが不正です。");
     }
     return { settings, favorites, history, snippets };
