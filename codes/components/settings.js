@@ -124,13 +124,6 @@ class UISettings extends HTMLElement {
           background:var(--bg); color:var(--text-primary); font:inherit; font-size:1em;
         }
         .snippet-field textarea { resize:vertical; font-family:ui-monospace,monospace; }
-        .snippet-list { display:grid; gap:0.35em; max-height:14em; overflow:auto; }
-        .snippet-item { display:flex; align-items:center; justify-content:space-between; gap:0.6em; padding:0.45em 0; border-bottom:1px solid var(--border-color); }
-        .snippet-copy { display:grid; gap:0.15em; min-width:0; }
-        .snippet-copy strong { font-size:0.82em; overflow-wrap:anywhere; }
-        .snippet-copy small { color:var(--text-tertiary); font-size:0.72em; }
-        .snippet-actions { display:flex; gap:0.3em; flex:none; }
-        .snippet-actions .action { padding:0.3em 0.5em; font-size:0.74em; }
         @media (max-width:30em) {
           .tabs { margin:0 -16px; padding:0 1em; }
           .tab { padding:0.65em 0.7em; font-size:0.82em; }
