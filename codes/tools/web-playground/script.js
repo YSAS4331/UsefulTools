@@ -268,6 +268,7 @@ const init = async (context = {}) => {
     const addFileButton = $("#add-file", root);
     const workspace = $(".playground-workspace", root);
     if (addFileButton && workspace) {
+      workspace.style.position = "relative";
       addFileButton.classList.add("snippet-add-file");
       addFileButton.innerHTML = '<i data-lucide="file-plus-2" aria-hidden="true"></i><span>ファイルを追加</span>';
       workspace.append(addFileButton);
