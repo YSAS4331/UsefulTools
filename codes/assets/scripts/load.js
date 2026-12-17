@@ -6,6 +6,7 @@ import "/components/switch.js";
 import "/components/modal.js";
 import "/components/overlay.js";
 import "/components/button.js";
+import "/components/menu.js";
 import "/components/search.js";
 import "/components/settings.js";
 import "/components/sidebar.js";
