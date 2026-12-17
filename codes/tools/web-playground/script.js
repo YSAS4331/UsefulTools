@@ -385,6 +385,17 @@ const init = async () => {
       }
       addAction("削除", "delete", "trash-2");
       menuHost.append(menuButton, menu);
+      menuHost.addEventListener("ui-menu-close", () => {
+        menuHost.style.removeProperty("position");
+        menuHost.style.removeProperty("left");
+        menuHost.style.removeProperty("top");
+        menuHost.style.removeProperty("width");
+        menuHost.style.removeProperty("height");
+        menuHost.style.removeProperty("z-index");
+        menu.style.removeProperty("top");
+        menu.style.removeProperty("left");
+        menu.style.removeProperty("right");
+      }, { signal });
       menuButton.addEventListener("click", event => {
         event.stopPropagation();
         tabs.querySelectorAll(".file-tree-menu").forEach(other => {
@@ -1724,11 +1735,36 @@ const init = async () => {
     setStatus(type === "folder" ? "フォルダを削除しました" : "ファイルを削除しました");
   };
   tabs.addEventListener("contextmenu", event => {
-    const item = event.target.closest("[data-tree-path]");
+    const item = event.target.closest(".file-tree-item[data-tree-path]");
     if (!item) return;
     event.preventDefault();
-    renameTreeItem(item.dataset.treePath, item.dataset.treeType)
-      .catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
+
+    const row = item.closest(".file-tree-row");
+    const menuHost = row?.querySelector(":scope > ui-menu.file-tree-menu");
+    if (!menuHost) return;
+
+    tabs.querySelectorAll(".file-tree-menu").forEach(other => {
+      if (other !== menuHost) other.close();
+    });
+
+    menuHost.style.setProperty("position", "fixed");
+    menuHost.style.setProperty("left", event.clientX + "px");
+    menuHost.style.setProperty("top", event.clientY + "px");
+    menuHost.style.setProperty("width", "0");
+    menuHost.style.setProperty("height", "0");
+    menuHost.style.setProperty("z-index", "1000");
+
+    const menu = menuHost.querySelector(':scope > [slot="menu"]');
+    menu.style.setProperty("top", "0");
+    menu.style.setProperty("left", "0");
+    menu.style.setProperty("right", "auto");
+
+    menuHost.show();
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(4, Math.min(event.clientX, window.innerWidth - rect.width - 4));
+    const top = Math.max(4, Math.min(event.clientY, window.innerHeight - rect.height - 4));
+    menuHost.style.setProperty("left", left + "px");
+    menuHost.style.setProperty("top", top + "px");
   }, { signal });
   addProjectRootButton?.addEventListener("click", async () => {
     const name = await askPrompt({ message: "新しいルート名を入力してください。", placeholder: "api" });
