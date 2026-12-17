@@ -112,13 +112,7 @@ class UISettings extends HTMLElement {
           color:var(--text-secondary); font-size:0.76em; line-height:1.5;
         }
         .file-input { display:none; }
-        .snippet-editor { height: min(55dvh, 32em); min-height: 18em; border:1px solid var(--border-color); border-radius:0.45em; overflow:hidden; }\n        .snippet-editor com-editor { display:block; width:100%; height:100%; }\n        .snippet-field { display:grid; gap:0.3em; color:var(--text-secondary); font-size:0.8em; }
-        .snippet-field input, .snippet-field select, .snippet-field textarea {
-          width:100%; min-width:0; box-sizing:border-box; padding:0.55em 0.65em;
-          border:1px solid var(--border-color); border-radius:0.4em;
-          background:var(--bg); color:var(--text-primary); font:inherit; font-size:1em;
-        }
-        .snippet-field textarea { resize:vertical; font-family:ui-monospace,monospace; }
+
         @media (max-width:30em) {
           .tabs { margin:0 -16px; padding:0 1em; }
           .tab { padding:0.65em 0.7em; font-size:0.82em; }
