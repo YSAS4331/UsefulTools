@@ -530,9 +530,7 @@ class UISettings extends HTMLElement {
       this.snippetStatus.textContent = "スニペットを保存しました。";
       window.dispatchEvent(new CustomEvent("app:user-snippets-change"));
     } catch (error) {
-      this.snippetStatus.textContent = error instanceof SyntaxError
-        ? error.message || "JSONC構文エラー"
-        : error.message || "保存に失敗しました。";
+      this.snippetStatus.textContent = error.message || "JSONCの解析・保存に失敗しました。";
       console.error("[settings] スニペットの保存に失敗しました。", error);
     } finally {
       button.disabled = false;
