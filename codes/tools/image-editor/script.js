@@ -1515,17 +1515,20 @@ const mount = async (context) => {
       addItem({type:"text",name:"貼り付けたテキスト",text,x:80,y:80,size:48,color:"#16845b",weight:400});
     }
   },{signal});
-  root.addEventListener("keydown",event=>{
+  window.addEventListener("keydown",event=>{
+    const eventPath = event.composedPath?.() || [];
+    if (!eventPath.includes(root)) return;
+    const target = eventPath[0] || event.target;
     const key=event.key.toLowerCase();
     const command=event.ctrlKey||event.metaKey;
-    if(command && inlineTextEditor?.element===event.target && (key==="b" || key==="i")) {
+    if(command && inlineTextEditor?.element===target && (key==="b" || key==="i")) {
       event.preventDefault();
       event.stopPropagation();
       doc.execCommand(key==="b"?"bold":"italic",false);
       inlineTextEditor.sync();
       return;
     }
-    if (isEditingField(event.target)) return;
+    if (isEditingField(target)) return;
     if (command && key==="a") {
       event.preventDefault();
       selectedIds=new Set(items.filter(item=>item.visible).map(item=>item.id));
