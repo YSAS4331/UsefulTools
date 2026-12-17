@@ -10,6 +10,25 @@ const getEditor2Url = path => {
   if (!version) throw new Error("Editor2のバージョンがload.jsから設定されていません。");
   return `https://cdn.jsdelivr.net/gh/YSAS4331/Editor2@${version}/${path}`;
 };
+const JSONC_MODULES_KEY = Symbol.for("UsefulTools.Editor2.JSONCModules");
+export const loadJSONCParser = async () => {
+  let promise = window[JSONC_MODULES_KEY];
+  if (!promise) {
+    promise = Promise.all([
+      import(getEditor2Url("lexers/json.js")),
+      import(getEditor2Url("parsers/json.js"))
+    ]).then(([lexer, parser]) => ({
+      JSONLexer: lexer.JSONLexer,
+      JSONParser: parser.JSONParser
+    })).catch(error => {
+      delete window[JSONC_MODULES_KEY];
+      throw error;
+    });
+    window[JSONC_MODULES_KEY] = promise;
+  }
+  return promise;
+};
+
 const MODULES_KEY = Symbol.for("UsefulTools.Editor2.Modules");
 const LOAD_KEY = Symbol.for("UsefulTools.Editor2.Load");
 
