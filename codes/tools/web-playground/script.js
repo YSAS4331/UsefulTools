@@ -256,7 +256,7 @@ const init = async (context = {}) => {
   };
   const host = $("#editor-host", root);
   if (restrictedMode) {
-    for (const selector of ["#add-project-root", "#add-file", "#add-folder", "#upload-files", "#download-project"]) {
+    for (const selector of ["#add-project-root", "#add-folder", "#upload-files", "#download-project"]) {
       const control = $(selector, root);
       if (control) control.hidden = true;
     }
@@ -1311,7 +1311,7 @@ const init = async (context = {}) => {
 
   root.addEventListener("click", async event => {
     const button = event.target.closest("button");
-    if (restrictedMode && button && ["add-file", "add-folder", "upload-files", "download-project", "add-project-root"].includes(button.id)) return;
+    if (restrictedMode && button && ["add-folder", "upload-files", "download-project", "add-project-root"].includes(button.id)) return;
     if (!button) {
       if (!event.target.closest(".file-tree-menu")) {
         tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
@@ -1322,7 +1322,7 @@ const init = async (context = {}) => {
       tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
     }
     if (button.dataset.fileAction) {
-      if (restrictedMode && button.dataset.fileAction !== "copy") return;
+      if (restrictedMode && !["copy", "add-file-here"].includes(button.dataset.fileAction)) return;
       const menu = button.closest(".file-tree-menu");
       const row = button.closest(".file-tree-row");
       const itemPath = row?.dataset.treePath;
@@ -1440,8 +1440,15 @@ const init = async (context = {}) => {
     }
     if (button.id === "upload-files") { uploadInput.click(); return; }
     if (button.id === "add-file") {
-      const name = await askPrompt({ message: "作成するファイルのパスを入力してください。", placeholder: "src/helper.js" });
+      const name = await askPrompt({
+        message: restrictedMode ? "作成するスニペットファイル名を入力してください。" : "作成するファイルのパスを入力してください。",
+        placeholder: restrictedMode ? "html.json" : "src/helper.js"
+      });
       if (!name) return;
+      if (restrictedMode && !/^[a-z0-9_-]+\.json$/i.test(name)) {
+        setStatus("ファイル名は language.json の形式にしてください", true);
+        return;
+      }
       if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) || [...folderPaths].some(path => path.startsWith(name + "/"))) { setStatus("使用できないファイルパスです", true); return; }
       const extension = name.split(".").pop().toLowerCase();
       const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
