@@ -457,8 +457,12 @@ class UISettings extends HTMLElement {
       const style = document.createElement("style");
       style.textContent = ":host{display:block;width:100%;height:100%;}#tool.web-playground{height:100%;min-height:0}.tool-header,.tool-details,.playground-view-tabs,#run-project,#refresh-preview,.preview-pane,#svg-view-tabs,.playground-footer,.editor-status{display:none!important}.playground-topbar{display:flex;justify-content:flex-end;min-height:0;padding:0;border:0}.playground-workspace{height:100%;min-height:0}.project-sidebar{height:100%}.editor-pane{min-height:0;height:100%}";
       shadow.append(style, tool);
+      const playgroundScripts = [...page.doc.querySelectorAll("page-script[src]")].filter(script =>
+        new URL(script.getAttribute("src"), page.baseUrl).pathname === "/tools/web-playground/script.js"
+      );
+      if (!playgroundScripts.length) throw new Error("Web Playgroundの初期化スクリプトが見つかりません。");
       mountPromise = router.mountPage({
-        scripts: page.doc.querySelectorAll("page-script[src]"),
+        scripts: playgroundScripts,
         root: shadow,
         url: page.responseUrl,
         baseUrl: page.baseUrl,
