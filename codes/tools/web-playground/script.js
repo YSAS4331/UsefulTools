@@ -352,49 +352,48 @@ const init = async () => {
       button.title = path;
       button.dataset.treePath = path;
       button.dataset.treeType = type;
+      const menuHost = document.createElement("ui-menu");
+      menuHost.className = "file-tree-menu";
       const menuButton = document.createElement("button");
+      menuButton.slot = "trigger";
       menuButton.type = "button";
       menuButton.className = "file-tree-menu-button";
       menuButton.title = "ファイル操作";
       menuButton.setAttribute("aria-label", path + " の操作");
-      menuButton.setAttribute("aria-haspopup", "menu");
-      menuButton.setAttribute("aria-expanded", "false");
       menuButton.innerHTML = '<i data-lucide="ellipsis"></i>';
+      const menu = document.createElement("div");
+      menu.slot = "menu";
+      menu.className = "file-tree-menu-items";
+      const addAction = (label, action, icon) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "file-tree-menu-item";
+        item.setAttribute("role", "menuitem");
+        item.dataset.fileAction = action;
+        item.innerHTML = '<i data-lucide="' + icon + '"></i><span></span>';
+        item.querySelector("span").textContent = label;
+        menu.append(item);
+      };
+      addAction("名前を変更", "rename", "pencil");
+      addAction("パスをコピー", "copy", "copy");
+      if (type === "file") {
+        const metadata = files.get(path);
+        if (metadata?.mime?.startsWith("image/") || /\.(?:png|apng|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)$/i.test(path)) {
+          addAction("Image Editorで編集", "edit-image", "image");
+        }
+        addAction("ダウンロード", "download", "download");
+      }
+      addAction("削除", "delete", "trash-2");
+      menuHost.append(menuButton, menu);
       menuButton.addEventListener("click", event => {
         event.stopPropagation();
-        const current = row.querySelector(".file-tree-menu");
-        tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.remove());
-        tabs.querySelectorAll(".file-tree-menu-button").forEach(item => item.setAttribute("aria-expanded", "false"));
-        if (current) return;
-        const menu = document.createElement("div");
-        menu.className = "file-tree-menu";
-        menu.setAttribute("role", "menu");
-        const addAction = (label, action, icon) => {
-          const item = document.createElement("button");
-          item.type = "button";
-          item.className = "file-tree-menu-item";
-          item.setAttribute("role", "menuitem");
-          item.dataset.fileAction = action;
-          item.innerHTML = '<i data-lucide="' + icon + '"></i><span></span>';
-          item.querySelector("span").textContent = label;
-          menu.append(item);
-        };
-        addAction("名前を変更", "rename", "pencil");
-        addAction("パスをコピー", "copy", "copy");
-        if (type === "file") {
-          const metadata = files.get(path);
-          if (metadata?.mime?.startsWith("image/") || /\.(?:png|apng|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)$/i.test(path)) {
-            addAction("Image Editorで編集", "edit-image", "image");
-          }
-          addAction("ダウンロード", "download", "download");
-        }
-        addAction("削除", "delete", "trash-2");
-        row.append(menu);
-        menuButton.setAttribute("aria-expanded", "true");
-        const storage = window.spaRouter?.commonStorage;
-        storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: menu });
+        tabs.querySelectorAll(".file-tree-menu").forEach(other => {
+          if (other !== menuHost) other.close();
+        });
       }, { signal });
-      row.append(button, menuButton);
+      const storage = window.spaRouter?.commonStorage;
+      storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: menuHost });
+      row.append(button, menuHost);
       return { row, button };
     };
     const renderNode = (node, container) => {
@@ -1285,14 +1284,12 @@ const init = async () => {
     const button = event.target.closest("button");
     if (!button) {
       if (!event.target.closest(".file-tree-menu")) {
-        tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.remove());
-        tabs.querySelectorAll(".file-tree-menu-button").forEach(item => item.setAttribute("aria-expanded", "false"));
+        tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
       }
       return;
     }
     if (!button.dataset.fileAction && !button.classList.contains("file-tree-menu-button")) {
-      tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.remove());
-      tabs.querySelectorAll(".file-tree-menu-button").forEach(item => item.setAttribute("aria-expanded", "false"));
+      tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
     }
     if (button.dataset.fileAction) {
       const menu = button.closest(".file-tree-menu");
@@ -1300,8 +1297,7 @@ const init = async () => {
       const itemPath = row?.dataset.treePath;
       const itemType = row?.dataset.treeType;
       const action = button.dataset.fileAction;
-      menu?.remove();
-      row?.querySelector(".file-tree-menu-button")?.setAttribute("aria-expanded", "false");
+      menu?.closest("ui-menu")?.remove();
       if (action === "rename") {
         renameTreeItem(itemPath, itemType).catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
       } else if (action === "copy") {
