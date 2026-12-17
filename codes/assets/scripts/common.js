@@ -279,7 +279,8 @@ const setupCommonStorage = () => {
   cs.set("getDatabase", getDatabase);
   cs.set("getUserSnippets", async () => {
     const db = await getDatabase();
-    return db.store("snippets").getAll();
+    const record = await db.store("snippets").get("user-snippets");
+    return record?.value || {};
   });
   cs.set("LibDB", LibDB);
   cs.set("LibDBError", LibDBError);
