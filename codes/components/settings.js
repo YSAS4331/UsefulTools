@@ -455,7 +455,7 @@ class UISettings extends HTMLElement {
         shadow.append(stylesheet);
       }
       const style = document.createElement("style");
-      style.textContent = ":host{display:block;width:100%;height:100%;}#tool.web-playground{height:100%;min-height:0}.tool-header,.tool-details,.playground-view-tabs,#run-project,#refresh-preview,.preview-pane,#svg-view-tabs,.playground-footer,.editor-status{display:none!important}.playground-topbar{display:flex;justify-content:flex-end;min-height:0;padding:0;border:0}.playground-workspace{height:100%;min-height:0}.project-sidebar{height:100%}.editor-pane{min-height:0;height:100%}";
+      style.textContent = ":host{display:block;width:100%;height:100%;}#tool.web-playground{height:100%;min-height:0;border:0!important;border-radius:0!important}.tool-header,.tool-details,.playground-view-tabs,#run-project,#refresh-preview,.preview-pane,#svg-view-tabs,.playground-footer,.editor-status{display:none!important}.playground-topbar{display:flex;justify-content:flex-end;min-height:0;padding:0;border:0;background:transparent}.playground-workspace{height:100%;min-height:0}.project-sidebar{height:100%;border:0!important;background:transparent}.editor-pane{min-height:0;height:100%;border:0!important}";
       shadow.append(style, tool);
       const playgroundScripts = [...page.doc.querySelectorAll("page-script[src]")].filter(script =>
         new URL(script.getAttribute("src"), page.baseUrl).pathname === "/tools/web-playground/script.js"
