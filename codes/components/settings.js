@@ -297,6 +297,10 @@ class UISettings extends HTMLElement {
 
   async loadTheme() {
     if (!this.themeSelect) return;
+    // The header can connect before common.js publishes the database API.
+    // commonStorage emits "getDatabase" when it becomes available, triggering
+    // this method again without logging a transient initialization error.
+    if (!window.spaRouter?.commonStorage?.get("getDatabase")) return;
     try {
       const db = await this.getDB();
       const record = await db.store("settings").get("theme");
@@ -404,6 +408,9 @@ class UISettings extends HTMLElement {
 
   async loadData() {
     if (!this.historyList || !this.isConnected) return;
+    // Wait for common.js to publish the database API; handleStorage retries
+    // this load when the "getDatabase" storage entry is added.
+    if (!window.spaRouter?.commonStorage?.get("getDatabase")) return;
     try {
       const db = await this.getDB();
       const [history, favorites] = await Promise.all([
