@@ -112,6 +112,20 @@ class UISettings extends HTMLElement {
           color:var(--text-secondary); font-size:0.76em; line-height:1.5;
         }
         .file-input { display:none; }
+        .snippet-field { display:grid; gap:0.3em; color:var(--text-secondary); font-size:0.8em; }
+        .snippet-field input, .snippet-field select, .snippet-field textarea {
+          width:100%; min-width:0; box-sizing:border-box; padding:0.55em 0.65em;
+          border:1px solid var(--border-color); border-radius:0.4em;
+          background:var(--bg); color:var(--text-primary); font:inherit; font-size:1em;
+        }
+        .snippet-field textarea { resize:vertical; font-family:ui-monospace,monospace; }
+        .snippet-list { display:grid; gap:0.35em; max-height:14em; overflow:auto; }
+        .snippet-item { display:flex; align-items:center; justify-content:space-between; gap:0.6em; padding:0.45em 0; border-bottom:1px solid var(--border-color); }
+        .snippet-copy { display:grid; gap:0.15em; min-width:0; }
+        .snippet-copy strong { font-size:0.82em; overflow-wrap:anywhere; }
+        .snippet-copy small { color:var(--text-tertiary); font-size:0.72em; }
+        .snippet-actions { display:flex; gap:0.3em; flex:none; }
+        .snippet-actions .action { padding:0.3em 0.5em; font-size:0.74em; }
         @media (max-width:30em) {
           .tabs { margin:0 -16px; padding:0 1em; }
           .tab { padding:0.65em 0.7em; font-size:0.82em; }
@@ -180,6 +194,35 @@ class UISettings extends HTMLElement {
               <p>コードやJSONを整形するときに使用するインデントを設定します。</p>
             </div>
           </ui-collapse>
+          <ui-collapse label="ユーザースニペット" group="coding">
+            <div class="setting">
+              <p>言語ごとのコードスニペットを登録します。登録した内容はUsefulTools内のエディタで共通利用できます。</p>
+              <label class="snippet-field">言語
+                <select id="snippet-language">
+                  <option value="javascript">JavaScript</option>
+                  <option value="html">HTML</option>
+                  <option value="css">CSS</option>
+                  <option value="json">JSON</option>
+                  <option value="typescript">TypeScript</option>
+                </select>
+              </label>
+              <label class="snippet-field">Prefix
+                <input id="snippet-prefix" type="text" autocomplete="off" placeholder="例: log">
+              </label>
+              <label class="snippet-field">説明
+                <input id="snippet-description" type="text" autocomplete="off" placeholder="スニペットの説明">
+              </label>
+              <label class="snippet-field">本文
+                <textarea id="snippet-body" rows="5" spellcheck="false" placeholder="console.log($1);"></textarea>
+              </label>
+              <div class="backup-actions">
+                <button class="action" id="save-snippet" type="button">スニペットを追加</button>
+                <button class="action" id="cancel-snippet-edit" type="button" hidden>編集をキャンセル</button>
+              </div>
+              <div class="snippet-list" id="snippet-list"><div class="empty">読み込み中...</div></div>
+              <p class="status" id="snippet-status" role="status" aria-live="polite"></p>
+            </div>
+          </ui-collapse>
         </div>
       </section>
       <section class="tab-panel" id="data-panel" role="tabpanel" aria-labelledby="data-tab" hidden>
@@ -239,6 +282,9 @@ class UISettings extends HTMLElement {
     this.codingIndent = this.shadowRoot.querySelector("#coding-indent");
     this.codingShowSyntaxError = this.shadowRoot.querySelector("#coding-show-syntax-error");
     this.codingTheme = this.shadowRoot.querySelector("#coding-theme");
+    this.snippetList = this.shadowRoot.querySelector("#snippet-list");
+    this.snippetStatus = this.shadowRoot.querySelector("#snippet-status");
+    this.snippetEditingId = null;
 
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
       tab.addEventListener("click", () => this.selectTab(
@@ -251,6 +297,14 @@ class UISettings extends HTMLElement {
     this.codingIndent.addEventListener("change", () => this.saveCodingSettings());
     this.codingShowSyntaxError.addEventListener("change", () => this.saveCodingSettings());
     this.codingTheme.addEventListener("change", () => this.saveCodingSettings());
+    this.shadowRoot.querySelector("#save-snippet").addEventListener("click", () => this.saveSnippet());
+    this.shadowRoot.querySelector("#cancel-snippet-edit").addEventListener("click", () => this.resetSnippetForm());
+    this.snippetList.addEventListener("click", event => {
+      const edit = event.target.closest("[data-edit-snippet]");
+      const remove = event.target.closest("[data-delete-snippet]");
+      if (edit) this.editSnippet(edit.dataset.editSnippet);
+      if (remove) this.deleteSnippet(remove.dataset.deleteSnippet);
+    });
     this.shadowRoot.querySelector("#clear-history").addEventListener("click", () => this.clearHistory());
     this.shadowRoot.querySelector("#clear-favorites").addEventListener("click", () => this.clearFavorites());
     this.shadowRoot.querySelector("#export-data").addEventListener("click", () => this.exportData());
@@ -280,7 +334,7 @@ class UISettings extends HTMLElement {
       this.shadowRoot.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
     }
     if (name === "data") this.loadData();
-    if (name === "coding") this.loadTheme();
+    if (name === "coding") { this.loadTheme(); this.loadSnippets(); }
 
     const url = new URL(location.href);
     if (url.searchParams.has("settings")) {
@@ -376,6 +430,118 @@ class UISettings extends HTMLElement {
     } finally {
       controls.forEach(control => control.disabled = false);
     }
+  }
+
+  async loadSnippets() {
+    if (!this.snippetList || !window.spaRouter?.commonStorage?.get("getDatabase")) return;
+    try {
+      const db = await this.getDB();
+      const items = await db.store("snippets").getAll();
+      if (!this.isConnected) return;
+      this.snippetList.replaceChildren();
+      items.sort((a,b) => a.language.localeCompare(b.language) || a.prefix.localeCompare(b.prefix));
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "スニペットはまだありません。";
+        this.snippetList.append(empty);
+        return;
+      }
+      for (const item of items) {
+        const row = document.createElement("div");
+        row.className = "snippet-item";
+        const copy = document.createElement("div");
+        copy.className = "snippet-copy";
+        const title = document.createElement("strong");
+        title.textContent = item.prefix;
+        const detail = document.createElement("small");
+        detail.textContent = `${item.language} · ${item.description || "説明なし"}`;
+        copy.append(title, detail);
+        const actions = document.createElement("div");
+        actions.className = "snippet-actions";
+        for (const [label, attr, value] of [["編集","data-edit-snippet",item.id],["削除","data-delete-snippet",item.id]]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "action";
+          button.textContent = label;
+          button.setAttribute(attr, value);
+          actions.append(button);
+        }
+        row.append(copy, actions);
+        this.snippetList.append(row);
+      }
+    } catch (error) {
+      this.snippetList.textContent = "スニペットを読み込めませんでした。";
+      console.error("[settings] スニペットの読み込みに失敗しました。", error);
+    }
+  }
+
+  async saveSnippet() {
+    const language = this.shadowRoot.querySelector("#snippet-language").value;
+    const prefix = this.shadowRoot.querySelector("#snippet-prefix").value.trim();
+    const description = this.shadowRoot.querySelector("#snippet-description").value.trim();
+    const body = this.shadowRoot.querySelector("#snippet-body").value;
+    if (!prefix || !body) {
+      this.snippetStatus.textContent = "Prefixと本文を入力してください。";
+      return;
+    }
+    const button = this.shadowRoot.querySelector("#save-snippet");
+    button.disabled = true;
+    try {
+      const db = await this.getDB();
+      const id = this.snippetEditingId || (crypto.randomUUID?.() || `snippet-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      await db.store("snippets").put({ id, language, prefix, description, body, updatedAt: Date.now() });
+      this.resetSnippetForm();
+      this.snippetStatus.textContent = "スニペットを保存しました。";
+      await this.loadSnippets();
+      window.dispatchEvent(new CustomEvent("app:user-snippets-change"));
+    } catch (error) {
+      this.snippetStatus.textContent = "保存に失敗しました。";
+      console.error("[settings] スニペットの保存に失敗しました。", error);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async editSnippet(id) {
+    try {
+      const db = await this.getDB();
+      const item = await db.store("snippets").get(id);
+      if (!item) return;
+      this.snippetEditingId = item.id;
+      this.shadowRoot.querySelector("#snippet-language").value = item.language;
+      this.shadowRoot.querySelector("#snippet-prefix").value = item.prefix;
+      this.shadowRoot.querySelector("#snippet-description").value = item.description || "";
+      this.shadowRoot.querySelector("#snippet-body").value = item.body;
+      this.shadowRoot.querySelector("#save-snippet").textContent = "変更を保存";
+      this.shadowRoot.querySelector("#cancel-snippet-edit").hidden = false;
+    } catch (error) {
+      console.error("[settings] スニペットの編集準備に失敗しました。", error);
+    }
+  }
+
+  async deleteSnippet(id) {
+    if (!confirm("このスニペットを削除しますか？")) return;
+    try {
+      const db = await this.getDB();
+      await db.store("snippets").delete(id);
+      if (this.snippetEditingId === id) this.resetSnippetForm();
+      await this.loadSnippets();
+      this.snippetStatus.textContent = "スニペットを削除しました。";
+      window.dispatchEvent(new CustomEvent("app:user-snippets-change"));
+    } catch (error) {
+      this.snippetStatus.textContent = "削除に失敗しました。";
+      console.error("[settings] スニペットの削除に失敗しました。", error);
+    }
+  }
+
+  resetSnippetForm() {
+    this.snippetEditingId = null;
+    this.shadowRoot.querySelector("#snippet-prefix").value = "";
+    this.shadowRoot.querySelector("#snippet-description").value = "";
+    this.shadowRoot.querySelector("#snippet-body").value = "";
+    this.shadowRoot.querySelector("#save-snippet").textContent = "スニペットを追加";
+    this.shadowRoot.querySelector("#cancel-snippet-edit").hidden = true;
   }
 
   async saveAccentColor() {
