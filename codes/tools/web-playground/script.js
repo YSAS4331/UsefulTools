@@ -1734,6 +1734,83 @@ const init = async () => {
     dirty = true;
     setStatus(type === "folder" ? "フォルダを削除しました" : "ファイルを削除しました");
   };
+  let explorerContextMenu = null;
+  const closeExplorerContextMenu = () => {
+    explorerContextMenu?.remove();
+    explorerContextMenu = null;
+  };
+  const openExplorerContextMenu = event => {
+    closeExplorerContextMenu();
+
+    const menuHost = document.createElement("ui-menu");
+    menuHost.className = "explorer-context-menu";
+    Object.assign(menuHost.style, {
+      position: "fixed",
+      left: event.clientX + "px",
+      top: event.clientY + "px",
+      width: "0",
+      height: "0",
+      zIndex: "1000"
+    });
+
+    const trigger = document.createElement("button");
+    trigger.slot = "trigger";
+    trigger.type = "button";
+    trigger.hidden = true;
+
+    const menu = document.createElement("div");
+    menu.slot = "menu";
+    menu.className = "file-tree-menu-items";
+    menu.style.top = "0";
+    menu.style.left = "0";
+    menu.style.right = "auto";
+
+    const actions = [
+      ["ファイルを追加", "add-file", "file-plus-2"],
+      ["フォルダを追加", "add-folder", "folder-plus"],
+      ["アップロード", "upload-files", "upload"],
+      ["プロジェクトをダウンロード", "download-project", "download"],
+      ["ルートを作成", "add-project-root", "folder-plus"]
+    ];
+    for (const [label, action, iconName] of actions) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "file-tree-menu-item";
+      item.setAttribute("role", "menuitem");
+      item.innerHTML = '<i data-lucide="' + iconName + '"></i><span></span>';
+      item.querySelector("span").textContent = label;
+      item.addEventListener("click", () => {
+        const target = action === "add-project-root"
+          ? addProjectRootButton
+          : root.querySelector("#" + action);
+        closeExplorerContextMenu();
+        target?.click();
+      }, { signal });
+      menu.append(item);
+    }
+
+    menuHost.append(trigger, menu);
+    document.body.append(menuHost);
+    explorerContextMenu = menuHost;
+
+    const storage = window.spaRouter?.commonStorage;
+    storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: menuHost });
+    menuHost.show();
+
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(4, Math.min(event.clientX, window.innerWidth - rect.width - 4));
+    const top = Math.max(4, Math.min(event.clientY, window.innerHeight - rect.height - 4));
+    menuHost.style.left = left + "px";
+    menuHost.style.top = top + "px";
+  };
+
+  tabs.addEventListener("contextmenu", event => {
+    if (event.target.closest(".file-tree-item[data-tree-path]")) return;
+    event.preventDefault();
+    tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
+    openExplorerContextMenu(event);
+  }, { signal });
+
   tabs.addEventListener("contextmenu", event => {
     const item = event.target.closest(".file-tree-item[data-tree-path]");
     if (!item) return;
@@ -1867,6 +1944,7 @@ const init = async () => {
     unregisterBeforeLeave?.();
     unregisterBeforeLeave = null;
     controller.abort();
+    closeExplorerContextMenu();
     if (imageEditorOverlay.isOpen) {
       imageEditorOverlay.close("unmount");
       await imageEditorCloseTask;
