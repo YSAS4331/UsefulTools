@@ -1,4 +1,4 @@
-import { initEditors, loadEditor2 } from "/assets/scripts/editor2.js";
+import { initEditors, loadEditor2, loadJSONCParser } from "/assets/scripts/editor2.js";
 
 class UISettings extends HTMLElement {
   constructor() {
@@ -196,7 +196,7 @@ class UISettings extends HTMLElement {
             <div class="setting">
               <p>VS Code形式のスニペットJSONを編集します。言語IDをキーにして、各スニペットのprefix・body・descriptionを定義してください。</p>
               <div class="snippet-editor" id="snippet-editor-host">
-                <com-editor id="user-snippets-editor" lang="json" tab="2" aria-label="ユーザースニペット JSON"></com-editor>
+                <com-editor id="user-snippets-editor" lang="jsonc" tab="2" aria-label="ユーザースニペット JSONC"></com-editor>
               </div>
               <div class="backup-actions">
                 <button class="action" id="save-user-snippets" type="button">保存</button>
@@ -478,11 +478,52 @@ class UISettings extends HTMLElement {
     }
   }
 
+  async parseUserSnippets(source) {
+    const { JSONLexer, JSONParser } = await loadJSONCParser();
+    const tokens = JSONLexer.tokenize(source);
+    const result = JSONParser.parse(tokens, source, { language: "jsonc" });
+
+    if (result.diagnostics.length) {
+      const diagnostic = result.diagnostics[0];
+      const before = source.slice(0, diagnostic.start);
+      const line = before.split("\n").length;
+      const column = diagnostic.start - before.lastIndexOf("\n");
+      throw new Error(`JSONC構文エラー（${line}行 ${column}列）: ${diagnostic.message}`);
+    }
+
+    const removals = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (token.type === "comment") {
+        removals.push([token.start, token.end]);
+        continue;
+      }
+      if (token.type !== "punctuation" || token.value !== ",") continue;
+
+      let next = i + 1;
+      while (next < tokens.length &&
+        ((tokens[next].type === "plain" && /^\\s*$/.test(tokens[next].value)) ||
+          tokens[next].type === "comment")) next++;
+
+      const following = tokens[next];
+      if (following?.type === "punctuation" &&
+        (following.value === "}" || following.value === "]")) {
+        removals.push([token.start, token.end]);
+      }
+    }
+
+    let json = source;
+    for (const [start, end] of removals.sort((a, b) => b[0] - a[0])) {
+      json = json.slice(0, start) + json.slice(end);
+    }
+    return JSON.parse(json);
+  }
+
   async saveUserSnippets() {
     const button = this.shadowRoot.querySelector("#save-user-snippets");
     button.disabled = true;
     try {
-      const parsed = JSON.parse(this.snippetEditor.value);
+      const parsed = await this.parseUserSnippets(this.snippetEditor.value);
       const value = this.validateUserSnippets(parsed);
       const db = await this.getDB();
       await db.store("snippets").put({ id: "user-snippets", value, updatedAt: Date.now() });
@@ -490,7 +531,7 @@ class UISettings extends HTMLElement {
       window.dispatchEvent(new CustomEvent("app:user-snippets-change"));
     } catch (error) {
       this.snippetStatus.textContent = error instanceof SyntaxError
-        ? `JSON構文エラー: ${error.message}`
+        ? error.message || "JSONC構文エラー"
         : error.message || "保存に失敗しました。";
       console.error("[settings] スニペットの保存に失敗しました。", error);
     } finally {
