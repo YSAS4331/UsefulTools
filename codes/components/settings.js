@@ -187,13 +187,6 @@ class UISettings extends HTMLElement {
               <p>コードやJSONを整形するときに使用するインデントを設定します。</p>
             </div>
           </ui-collapse>
-          <ui-collapse label="ユーザースニペット" group="coding">
-            <div class="setting">
-              <p>VS Code形式のスニペットファイルをWeb Playgroundで編集します。</p>
-              <button class="action" id="edit-user-snippets" type="button">スニペットを編集</button>
-              <p class="status" id="snippet-status" role="status" aria-live="polite"></p>
-            </div>
-          </ui-collapse>
         </div>
       </section>
       <section class="tab-panel" id="data-panel" role="tabpanel" aria-labelledby="data-tab" hidden>
@@ -253,7 +246,6 @@ class UISettings extends HTMLElement {
     this.codingIndent = this.shadowRoot.querySelector("#coding-indent");
     this.codingShowSyntaxError = this.shadowRoot.querySelector("#coding-show-syntax-error");
     this.codingTheme = this.shadowRoot.querySelector("#coding-theme");
-    this.snippetStatus = this.shadowRoot.querySelector("#snippet-status");
 
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
       tab.addEventListener("click", () => this.selectTab(
@@ -266,7 +258,6 @@ class UISettings extends HTMLElement {
     this.codingIndent.addEventListener("change", () => this.saveCodingSettings());
     this.codingShowSyntaxError.addEventListener("change", () => this.saveCodingSettings());
     this.codingTheme.addEventListener("change", () => this.saveCodingSettings());
-    this.shadowRoot.querySelector("#edit-user-snippets").addEventListener("click", () => this.openUserSnippetsPlayground());
     this.shadowRoot.querySelector("#clear-history").addEventListener("click", () => this.clearHistory());
     this.shadowRoot.querySelector("#clear-favorites").addEventListener("click", () => this.clearFavorites());
     this.shadowRoot.querySelector("#export-data").addEventListener("click", () => this.exportData());
@@ -392,119 +383,6 @@ class UISettings extends HTMLElement {
     } finally {
       controls.forEach(control => control.disabled = false);
     }
-  }
-
-  async openUserSnippetsPlayground() {
-    const button = this.shadowRoot.querySelector("#edit-user-snippets");
-    if (button.disabled) return;
-    button.disabled = true;
-    let modal = null, controller = null, mountPromise = null, closeTask = Promise.resolve();
-    const host = document.createElement("div");
-    host.style.cssText = "width:100%;height:min(78dvh,56rem);min-height:24rem;overflow:hidden;";
-    const shadow = host.attachShadow({ mode: "open" });
-    const router = window.spaRouter;
-    const cleanup = async () => {
-      controller?.abort();
-      closeTask = (async () => {
-        try { const instance = await mountPromise; await instance?.unmount(); }
-        catch (error) { if (error?.name !== "AbortError") console.warn("[settings] Web Playgroundの終了に失敗しました。", error); }
-        mountPromise = null; controller = null; shadow.replaceChildren();
-      })();
-      await closeTask;
-    };
-    try {
-      const db = await this.getDB();
-      const record = await db.store("snippets").get("user-snippets");
-      const current = record?.value && typeof record.value === "object" ? record.value : this.getDefaultUserSnippets();
-      const initialFiles = {};
-      for (const [language, snippets] of Object.entries(current)) {
-        const path = language === "global" ? "global.code-snippets" : language + ".json";
-        initialFiles[path] = { lang: "json", content: JSON.stringify(snippets, null, 2) };
-      }
-      if (!Object.keys(initialFiles).length) initialFiles["javascript.json"] = { lang: "json", content: "{}" };
-      const modals = router?.commonStorage?.get("Modals");
-      if (!router?.fetchPage || !router?.mountPage || !modals) throw new Error("仮想ページAPIを利用できません。");
-      modal = modals.create("user-snippets-editor-" + Date.now(), {
-        title: "ユーザースニペット",
-        dialogWidth: "min(96vw, 90rem)",
-        dialogHeight: "min(88dvh, 64rem)",
-        sheetHeight: "94dvh",
-        content: host
-      });
-      modal.addEventListener("close", () => { void cleanup(); }, { once: true });
-      modal.open();
-      controller = new AbortController();
-      const { signal } = controller;
-      const page = await router.fetchPage("/tools/web-playground/", { signal });
-      await import("/assets/scripts/load.js");
-      await import("/components/button.js");
-      const settingsElement = page.doc.querySelector("#tool-settings");
-      let pageSettings = {};
-      if (settingsElement) {
-        try { pageSettings = JSON.parse(settingsElement.textContent); }
-        catch (error) { console.warn("[settings] Web Playgroundの設定を解析できませんでした。", error); }
-      }
-      const { loadToolComponents } = await import("/tools/components/loader.js");
-      await loadToolComponents(pageSettings.components ?? []);
-      const tool = page.doc.querySelector("#tool.web-playground");
-      if (!tool) throw new Error("Web Playgroundを読み込めませんでした。");
-      for (const link of page.doc.querySelectorAll('link[rel="stylesheet"][href]')) {
-        const stylesheet = document.createElement("link");
-        stylesheet.rel = "stylesheet";
-        stylesheet.href = new URL(link.getAttribute("href"), page.baseUrl).href;
-        shadow.append(stylesheet);
-      }
-      const style = document.createElement("style");
-      style.textContent = ":host{display:block;width:100%;height:100%;}#tool.web-playground{height:100%;min-height:0;border:0!important;border-radius:0!important}.tool-header,.tool-details,.playground-view-tabs,#run-project,#refresh-preview,.preview-pane,#svg-view-tabs,.playground-footer,.editor-status{display:none!important}.playground-topbar{display:flex;justify-content:flex-end;min-height:0;padding:0;border:0;background:transparent}.playground-workspace{height:100%;min-height:0}.project-sidebar{height:100%;border:0!important;background:transparent}.editor-pane{min-height:0;height:100%;border:0!important}";
-      shadow.append(style, tool);
-      const playgroundScripts = [...page.doc.querySelectorAll("page-script[src]")].filter(script =>
-        new URL(script.getAttribute("src"), page.baseUrl).pathname === "/tools/web-playground/script.js"
-      );
-      if (!playgroundScripts.length) throw new Error("Web Playgroundの初期化スクリプトが見つかりません。");
-      mountPromise = router.mountPage({
-        scripts: playgroundScripts,
-        root: shadow,
-        url: page.responseUrl,
-        baseUrl: page.baseUrl,
-        mode: "virtual",
-        data: { restricted: true, initialFiles },
-        signal,
-        complete: async result => {
-          const files = result?.files;
-          if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error("スニペットファイルを取得できませんでした。");
-          const value = {};
-          for (const [path, file] of Object.entries(files)) {
-            if (!/^(?:[a-z0-9_-]+\.json|global\.code-snippets)$/i.test(path)) throw new Error("許可されていないファイル名です: " + path);
-            let parsed;
-            try { parsed = JSON.parse(file.content); } catch { throw new Error(path + " のJSONが不正です。"); }
-            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(path + " はオブジェクト形式にしてください。");
-            value[path === "global.code-snippets" ? "global" : path.replace(/\.json$/i, "")] = parsed;
-          }
-          await db.store("snippets").put({ id: "user-snippets", value, updatedAt: Date.now() });
-          window.dispatchEvent(new CustomEvent("app:user-snippets-change"));
-          this.snippetStatus.textContent = "スニペットを保存しました。";
-          modal?.close();
-        }
-      });
-      await mountPromise;
-    } catch (error) {
-      this.snippetStatus.textContent = error.message || "Web Playgroundを開けませんでした。";
-      console.error("[settings] スニペットエディターを開けませんでした。", error);
-      modal?.close();
-      await cleanup();
-    } finally { button.disabled = false; }
-  }
-
-  getDefaultUserSnippets() {
-    return {
-      javascript: {
-        "Console log": {
-          prefix: "log",
-          body: ["console.log($1);"],
-          description: "Log output to the console"
-        }
-      }
-    };
   }
 
   async saveAccentColor() {
@@ -673,11 +551,10 @@ class UISettings extends HTMLElement {
   async exportData() {
     try {
       const db = await this.getDB();
-      const [settings, favorites, history, snippets] = await Promise.all([
+      const [settings, favorites, history] = await Promise.all([
         db.store("settings").getAll(),
         db.store("favorite").getAll(),
-        db.store("history").getAll(),
-        db.store("snippets").getAll()
+        db.store("history").getAll()
       ]);
       const backup = {
         format: "UsefulTools-backup",
@@ -685,7 +562,6 @@ class UISettings extends HTMLElement {
         exportedAt: new Date().toISOString(),
         data: {
           settings,
-          snippets,
           favorites: favorites.map(({ id }) => ({ id })),
           history: history
             .sort((a, b) => (b.visitedAt || 0) - (a.visitedAt || 0))
@@ -710,8 +586,8 @@ class UISettings extends HTMLElement {
     if (!backup || backup.format !== "UsefulTools-backup" || backup.version !== 1 || !backup.data) {
       throw new Error("対応していないバックアップ形式です。");
     }
-    const { settings, favorites, history, snippets = [] } = backup.data;
-    if (![settings, favorites, history, snippets].every(Array.isArray)) {
+    const { settings, favorites, history } = backup.data;
+    if (![settings, favorites, history].every(Array.isArray)) {
       throw new Error("バックアップのデータ構造が不正です。");
     }
     if (!settings.every((item) => item && typeof item.key === "string" && "value" in item)) {
@@ -722,10 +598,7 @@ class UISettings extends HTMLElement {
     ))) {
       throw new Error("お気に入りまたは履歴のデータが不正です。");
     }
-    if (!snippets.every(item => item && item.id === "user-snippets" && item.value && typeof item.value === "object" && !Array.isArray(item.value))) {
-      throw new Error("スニペットデータが不正です。");
-    }
-    return { settings, favorites, history, snippets };
+    return { settings, favorites, history };
   }
 
   async importData(event) {
@@ -738,15 +611,13 @@ class UISettings extends HTMLElement {
       const summary = `設定 ${data.settings.length}件、お気に入り ${data.favorites.length}件、履歴 ${data.history.length}件です。\n現在のデータを置き換えて復元しますか？`;
       if (!confirm(summary)) return;
       const db = await this.getDB();
-      await db.transaction(["settings", "favorite", "history", "snippets"], "readwrite", (stores) => {
+      await db.transaction(["settings", "favorite", "history"], "readwrite", (stores) => {
         const requests = [
           stores.settings.clear(),
           stores.favorite.clear(),
-          stores.history.clear(),
-          stores.snippets.clear()
+          stores.history.clear()
         ];
         for (const item of data.settings) requests.push(stores.settings.put(item));
-        for (const item of data.snippets) requests.push(stores.snippets.put(item));
         for (const item of data.favorites) requests.push(stores.favorite.put(item));
         for (const item of data.history) requests.push(stores.history.put(item));
         return requests;
@@ -764,11 +635,10 @@ class UISettings extends HTMLElement {
     if (!confirm("設定・お気に入り・履歴をすべて初期化します。\nこの操作は取り消せません。続行しますか？")) return;
     try {
       const db = await this.getDB();
-      await db.transaction(["settings", "favorite", "history", "snippets"], "readwrite", (stores) => [
+      await db.transaction(["settings", "favorite", "history"], "readwrite", (stores) => [
         stores.settings.clear(),
         stores.favorite.clear(),
-        stores.history.clear(),
-        stores.snippets.clear()
+        stores.history.clear()
       ]);
       await this.loadTheme();
       await this.loadData();
