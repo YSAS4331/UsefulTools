@@ -1665,11 +1665,6 @@ const init = async () => {
       tool.style.removeProperty("visibility");
       imageEditorLoading.remove();
 
-      // The overlay initially focuses its close button. Move focus into the
-      // virtual tool so its root-level keyboard shortcuts receive key events.
-      tool.tabIndex = -1;
-      tool.focus({ preventScroll: true });
-
       return imageEditorInstance;
     } catch (error) {
       if (signal.aborted || error?.name === "AbortError") return null;
