@@ -14,6 +14,7 @@ class UIMenu extends HTMLElement {
     this._trigger.setAttribute("aria-haspopup", "menu");
     this._trigger.setAttribute("aria-expanded", "false");
     this._menu.setAttribute("role", "menu");
+    this._menu.querySelectorAll("button, [role=\"menuitem\"]").forEach(item => item.classList.add("nostyle"));
     this._menu.hidden = true;
 
     this._trigger.addEventListener("click", this._onTriggerClick);
