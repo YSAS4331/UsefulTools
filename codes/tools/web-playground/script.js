@@ -2075,10 +2075,12 @@ const init = async (context = {}) => {
   if (!restrictedMode) run();
 };
 
+const mount = context => init(context);
+
 const unmount = () => {
   const task = cleanup?.();
   cleanup = null;
   return task;
 };
 
-export { init, unmount };
+export { init, mount, unmount };
