@@ -277,11 +277,6 @@ const setupCommonStorage = () => {
   cs.set("createIcons", createIcons);
   cs.set("lucideIcons", icons);
   cs.set("getDatabase", getDatabase);
-  cs.set("getUserSnippets", async () => {
-    const db = await getDatabase();
-    const record = await db.store("snippets").get("user-snippets");
-    return record?.value || {};
-  });
   cs.set("LibDB", LibDB);
   cs.set("LibDBError", LibDBError);
   cs.set("Modals", modals);
