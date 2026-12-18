@@ -157,6 +157,7 @@
       }
     }
 
+    if (input.length === 0) displayRemainder = displayTokens.join("");
     visit(0, 0);
     if (!displayRemainder) {
       const consumed = input.length;
