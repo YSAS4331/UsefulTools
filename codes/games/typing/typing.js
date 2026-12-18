@@ -95,7 +95,14 @@
       }
 
       if (digraphMap[pair]) {
-        tokens.push(digraphMap[pair]);
+        const base = kanaMap[current] || [];
+        const small = kanaMap[next] || [];
+        const splitSpellings = base.flatMap(baseValue =>
+          small.flatMap(smallValue =>
+            /^(?:x|l)/.test(smallValue) ? [baseValue + smallValue] : []
+          )
+        );
+        tokens.push(unique([...digraphMap[pair], ...splitSpellings]));
         i++;
         continue;
       }
