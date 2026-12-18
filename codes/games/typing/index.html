@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./typing.css" data-page>
   <script type="module" src="/assets/scripts/load.js"></script>
   <script type="module" src="/assets/scripts/router.js"></script>
-  <page-script src="./typing.js?v=20261219-1"></page-script>
+  <page-script src="./typing.js?v=20261219-2"></page-script>
 </head>
 <body>
   <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
@@ -33,17 +33,7 @@
           <p class="tool-lead">表示される日本語をローマ字で入力して、制限時間内にスコアを伸ばそう。</p>
         </header>
         <section id="tool" class="typing-game" aria-label="タイピングゲーム">
-          <div class="game-toolbar">
-            <div class="mode-switch" role="group" aria-label="制限時間">
-              <button type="button" data-duration="30" class="mode-button is-active" aria-pressed="true">30秒</button>
-              <button type="button" data-duration="60" class="mode-button" aria-pressed="false">60秒</button>
-              <button type="button" data-duration="120" class="mode-button" aria-pressed="false">120秒</button>
-            </div>
-            <ui-button id="restart" variant="subtle"><i data-lucide="rotate-ccw"></i><span>リスタート</span></ui-button>
-          </div>
-          <div class="typing-area">
-            <canvas id="word-canvas" class="word-canvas" tabindex="0" role="application" aria-label="タイピングゲーム。Spaceキーで開始"></canvas>
-          </div>
+          <canvas id="word-canvas" class="word-canvas" role="application" aria-label="タイピングゲーム。Spaceキーで開始"></canvas>
         </section>
       </article>
     </main>
