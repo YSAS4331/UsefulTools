@@ -30,11 +30,7 @@
 .stat strong { color:var(--text-primary); font-size:1.4rem; font-weight:700; font-variant-numeric:tabular-nums; }
 .unit { margin-left:2px; color:var(--text-tertiary); font-size:.8rem; }
 .typing-area { padding:var(--space-4); border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--surface-muted); }
-.word-display { display:flex; flex-wrap:wrap; gap:4px 11px; min-height:68px; align-content:flex-start; overflow:hidden; color:var(--text-tertiary); font:1rem/1.9 ui-monospace,SFMono-Regular,Menlo,monospace; }
-.word { white-space:pre; }
-.word.current { color:var(--text-primary); text-decoration:underline; text-decoration-color:var(--accent); text-decoration-thickness:2px; text-underline-offset:5px; }
-.word.done { color:var(--accent); }
-.word.missed { color:var(--danger,#d34b4b); }
+.word-canvas { display:block; width:100%; height:148px; }
 .typing-hint { margin:var(--space-1) 0 var(--space-2); color:var(--text-tertiary); font-size:var(--font-size-xs); }
 #typing-input { box-sizing:border-box; width:100%; min-height:2.6rem; padding:.6rem .75rem; border:1px solid var(--border-color); border-radius:var(--radius-md); outline:none; background:var(--surface); color:var(--text-primary); font:600 1rem ui-monospace,SFMono-Regular,Menlo,monospace; }
 #typing-input:focus { border-color:var(--accent-border-strong); }
@@ -55,6 +51,6 @@
   .mode-button { padding:0 .55rem; font-size:var(--font-size-xs); }
   #restart span { display:none; }
   .typing-area { padding:var(--space-3); }
-  .word-display { min-height:60px; font-size:.95rem; }
+  .word-display { height:136px; }
 }
 @media(prefers-reduced-motion:reduce) { #progress { transition:none; } }
