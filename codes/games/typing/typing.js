@@ -71,7 +71,7 @@
       if (current === "ん") {
         const after = hira.slice(i + 1);
         const nextRomaji = digraphMap[after.slice(0, 2)] || kanaMap[next] || "";
-        result += /^[aiueoy]/.test(nextRomaji) ? "n'" : "n";
+        result += /^[aiueoy]/.test(nextRomaji) ? "nn" : "n";
         continue;
       }
       if (current === "ー") {
