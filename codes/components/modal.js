@@ -38,7 +38,16 @@ class UIModal extends HTMLElement {
           }
           @media (max-width: 600px) { .backdrop { align-items: end; padding: 0; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); } .dialog { width: 100%; height: min(var(--sheet-height), 92dvh); max-height: 92dvh; border: 1px solid var(--border-color); border-bottom: 0; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateY(20px); } :host([open]) .dialog { transform: translateY(0); } .header { position: relative; min-height: 3.75rem; padding: 1.1rem 1.25rem .85rem; background: var(--bg-2); touch-action: pan-x; user-select: none; -webkit-user-select: none; cursor: grab; } .header:active { cursor: grabbing; } .header::before { content: ''; position: absolute; top: .45rem; left: 50%; width: 2.25rem; height: 4px; border-radius: 99px; background: var(--text-tertiary); opacity: .45; transform: translateX(-50%); } .title { font-size: 1.05rem; } .content { padding: 1.25rem; } .footer { padding: .85rem 1.25rem; } }
           @media (prefers-reduced-motion: reduce) { .backdrop, .dialog { transition-duration: 0ms; } }
-        </style>
+        
+          :host-context(html.reduce-motion) *,
+          :host-context(html.reduce-motion) *::before,
+          :host-context(html.reduce-motion) *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+</style>
         <div class="backdrop">
           <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <header class="header">\n              <h2 class="title" id="modal-title"></h2>
