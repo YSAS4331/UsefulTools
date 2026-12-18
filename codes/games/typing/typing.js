@@ -33,127 +33,152 @@
   ];
   const canvas = document.getElementById("word-canvas");
   const ctx = canvas.getContext("2d");
-  const hint = document.getElementById("hint");
-  const timeEl = document.getElementById("time");
-  const wpmEl = document.getElementById("wpm");
-  const accuracyEl = document.getElementById("accuracy");
-  const wordsEl = document.getElementById("words");
-  const progress = document.getElementById("progress");
-  const status = document.getElementById("status");
-  const result = document.getElementById("result");
   const panel = document.querySelector(".typing-area");
   const durationButtons = [...document.querySelectorAll("[data-duration]")];
 
   let duration = 30, remaining = duration, prompts = [], index = 0, typed = "";
-  let correctChars = 0, totalChars = 0, completedWords = 0;
   let startedAt = 0, timer = null, running = false, finished = false;
 
   const makePrompts = (count=48) => Array.from({length:count},()=>bank[Math.floor(Math.random()*bank.length)]);
   const target = () => prompts[index]?.[1] || "";
-  const matches = () => {
-    const value=typed;
-    let n=0;
-    while(n<value.length && value[n]===target()[n]) n++;
-    return n;
-  };
 
   function draw() {
-    const dpr=window.devicePixelRatio||1;
-    const width=Math.max(280,canvas.clientWidth);
-    const height=canvas.clientHeight||148;
-    canvas.width=Math.round(width*dpr);
-    canvas.height=Math.round(height*dpr);
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.max(280, canvas.clientWidth);
+    const height = canvas.clientHeight || 240;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const styles=getComputedStyle(canvas);
-    const primary=styles.getPropertyValue("--text-primary").trim() || getComputedStyle(document.body).color;
-    const muted=styles.getPropertyValue("--text-tertiary").trim() || "#888";
-    const accent=styles.getPropertyValue("--accent").trim() || "#16a34a";
-    ctx.clearRect(0,0,width,height);
-    ctx.textBaseline="middle";
-    ctx.textAlign="left";
-    ctx.font='600 27px system-ui,sans-serif';
-    ctx.fillStyle=primary;
-    ctx.fillText(prompts[index]?.[0]||"",2,34);
-    const roman=target();
-    ctx.font='15px ui-monospace,monospace';
-    const completed=roman.slice(0,typed.length);
-    const remainingText=roman.slice(typed.length);
-    const completedWidth=ctx.measureText(completed).width;
-    ctx.fillStyle=muted;
-    ctx.fillText(completed,2,76);
-    ctx.fillStyle=primary;
-    ctx.fillText(remainingText,2+completedWidth,76);
-    canvas.setAttribute("aria-label", "お題: "+(prompts[index]?.[0]||"")+"。ローマ字: "+roman);
-  }
 
-  function stats() {
-    const elapsed=running?Math.max(1,(Date.now()-startedAt)/60000):Math.max(1/60,(duration-remaining)/60);
-    const wpm=Math.round(completedWords/elapsed);
-    const accuracy=totalChars+typed.length?Math.round((correctChars+matches())/(totalChars+typed.length)*100):100;
-    wpmEl.textContent=String(wpm);
-    accuracyEl.replaceChildren(String(accuracy));
-    const unit=document.createElement("span"); unit.className="unit"; unit.textContent="%"; accuracyEl.append(unit);
-    wordsEl.textContent=String(completedWords);
-  }
-  function reset() {
-    clearInterval(timer); running=false; finished=false; remaining=duration;
-    prompts=makePrompts(); index=0; correctChars=0; totalChars=0; completedWords=0; startedAt=0;
-    typed=""; timeEl.textContent=String(duration);
-    progress.style.width="0%"; status.textContent="READY";
-    hint.textContent="ここをクリックして入力";
-    result.hidden=true; panel.hidden=false; stats(); draw();
-  }
-  function finish() {
-    clearInterval(timer); running=false; finished=true; 
-    status.textContent="FINISHED"; hint.textContent="おつかれさま！"; stats();
-    document.getElementById("result-wpm").textContent=wpmEl.textContent;
-    document.getElementById("result-accuracy").textContent=accuracyEl.textContent;
-    document.getElementById("result-words").textContent=String(completedWords);
-    panel.hidden=true; result.hidden=false;
-  }
-  function start() {
-    if(running||finished)return;
-    running=true; startedAt=Date.now(); status.textContent="PLAYING";
-    hint.textContent="表示された日本語をローマ字で入力。";
-    timer=setInterval(()=>{
-      remaining=Math.max(0,duration-Math.floor((Date.now()-startedAt)/1000));
-      timeEl.textContent=String(remaining);
-      progress.style.width=((duration-remaining)/duration*100)+"%";
-      stats(); if(remaining<=0)finish();
-    },100);
-  }
-  function advance() {
-    totalChars+=typed.length; correctChars+=target().length;
-    completedWords++; index++;
-    if(index>=prompts.length-8)prompts.push(...makePrompts(24));
-    typed=""; draw(); stats();
-  }
-  document.addEventListener("keydown",event=>{
-    if(finished || event.ctrlKey || event.metaKey || event.altKey || document.activeElement!==panel) return;
-    if(event.key==="Backspace") {
-      if(!typed.length) return;
-      event.preventDefault();
-      typed=typed.slice(0,-1);
-      draw(); stats();
+    const styles = getComputedStyle(canvas);
+    const primary = styles.getPropertyValue("--text-primary").trim() || getComputedStyle(document.body).color;
+    const muted = styles.getPropertyValue("--text-tertiary").trim() || "#888";
+    const accent = styles.getPropertyValue("--accent").trim() || "#16a34a";
+    const surface = styles.getPropertyValue("--surface").trim() || "#fff";
+    ctx.clearRect(0,0,width,height);
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+
+    ctx.font = "600 13px system-ui,sans-serif";
+    ctx.fillStyle = muted;
+    ctx.fillText(finished ? "FINISHED" : running ? "TYPING" : "READY", 4, 20);
+    ctx.textAlign = "right";
+    ctx.font = "700 18px ui-monospace,monospace";
+    ctx.fillStyle = primary;
+    ctx.fillText(String(remaining).padStart(2,"0"), width - 4, 20);
+    ctx.textAlign = "left";
+
+    if (finished) {
+      ctx.textAlign = "center";
+      ctx.font = "700 28px system-ui,sans-serif";
+      ctx.fillStyle = primary;
+      ctx.fillText("TIME UP", width / 2, height / 2 - 12);
+      ctx.font = "14px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText("リスタートしてもう一度プレイ", width / 2, height / 2 + 24);
+      ctx.textAlign = "left";
+      canvas.setAttribute("aria-label","終了しました。リスタートしてください。");
       return;
     }
-    if(!/^[a-z]$/i.test(event.key)) return;
+
+    ctx.font = "600 29px system-ui,sans-serif";
+    ctx.fillStyle = primary;
+    ctx.fillText(prompts[index]?.[0] || "", 4, height * .39);
+
+    const roman = target();
+    ctx.font = "17px ui-monospace,SFMono-Regular,monospace";
+    const completed = roman.slice(0,typed.length);
+    const rest = roman.slice(typed.length);
+    const completedWidth = ctx.measureText(completed).width;
+    ctx.fillStyle = accent;
+    ctx.fillText(completed,4,height * .57);
+    ctx.fillStyle = primary;
+    ctx.fillText(rest,4 + completedWidth,height * .57);
+
+    if (!running) {
+      ctx.textAlign = "center";
+      ctx.font = "600 14px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText("SPACE キーでスタート",width / 2,height - 28);
+      ctx.textAlign = "left";
+    }
+    canvas.setAttribute("aria-label","お題: "+(prompts[index]?.[0] || "")+"。ローマ字: "+roman+"。残り"+remaining+"秒");
+  }
+
+  function reset() {
+    clearInterval(timer);
+    running = false;
+    finished = false;
+    remaining = duration;
+    prompts = makePrompts();
+    index = 0;
+    typed = "";
+    startedAt = 0;
+    draw();
+  }
+
+  function finish() {
+    clearInterval(timer);
+    running = false;
+    finished = true;
+    draw();
+  }
+
+  function start() {
+    if (running || finished) return;
+    running = true;
+    startedAt = Date.now();
+    draw();
+    timer = setInterval(() => {
+      remaining = Math.max(0, duration - Math.floor((Date.now() - startedAt) / 1000));
+      if (remaining <= 0) finish();
+      else draw();
+    },100);
+  }
+
+  function advance() {
+    index++;
+    if (index >= prompts.length - 8) prompts.push(...makePrompts(24));
+    typed = "";
+    draw();
+  }
+
+  document.addEventListener("keydown",event => {
+    if (finished || event.ctrlKey || event.metaKey || event.altKey) return;
+    const active = document.activeElement;
+    if (active && /^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+
+    if (event.code === "Space") {
+      if (!running) {
+        event.preventDefault();
+        start();
+      }
+      return;
+    }
+    if (!running || !/^[a-z]$/i.test(event.key)) return;
     event.preventDefault();
-    const key=event.key.toLowerCase();
-    if(key!==target()[typed.length]) { totalChars++; stats(); return; }
-    if(!running) start();
-    typed+=key;
-    if(typed===target()) advance();
-    else {draw();stats();}
+    const key = event.key.toLowerCase();
+    if (key !== target()[typed.length]) return;
+    typed += key;
+    if (typed === target()) advance();
+    else draw();
   });
-  durationButtons.forEach(button=>button.addEventListener("click",()=>{
-    duration=Number(button.dataset.duration);
-    durationButtons.forEach(item=>{const active=item===button;item.classList.toggle("is-active",active);item.setAttribute("aria-pressed",String(active));});
+
+  durationButtons.forEach(button => button.addEventListener("click",() => {
+    duration = Number(button.dataset.duration);
+    durationButtons.forEach(item => {
+      const active = item === button;
+      item.classList.toggle("is-active",active);
+      item.setAttribute("aria-pressed",String(active));
+    });
     reset();
+    canvas.focus();
   }));
-  document.getElementById("restart").addEventListener("click",reset);
-  document.getElementById("play-again").addEventListener("click",reset);
-  panel.addEventListener("click",()=>panel.focus());
+  document.getElementById("restart").addEventListener("click",() => {
+    reset();
+    canvas.focus();
+  });
+  canvas.addEventListener("click",() => canvas.focus());
   window.addEventListener("resize",draw);
   reset();
 })();
