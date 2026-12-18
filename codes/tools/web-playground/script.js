@@ -722,7 +722,7 @@ const init = async (context = {}) => {
         svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff"
       };
       const audioMimes = {
-        mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac",
+        mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac",
         wav: "audio/wav", wave: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg",
         opus: "audio/opus", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff",
         mid: "audio/midi", midi: "audio/midi", weba: "audio/webm"
