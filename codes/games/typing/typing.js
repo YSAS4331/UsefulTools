@@ -5,31 +5,31 @@
     ["継続は力なり","keizokuhachikaranari"],
     ["好きな音楽を聴く","sukinonaongakuwokiku"],
     ["プログラミングは楽しい","puroguraminguhatanoshii"],
-    ["焦らず自分のペースで","aserazujibunnop eesude".replaceAll(" ","")],
-    ["小さな一歩が大切","chiisanaitip pugadaisetsu".replaceAll(" ","")],
+    ["焦らず自分のペースで","aserazujibunnopeesude"],
+    ["小さな一歩が大切","chiisanaippogataisetsu"],
     ["明日はきっと晴れる","ashitahakittohareru"],
     ["新しいアイデアを考える","atarashiiaideawokangaeru"],
     ["毎日少しずつ成長する","mainichisukoshizutsuseichousuru"],
-    ["画面をよく見て入力","gam enwoyokumite nyuuryoku".replaceAll(" ","")],
-    ["正確さと速さのバランス","seikakusatohayas anobaransu".replaceAll(" ","")],
-    ["好きな道を進もう","sukin amichiwosusumou".replaceAll(" ","")],
+    ["画面をよく見て入力","gamenwoyokumitenyuuryoku"],
+    ["正確さと速さのバランス","seikakusatohayasanobaransu"],
+    ["好きな道を進もう","sukinamichiwosusumou"],
     ["準備ができたら始めよう","junbigadekitarahajimeyou"],
     ["言葉をつないで文章にする","kotobawotsunaidebunshounisuru"],
-    ["毎日の積み重ねが未来を作る","mainichinotsumikasanegamira iotsukuru".replaceAll(" ","")],
-    ["雨の日は本を読もう","ame nohiha honwoyomou".replaceAll(" ","")],
-    ["考える時間も大切","kangaerujikanmota isetsu".replaceAll(" ","")],
+    ["毎日の積み重ねが未来を作る","mainichinotsumikasanegamiraiotsukuru"],
+    ["雨の日は本を読もう","amenohihahonwoyomou"],
+    ["考える時間も大切","kangaerujikanmotaisetsu"],
     ["便利な道具を使いこなす","benrinadouguwotsukaikonasu"],
-    ["自分だけの作品を作る","jibundakeno sakuhinwotsukuru".replaceAll(" ","")],
-    ["今日できることをやろう","ky oudekirukotowoyarou".replaceAll(" ","")],
+    ["自分だけの作品を作る","jibundakenosakuhinwotsukuru"],
+    ["今日できることをやろう","kyoudekirukotowoyarou"],
     ["まずは落ち着いて","mazuhaochitsuite"],
     ["画面の向こうに広がる世界","gamennomukounihirogarusekai"],
     ["失敗から学ぶこともある","shippaikaramanabukotomoaru"],
     ["何度でもやり直せる","nandodemoyarinaoseru"],
-    ["言葉には力がある","kotobanihachikar a ga aru".replaceAll(" ","")],
-    ["自分のペースで進めばいい","jibunnop eesudesusumebaii".replaceAll(" ","")],
+    ["言葉には力がある","kotobanihachikaragaaru"],
+    ["自分のペースで進めばいい","jibunnopeesudesusumebaii"],
     ["新しい発見を楽しもう","atarashiihakkenwotanoshimou"],
-    ["集中して最後までやりきる","shuuchuushites aigomadeyarikiru".replaceAll(" ","")],
-    ["今日も一日おつかれさま","kyoumoichinichio tsukaresama".replaceAll(" ","")]
+    ["集中して最後までやりきる","shuuchuushitesaigomadeyarikiru"],
+    ["今日も一日おつかれさま","kyoumoichinichiotsukaresama"]
   ];
   const canvas = document.getElementById("word-canvas");
   const ctx = canvas.getContext("2d");
@@ -95,7 +95,7 @@
     ctx.font='12px system-ui,sans-serif';
     ctx.fillStyle=muted;
     const next=prompts.slice(index+1,index+4).map(p=>p[0]).join("　 ·　 ");
-    ctx.fillText(next,2,128,{maxWidth:width-4});
+    ctx.fillText(next,2,128,width-4);
     canvas.setAttribute("aria-label", "お題: "+(prompts[index]?.[0]||"")+"。ローマ字: "+roman);
   }
 
