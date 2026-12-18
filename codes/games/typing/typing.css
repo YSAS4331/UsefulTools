@@ -32,9 +32,6 @@
 .typing-area { padding:var(--space-4); border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--surface-muted); }
 .word-canvas { display:block; width:100%; height:148px; }
 .typing-hint { margin:var(--space-1) 0 var(--space-2); color:var(--text-tertiary); font-size:var(--font-size-xs); }
-#typing-input { box-sizing:border-box; width:100%; min-height:2.6rem; padding:.6rem .75rem; border:1px solid var(--border-color); border-radius:var(--radius-md); outline:none; background:var(--surface); color:var(--text-primary); font:600 1rem ui-monospace,SFMono-Regular,Menlo,monospace; }
-#typing-input:focus { border-color:var(--accent-border-strong); }
-#typing-input:disabled { opacity:.6; }
 .progress-track { height:3px; margin-top:var(--space-3); overflow:hidden; border-radius:10px; background:var(--border-color); }
 #progress { width:0; height:100%; background:var(--accent); transition:width .12s linear; }
 .game-footer { display:flex; justify-content:space-between; gap:var(--space-2); color:var(--text-tertiary); font-size:var(--font-size-xs); }
@@ -51,6 +48,6 @@
   .mode-button { padding:0 .55rem; font-size:var(--font-size-xs); }
   #restart span { display:none; }
   .typing-area { padding:var(--space-3); }
-  .word-display { height:136px; }
+  .word-canvas { height:136px; }
 }
 @media(prefers-reduced-motion:reduce) { #progress { transition:none; } }
