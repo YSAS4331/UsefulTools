@@ -208,6 +208,14 @@
     ctx.fillStyle = muted;
     ctx.fillText(loadError ? "LOAD ERROR" : finished ? "FINISHED" : running ? "TYPING" : "READY", 24, 28);
 
+    ctx.textAlign = "left";
+    ctx.font = "700 25px system-ui,sans-serif";
+    ctx.fillStyle = primary;
+    ctx.fillText("Typing Sprint", 24, 70);
+    ctx.font = "400 12px system-ui,sans-serif";
+    ctx.fillStyle = muted;
+    ctx.fillText("日本語のお題をローマ字で入力しよう", 24, 96);
+
     ctx.textAlign = "right";
     ctx.font = "700 20px ui-monospace,monospace";
     ctx.fillStyle = primary;
