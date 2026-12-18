@@ -1,8 +1,11 @@
-(() => {
-  const canvas = document.getElementById("word-canvas");
+let cleanup = null;
+
+async function mount(context) {
+  const { root, signal } = context;
+  const canvas = root.querySelector("#word-canvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
-  const keyboardCanvas = document.getElementById("keyboard-canvas");
+  const keyboardCanvas = root.querySelector("#keyboard-canvas");
   if (!keyboardCanvas) return;
   const keyboardCtx = keyboardCanvas.getContext("2d");
   const duration = 60;
@@ -395,10 +398,10 @@
     typed = candidate;
     if (state.complete) advance();
     else draw();
-  });
+  }, { signal });
 
-  window.addEventListener("resize", draw);
-  fetch("./texts.json")
+  window.addEventListener("resize", draw, { signal });
+  fetch(new URL("./texts.json", context.url), { signal })
     .then(response => {
       if (!response.ok) throw new Error("texts.json: " + response.status);
       return response.json();
@@ -416,9 +419,23 @@
       reset();
     })
     .catch(error => {
+      if (signal.aborted) return;
       console.error("[typing] Failed to load texts.json:", error);
       loadError = true;
       draw();
     });
   draw();
-})();
+
+  cleanup = () => {
+    clearInterval(timer);
+    timer = null;
+    running = false;
+  };
+}
+
+function unmount() {
+  cleanup?.();
+  cleanup = null;
+}
+
+export { mount, unmount };
