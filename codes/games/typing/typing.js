@@ -2,6 +2,9 @@
   const canvas = document.getElementById("word-canvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
+  const keyboardCanvas = document.getElementById("keyboard-canvas");
+  if (!keyboardCanvas) return;
+  const keyboardCtx = keyboardCanvas.getContext("2d");
   const duration = 60;
   let remaining = duration;
   let textBank = [];
@@ -194,6 +197,11 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const keyboardWidth = Math.max(280, keyboardCanvas.clientWidth);
+    const keyboardHeight = keyboardCanvas.clientHeight || 170;
+    keyboardCanvas.width = Math.round(keyboardWidth * dpr);
+    keyboardCanvas.height = Math.round(keyboardHeight * dpr);
+    keyboardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const styles = getComputedStyle(canvas);
     const primary = styles.getPropertyValue("--text-primary").trim() || getComputedStyle(document.body).color;
@@ -201,7 +209,7 @@
     const accent = styles.getPropertyValue("--accent").trim() || "#16a34a";
     ctx.clearRect(0, 0, width, height);
     ctx.textBaseline = "middle";
-    drawKeyboard(width, height, primary, muted, accent);
+    drawKeyboard(keyboardCtx, keyboardWidth, keyboardHeight, primary, muted, accent);
 
     ctx.textAlign = "left";
     ctx.font = "600 13px system-ui,sans-serif";
@@ -271,7 +279,7 @@
     canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。残り" + remaining + "秒");
   }
 
-  function drawKeyboard(width, height, primary, muted, accent) {
+  function drawKeyboard(kctx, width, height, primary, muted, accent) {
     const unit = 43;
     const gap = 5;
     const keyHeight = 29;
@@ -302,17 +310,17 @@
       row.forEach(([label, units]) => {
         const w = units * keyW;
         const active = label.length === 1 && nextKeys.has(label.toLowerCase());
-        ctx.beginPath();
-        ctx.roundRect(x, y, w, keyH, 5 * scale);
-        ctx.fillStyle = active ? accent : "rgba(127,127,127,0.09)";
-        ctx.fill();
-        ctx.strokeStyle = active ? accent : "rgba(127,127,127,0.24)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = active ? "#fff" : muted || primary;
-        ctx.font = `600 ${Math.max(6, (label.length > 5 ? 8 : label.length > 3 ? 9 : 11) * scale)}px system-ui,sans-serif`;
-        ctx.textAlign = "center";
-        ctx.fillText(label, x + w / 2, y + keyH / 2 + 0.5, w - 3);
+        kctx.beginPath();
+        kctx.roundRect(x, y, w, keyH, 5 * scale);
+        kctx.fillStyle = active ? accent : "rgba(127,127,127,0.09)";
+        kctx.fill();
+        kctx.strokeStyle = active ? accent : "rgba(127,127,127,0.24)";
+        kctx.lineWidth = 1;
+        kctx.stroke();
+        kctx.fillStyle = active ? "#fff" : muted || primary;
+        kctx.font = `600 ${Math.max(6, (label.length > 5 ? 8 : label.length > 3 ? 9 : 11) * scale)}px system-ui,sans-serif`;
+        kctx.textAlign = "center";
+        kctx.fillText(label, x + w / 2, y + keyH / 2 + 0.5, w - 3);
         x += w + scaledGap;
       });
     });
