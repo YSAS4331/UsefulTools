@@ -100,9 +100,7 @@
       }
 
       if (current === "ー") {
-        const previous = tokens.length ? tokens[tokens.length - 1][0] : "";
-        const vowel = firstVowel(previous);
-        tokens.push(vowel ? unique([vowel, "-"]) : ["-"]);
+        tokens.push(["-"]);
         continue;
       }
 
