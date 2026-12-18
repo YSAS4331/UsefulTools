@@ -136,3 +136,26 @@ app-sidebar {
     gap:var(--space-2,8px);
   }
 }
+
+/* Accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  html *, html *::before, html *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+html.enhanced-focus :focus-visible {
+  outline: 3px solid var(--accent-strong) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent) !important;
+}
