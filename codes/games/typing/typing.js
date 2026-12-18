@@ -18,16 +18,16 @@
   const kanaMap = {
     あ:["a"], い:["i"], う:["u"], え:["e"], お:["o"],
     か:["ka"], き:["ki"], く:["ku"], け:["ke"], こ:["ko"],
-    さ:["sa"], し:["shi","si"], す:["su"], せ:["se"], そ:["so"],
-    た:["ta"], ち:["chi","ti"], つ:["tsu","tu"], て:["te"], と:["to"],
+    さ:["sa"], し:["si","shi"], す:["su"], せ:["se"], そ:["so"],
+    た:["ta"], ち:["ti","chi"], つ:["tu","tsu"], て:["te"], と:["to"],
     な:["na"], に:["ni"], ぬ:["nu"], ね:["ne"], の:["no"],
-    は:["ha"], ひ:["hi"], ふ:["fu","hu"], へ:["he"], ほ:["ho"],
+    は:["ha"], ひ:["hi"], ふ:["hu","fu"], へ:["he"], ほ:["ho"],
     ま:["ma"], み:["mi"], む:["mu"], め:["me"], も:["mo"],
     や:["ya"], ゆ:["yu"], よ:["yo"],
     ら:["ra"], り:["ri"], る:["ru"], れ:["re"], ろ:["ro"],
     わ:["wa"], を:["wo","o"], ん:["n","nn"],
     が:["ga"], ぎ:["gi"], ぐ:["gu"], げ:["ge"], ご:["go"],
-    ざ:["za"], じ:["ji","zi"], ず:["zu"], ぜ:["ze"], ぞ:["zo"],
+    ざ:["za"], じ:["zi","ji"], ず:["zu"], ぜ:["ze"], ぞ:["zo"],
     だ:["da"], ぢ:["di","ji","dji"], づ:["du","zu","dzu"], で:["de"], ど:["do"],
     ば:["ba"], び:["bi"], ぶ:["bu"], べ:["be"], ぼ:["bo"],
     ぱ:["pa"], ぴ:["pi"], ぷ:["pu"], ぺ:["pe"], ぽ:["po"],
@@ -66,6 +66,7 @@
   };
 
   const unique = values => [...new Set(values)];
+  const defaultRomaji = token => token.display || token[0];
   const firstVowel = value => value.match(/[aeiou]/)?.[0] || "";
 
   function toRomajiTokens(hira) {
@@ -83,7 +84,7 @@
           if (value.startsWith("ch")) return ["t", "c"];
           return /^[bcdfghjklmnpqrstvwxyz]/.test(value) ? [value[0]] : [];
         })]);
-        tokens.push(doubled.length ? doubled : ["っ"]);
+        tokens.push(doubled.length ? unique([...doubled.filter(value => value.length === 1), ...doubled.filter(value => value.length > 1)]) : ["っ"]);
         continue;
       }
 
@@ -91,11 +92,11 @@
         const afterPair = digraphMap[next + (hira[i + 2] || "")] || [];
         const after = afterPair[0] || kanaMap[next]?.[0] || "";
         const isWordFinal = i === hira.length - 1;
-        tokens.push(
-          isWordFinal || /^[aiueoyn]/.test(after)
-            ? ["nn", "n\\u0027", "xn"]
-            : ["n", "nn", "n\\u0027", "xn"]
-        );
+        const nasalOptions = isWordFinal || /^[aiueoyn]/.test(after)
+          ? ["nn", "n\\u0027", "xn"]
+          : ["n", "nn", "n\\u0027", "xn"];
+        nasalOptions.display = "n";
+        tokens.push(nasalOptions);
         continue;
       }
 
@@ -149,7 +150,7 @@
           if (rest.length < option.length) {
             nextLetters.add(option[rest.length]);
             if (!displayRemainder) {
-              const tail = tokens.slice(tokenIndex + 1).map(token => token[0]).join("");
+              const tail = tokens.slice(tokenIndex + 1).map(defaultRomaji).join("");
               displayRemainder = option.slice(rest.length) + tail;
             }
           } else {
@@ -163,12 +164,12 @@
       }
     }
 
-    visit(0, 0, tokens.map(token => token[0]).join(""));
+    visit(0, 0, tokens.map(defaultRomaji).join(""));
     return { valid: input.length === 0 || valid, complete, nextLetters, displayRemainder };
   }
 
   function toRomaji(hira) {
-    return toRomajiTokens(hira).map(token => token[0]).join("");
+    return toRomajiTokens(hira).map(defaultRomaji).join("");
   }
   function shuffleTexts(items) {
     const shuffled = [...items];
