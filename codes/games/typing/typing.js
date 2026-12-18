@@ -87,7 +87,7 @@
   const makePrompts = (count = 48) =>
     Array.from({ length: count }, () => {
       const item = textBank[Math.floor(Math.random() * textBank.length)];
-      return { text: item.text, romaji: toRomaji(item.hira) };
+      return { text: item.text, romaji: toRomaji(item.read) };
     });
   const target = () => prompts[index]?.romaji || "";
 
@@ -283,7 +283,7 @@
     })
     .then(data => {
       if (!Array.isArray(data.texts) || !data.texts.length) throw new Error("texts.json has no texts");
-      textBank = data.texts.filter(item => typeof item.text === "string" && typeof item.hira === "string" && item.text && item.hira);
+      textBank = data.texts.filter(item => typeof item.text === "string" && typeof item.read === "string" && item.text && item.read);
       if (!textBank.length) throw new Error("texts.json has no valid entries");
       reset();
     })
