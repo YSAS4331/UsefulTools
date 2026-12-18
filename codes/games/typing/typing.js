@@ -141,7 +141,7 @@
   document.addEventListener("keydown",event=>{
     if(finished || event.ctrlKey || event.metaKey || event.altKey) return;
     const active=document.activeElement;
-    if(active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(active.tagName) || active.closest("ui-button"))) return;
+    if(active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
     if(event.key==="Backspace") {
       if(!typed.length) return;
       event.preventDefault();
