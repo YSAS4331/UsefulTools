@@ -1,4 +1,5 @@
-.games-container { gap:var(--space--8,2rem); }
+.games-container { gap:var(--space-8); }
+#tool.games-list { max-height:none; }
 .games-list { display:flex; flex-direction:column; gap:0; }
 .game-entry {
   display:flex;
