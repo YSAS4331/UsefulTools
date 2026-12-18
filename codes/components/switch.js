@@ -61,6 +61,11 @@ class UISwitch extends HTMLElement {
             outline:2px solid var(--accent-strong);
             outline-offset:2px;
           }
+          :host-context(html.enhanced-focus) button:focus-visible {
+            outline-width:3px;
+            outline-offset:3px;
+            box-shadow:0 0 0 3px var(--bg),0 0 0 6px color-mix(in srgb,var(--accent) 55%,transparent);
+          }
           @media(prefers-reduced-motion:reduce) {
             button,button::before { transition:none; }
           }
