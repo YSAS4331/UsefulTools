@@ -27,7 +27,7 @@
     わ:["wa"], を:["wo","o"], ん:["n","nn"],
     が:["ga"], ぎ:["gi"], ぐ:["gu"], げ:["ge"], ご:["go"],
     ざ:["za"], じ:["ji","zi"], ず:["zu"], ぜ:["ze"], ぞ:["zo"],
-    だ:["da"], ぢ:["di","ji"], づ:["du","zu"], で:["de"], ど:["do"],
+    だ:["da"], ぢ:["di","ji","dji"], づ:["du","zu","dzu"], で:["de"], ど:["do"],
     ば:["ba"], び:["bi"], ぶ:["bu"], べ:["be"], ぼ:["bo"],
     ぱ:["pa"], ぴ:["pi"], ぷ:["pu"], ぺ:["pe"], ぽ:["po"],
     ぁ:["xa","la"], ぃ:["xi","li"], ぅ:["xu","lu"], ぇ:["xe","le"], ぉ:["xo","lo"],
@@ -53,8 +53,8 @@
     しぇ:["she","sye"], じぇ:["je","jye","zye"], ちぇ:["che","tye","cye"],
     にぇ:["nye"], ひぇ:["hye"], びぇ:["bye"], ぴぇ:["pye"], みぇ:["mye"], りぇ:["rye"],
     てぃ:["thi","texi","teli"], でぃ:["dhi","dexi","deli"],
-    とぅ:["twu","toxu","tolu"], どぅ:["dwu","doxu","dolu"],
-    つぁ:["tsa","tula"], つぃ:["tsi","tuli"], つぇ:["tse","tule"], つぉ:["tso","tulo"],
+    とぅ:["twu","toxu","tolu"], どぅ:["dwu","doxu","dolu"],\n    てゅ:["thu","texyu","telyu"], でゅ:["dhu","dexyu","delyu"],\n    どゃ:["dya"], どゅ:["dyu"], どょ:["dyo"],
+    つぁ:["tsa","tuxa","tula"], つぃ:["tsi","tuxi","tuli"], つぇ:["tse","tuxe","tule"], つぉ:["tso","tuxo","tulo"],
     ふぁ:["fa","fwa"], ふぃ:["fi","fwi"], ふぇ:["fe","fwe"], ふぉ:["fo","fwo"], ふゅ:["fyu"],
     くぁ:["kwa","qa"], くぃ:["kwi","qi"], くぇ:["kwe","qe"], くぉ:["kwo","qo"],
     ぐぁ:["gwa"], ぐぃ:["gwi"], ぐぇ:["gwe"], ぐぉ:["gwo"],
@@ -75,7 +75,7 @@
       if (current === "っ") {
         const followingPair = next + (hira[i + 2] || "");
         const following = digraphMap[followingPair] || kanaMap[next] || [];
-        const doubled = unique(following.flatMap(value => {
+        const doubled = unique(["xtu","ltu","xtsu","ltsu", ...following.flatMap(value => {
           if (!value) return [];
           if (value.startsWith("ch")) return ["t" + value, "c" + value];
           return /^[bcdfghjklmnpqrstvwxyz]/.test(value) ? [value[0] + value] : [];
@@ -100,7 +100,7 @@
       if (current === "ー") {
         const previous = tokens.length ? tokens[tokens.length - 1][0] : "";
         const vowel = firstVowel(previous);
-        tokens.push(vowel ? [vowel] : ["ー"]);
+        tokens.push(vowel ? unique([vowel, "-"]) : ["-"]);
         continue;
       }
 
@@ -342,7 +342,7 @@
       if (!running) start();
       return;
     }
-    if (finished || !running || !/^[a-z]$/i.test(event.key)) return;
+    if (finished || !running || !/^[a-z-]$/i.test(event.key)) return;
     event.preventDefault();
     const key = event.key.toLowerCase();
     const candidate = typed + key;
