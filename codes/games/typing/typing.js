@@ -1,42 +1,10 @@
 (() => {
-  const bank = [
-    ["今日はいい天気ですね","kyouhaiitenkidesune"],
-    ["新しいことに挑戦しよう","atarashiikotonichousenshiyou"],
-    ["継続は力なり","keizokuhachikaranari"],
-    ["好きな音楽を聴く","sukinonaongakuwokiku"],
-    ["プログラミングは楽しい","puroguraminguhatanoshii"],
-    ["焦らず自分のペースで","aserazujibunnopeesude"],
-    ["小さな一歩が大切","chiisanaippogataisetsu"],
-    ["明日はきっと晴れる","ashitahakittohareru"],
-    ["新しいアイデアを考える","atarashiiaideawokangaeru"],
-    ["毎日少しずつ成長する","mainichisukoshizutsuseichousuru"],
-    ["画面をよく見て入力","gamenwoyokumitenyuuryoku"],
-    ["正確さと速さのバランス","seikakusatohayasanobaransu"],
-    ["好きな道を進もう","sukinamichiwosusumou"],
-    ["準備ができたら始めよう","junbigadekitarahajimeyou"],
-    ["言葉をつないで文章にする","kotobawotsunaidebunshounisuru"],
-    ["毎日の積み重ねが未来を作る","mainichinotsumikasanegamiraiotsukuru"],
-    ["雨の日は本を読もう","amenohihahonwoyomou"],
-    ["考える時間も大切","kangaerujikanmotaisetsu"],
-    ["便利な道具を使いこなす","benrinadouguwotsukaikonasu"],
-    ["自分だけの作品を作る","jibundakenosakuhinwotsukuru"],
-    ["今日できることをやろう","kyoudekirukotowoyarou"],
-    ["まずは落ち着いて","mazuhaochitsuite"],
-    ["画面の向こうに広がる世界","gamennomukounihirogarusekai"],
-    ["失敗から学ぶこともある","shippaikaramanabukotomoaru"],
-    ["何度でもやり直せる","nandodemoyarinaoseru"],
-    ["言葉には力がある","kotobanihachikaragaaru"],
-    ["自分のペースで進めばいい","jibunnopeesudesusumebaii"],
-    ["新しい発見を楽しもう","atarashiihakkenwotanoshimou"],
-    ["集中して最後までやりきる","shuuchuushitesaigomadeyarikiru"],
-    ["今日も一日おつかれさま","kyoumoichinichiotsukaresama"]
-  ];
-
   const canvas = document.getElementById("word-canvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const duration = 60;
   let remaining = duration;
+  let textBank = [];
   let prompts = [];
   let index = 0;
   let typed = "";
@@ -44,10 +12,84 @@
   let timer = null;
   let running = false;
   let finished = false;
+  let loadError = false;
+
+  const kanaMap = {
+    あ:"a", い:"i", う:"u", え:"e", お:"o",
+    か:"ka", き:"ki", く:"ku", け:"ke", こ:"ko",
+    さ:"sa", し:"shi", す:"su", せ:"se", そ:"so",
+    た:"ta", ち:"chi", つ:"tsu", て:"te", と:"to",
+    な:"na", に:"ni", ぬ:"nu", ね:"ne", の:"no",
+    は:"ha", ひ:"hi", ふ:"fu", へ:"he", ほ:"ho",
+    ま:"ma", み:"mi", む:"mu", め:"me", も:"mo",
+    や:"ya", ゆ:"yu", よ:"yo",
+    ら:"ra", り:"ri", る:"ru", れ:"re", ろ:"ro",
+    わ:"wa", を:"o", ん:"n",
+    が:"ga", ぎ:"gi", ぐ:"gu", げ:"ge", ご:"go",
+    ざ:"za", じ:"ji", ず:"zu", ぜ:"ze", ぞ:"zo",
+    だ:"da", ぢ:"ji", づ:"zu", で:"de", ど:"do",
+    ば:"ba", び:"bi", ぶ:"bu", べ:"be", ぼ:"bo",
+    ぱ:"pa", ぴ:"pi", ぷ:"pu", ぺ:"pe", ぽ:"po",
+    ぁ:"xa", ぃ:"xi", ぅ:"xu", ぇ:"xe", ぉ:"xo",
+    ゃ:"xya", ゅ:"xyu", ょ:"xyo", ゎ:"xwa",
+    ゔ:"vu"
+  };
+  const digraphMap = {
+    きゃ:"kya", きゅ:"kyu", きょ:"kyo",
+    しゃ:"sha", しゅ:"shu", しょ:"sho",
+    ちゃ:"cha", ちゅ:"chu", ちょ:"cho",
+    にゃ:"nya", にゅ:"nyu", にょ:"nyo",
+    ひゃ:"hya", ひゅ:"hyu", ひょ:"hyo",
+    みゃ:"mya", みゅ:"myu", みょ:"myo",
+    りゃ:"rya", りゅ:"ryu", りょ:"ryo",
+    ぎゃ:"gya", ぎゅ:"gyu", ぎょ:"gyo",
+    じゃ:"ja", じゅ:"ju", じょ:"jo",
+    ぢゃ:"ja", ぢゅ:"ju", ぢょ:"jo",
+    びゃ:"bya", びゅ:"byu", びょ:"byo",
+    ぴゃ:"pya", ぴゅ:"pyu", ぴょ:"pyo"
+  };
+
+  function toRomaji(hira) {
+    let result = "";
+    for (let i = 0; i < hira.length; i++) {
+      const current = hira[i];
+      const next = hira[i + 1] || "";
+      const pair = current + next;
+
+      if (current === "っ") {
+        const following = digraphMap[next + (hira[i + 2] || "")] || kanaMap[next] || "";
+        if (following) {
+          result += following.startsWith("ch") ? "t" : following[0];
+        }
+        continue;
+      }
+      if (digraphMap[pair]) {
+        result += digraphMap[pair];
+        i++;
+        continue;
+      }
+      if (current === "ん") {
+        const after = hira.slice(i + 1);
+        const nextRomaji = digraphMap[after.slice(0, 2)] || kanaMap[next] || "";
+        result += /^[aiueoy]/.test(nextRomaji) ? "n'" : "n";
+        continue;
+      }
+      if (current === "ー") {
+        const lastVowel = result.match(/[aeiou](?!.*[aeiou])/);
+        result += lastVowel ? lastVowel[0] : "";
+        continue;
+      }
+      result += kanaMap[current] ?? current;
+    }
+    return result;
+  }
 
   const makePrompts = (count = 48) =>
-    Array.from({ length: count }, () => bank[Math.floor(Math.random() * bank.length)]);
-  const target = () => prompts[index]?.[1] || "";
+    Array.from({ length: count }, () => {
+      const item = textBank[Math.floor(Math.random() * textBank.length)];
+      return { text: item.text, romaji: toRomaji(item.hira) };
+    });
+  const target = () => prompts[index]?.romaji || "";
 
   function draw() {
     const dpr = window.devicePixelRatio || 1;
@@ -63,19 +105,25 @@
     const accent = styles.getPropertyValue("--accent").trim() || "#16a34a";
     ctx.clearRect(0, 0, width, height);
     ctx.textBaseline = "middle";
-
     drawKeyboard(width, height, primary, muted, accent);
 
     ctx.textAlign = "left";
     ctx.font = "600 13px system-ui,sans-serif";
     ctx.fillStyle = muted;
-    ctx.fillText(finished ? "FINISHED" : running ? "TYPING" : "READY", 24, 28);
+    ctx.fillText(loadError ? "LOAD ERROR" : finished ? "FINISHED" : running ? "TYPING" : "READY", 24, 28);
 
     ctx.textAlign = "right";
     ctx.font = "700 20px ui-monospace,monospace";
     ctx.fillStyle = primary;
     ctx.fillText(String(remaining).padStart(2, "0"), width - 24, 28);
 
+    if (loadError) {
+      ctx.textAlign = "center";
+      ctx.font = "600 14px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText("texts.json を読み込めませんでした", width / 2, height / 2);
+      return;
+    }
     if (finished) {
       ctx.textAlign = "center";
       ctx.font = "700 30px system-ui,sans-serif";
@@ -87,7 +135,6 @@
       canvas.setAttribute("aria-label", "終了しました。Spaceキーでもう一度プレイできます。");
       return;
     }
-
     if (!running) {
       ctx.textAlign = "center";
       ctx.font = "600 16px system-ui,sans-serif";
@@ -97,7 +144,7 @@
       return;
     }
 
-    const japanese = prompts[index]?.[0] || "";
+    const japanese = prompts[index]?.text || "";
     const roman = target();
     ctx.textAlign = "center";
     ctx.font = "600 28px system-ui,sans-serif";
@@ -116,10 +163,8 @@
     ctx.fillText(completed, startX, height * 0.43);
     ctx.fillStyle = primary;
     ctx.fillText(rest, startX + completedWidth, height * 0.43);
-
     canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。残り" + remaining + "秒");
   }
-
 
   function drawKeyboard(width, height, primary, muted, accent) {
     const unit = 43;
@@ -134,7 +179,6 @@
       [["Shift",2.35],["Z",1],["X",1],["C",1],["V",1],["B",1],["N",1],["M",1],[",",1],[".",1],["/",1],["\\",1],["Shift",2.35]],
       [["Ctrl",1.45],["Win",1.35],["Alt",1.35],["無変換",1.35],["Space",5.6],["変換",1.35],["かな",1.35],["Alt",1.35],["Win",1.35],["Menu",1.2],["Ctrl",1.45]]
     ];
-    const maxUnits = Math.max(...rows.map(row => row.reduce((sum, key) => sum + key[1], 0)));
     const naturalWidth = Math.max(...rows.map(row => row.reduce((sum, key) => sum + key[1], 0) * unit + (row.length - 1) * gap));
     const scale = Math.min(1, (width - 24) / naturalWidth);
     const keyW = unit * scale;
@@ -189,7 +233,7 @@
   }
 
   function start() {
-    if (running) return;
+    if (running || loadError || !textBank.length) return;
     if (finished) reset();
     running = true;
     startedAt = Date.now();
@@ -232,5 +276,21 @@
   });
 
   window.addEventListener("resize", draw);
-  reset();
+  fetch("./texts.json")
+    .then(response => {
+      if (!response.ok) throw new Error("texts.json: " + response.status);
+      return response.json();
+    })
+    .then(data => {
+      if (!Array.isArray(data.texts) || !data.texts.length) throw new Error("texts.json has no texts");
+      textBank = data.texts.filter(item => typeof item.text === "string" && typeof item.hira === "string" && item.text && item.hira);
+      if (!textBank.length) throw new Error("texts.json has no valid entries");
+      reset();
+    })
+    .catch(error => {
+      console.error("[typing] Failed to load texts.json:", error);
+      loadError = true;
+      draw();
+    });
+  draw();
 })();
