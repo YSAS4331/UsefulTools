@@ -79,8 +79,8 @@
         const following = digraphMap[followingPair] || kanaMap[next] || [];
         const doubled = unique(["xtu","ltu","xtsu","ltsu", ...following.flatMap(value => {
           if (!value) return [];
-          if (value.startsWith("ch")) return ["t" + value, "c" + value];
-          return /^[bcdfghjklmnpqrstvwxyz]/.test(value) ? [value[0] + value] : [];
+          if (value.startsWith("ch")) return ["t", "c"];
+          return /^[bcdfghjklmnpqrstvwxyz]/.test(value) ? [value[0]] : [];
         })]);
         tokens.push(doubled.length ? doubled : ["っ"]);
         continue;
