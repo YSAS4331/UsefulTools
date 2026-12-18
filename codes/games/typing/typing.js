@@ -31,78 +31,89 @@
     ["集中して最後までやりきる","shuuchuushitesaigomadeyarikiru"],
     ["今日も一日おつかれさま","kyoumoichinichiotsukaresama"]
   ];
+
   const canvas = document.getElementById("word-canvas");
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
-  const panel = document.querySelector(".typing-area");
-  const durationButtons = [...document.querySelectorAll("[data-duration]")];
+  const duration = 60;
+  let remaining = duration;
+  let prompts = [];
+  let index = 0;
+  let typed = "";
+  let startedAt = 0;
+  let timer = null;
+  let running = false;
+  let finished = false;
 
-  let duration = 30, remaining = duration, prompts = [], index = 0, typed = "";
-  let startedAt = 0, timer = null, running = false, finished = false;
-
-  const makePrompts = (count=48) => Array.from({length:count},()=>bank[Math.floor(Math.random()*bank.length)]);
+  const makePrompts = (count = 48) =>
+    Array.from({ length: count }, () => bank[Math.floor(Math.random() * bank.length)]);
   const target = () => prompts[index]?.[1] || "";
 
   function draw() {
     const dpr = window.devicePixelRatio || 1;
     const width = Math.max(280, canvas.clientWidth);
-    const height = canvas.clientHeight || 240;
+    const height = canvas.clientHeight || 280;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const styles = getComputedStyle(canvas);
     const primary = styles.getPropertyValue("--text-primary").trim() || getComputedStyle(document.body).color;
     const muted = styles.getPropertyValue("--text-tertiary").trim() || "#888";
     const accent = styles.getPropertyValue("--accent").trim() || "#16a34a";
-    const surface = styles.getPropertyValue("--surface").trim() || "#fff";
-    ctx.clearRect(0,0,width,height);
+    ctx.clearRect(0, 0, width, height);
     ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
 
+    ctx.textAlign = "left";
     ctx.font = "600 13px system-ui,sans-serif";
     ctx.fillStyle = muted;
-    ctx.fillText(finished ? "FINISHED" : running ? "TYPING" : "READY", 4, 20);
+    ctx.fillText(finished ? "FINISHED" : running ? "TYPING" : "READY", 24, 28);
+
     ctx.textAlign = "right";
-    ctx.font = "700 18px ui-monospace,monospace";
+    ctx.font = "700 20px ui-monospace,monospace";
     ctx.fillStyle = primary;
-    ctx.fillText(String(remaining).padStart(2,"0"), width - 4, 20);
-    ctx.textAlign = "left";
+    ctx.fillText(String(remaining).padStart(2, "0"), width - 24, 28);
 
     if (finished) {
       ctx.textAlign = "center";
-      ctx.font = "700 28px system-ui,sans-serif";
+      ctx.font = "700 30px system-ui,sans-serif";
       ctx.fillStyle = primary;
-      ctx.fillText("TIME UP", width / 2, height / 2 - 12);
-      ctx.font = "14px system-ui,sans-serif";
+      ctx.fillText("TIME UP", width / 2, height / 2 - 15);
+      ctx.font = "600 14px system-ui,sans-serif";
       ctx.fillStyle = muted;
-      ctx.fillText("リスタートしてもう一度プレイ", width / 2, height / 2 + 24);
-      ctx.textAlign = "left";
-      canvas.setAttribute("aria-label","終了しました。リスタートしてください。");
+      ctx.fillText("SPACE キーでもう一度", width / 2, height / 2 + 28);
+      canvas.setAttribute("aria-label", "終了しました。Spaceキーでもう一度プレイできます。");
       return;
     }
 
-    ctx.font = "600 29px system-ui,sans-serif";
-    ctx.fillStyle = primary;
-    ctx.fillText(prompts[index]?.[0] || "", 4, height * .39);
-
+    const japanese = prompts[index]?.[0] || "";
     const roman = target();
-    ctx.font = "17px ui-monospace,SFMono-Regular,monospace";
-    const completed = roman.slice(0,typed.length);
+    ctx.textAlign = "center";
+    ctx.font = "600 28px system-ui,sans-serif";
+    ctx.fillStyle = primary;
+    ctx.fillText(japanese, width / 2, height * 0.39, width - 40);
+
+    ctx.font = "600 18px ui-monospace,SFMono-Regular,monospace";
+    const completed = roman.slice(0, typed.length);
     const rest = roman.slice(typed.length);
     const completedWidth = ctx.measureText(completed).width;
+    const restWidth = ctx.measureText(rest).width;
+    const totalWidth = completedWidth + restWidth;
+    const startX = (width - totalWidth) / 2;
+    ctx.textAlign = "left";
     ctx.fillStyle = accent;
-    ctx.fillText(completed,4,height * .57);
+    ctx.fillText(completed, startX, height * 0.57);
     ctx.fillStyle = primary;
-    ctx.fillText(rest,4 + completedWidth,height * .57);
+    ctx.fillText(rest, startX + completedWidth, height * 0.57);
 
     if (!running) {
       ctx.textAlign = "center";
       ctx.font = "600 14px system-ui,sans-serif";
       ctx.fillStyle = muted;
-      ctx.fillText("SPACE キーでスタート",width / 2,height - 28);
-      ctx.textAlign = "left";
+      ctx.fillText("SPACE キーでスタート", width / 2, height - 32);
     }
-    canvas.setAttribute("aria-label","お題: "+(prompts[index]?.[0] || "")+"。ローマ字: "+roman+"。残り"+remaining+"秒");
+
+    canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。残り" + remaining + "秒");
   }
 
   function reset() {
@@ -125,7 +136,8 @@
   }
 
   function start() {
-    if (running || finished) return;
+    if (running) return;
+    if (finished) reset();
     running = true;
     startedAt = Date.now();
     draw();
@@ -133,7 +145,7 @@
       remaining = Math.max(0, duration - Math.floor((Date.now() - startedAt) / 1000));
       if (remaining <= 0) finish();
       else draw();
-    },100);
+    }, 100);
   }
 
   function advance() {
@@ -143,19 +155,14 @@
     draw();
   }
 
-  document.addEventListener("keydown",event => {
-    if (finished || event.ctrlKey || event.metaKey || event.altKey) return;
-    const active = document.activeElement;
-    if (active && /^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-
+  document.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === "Space") {
-      if (!running) {
-        event.preventDefault();
-        start();
-      }
+      event.preventDefault();
+      if (!running) start();
       return;
     }
-    if (!running || !/^[a-z]$/i.test(event.key)) return;
+    if (finished || !running || !/^[a-z]$/i.test(event.key)) return;
     event.preventDefault();
     const key = event.key.toLowerCase();
     if (key !== target()[typed.length]) return;
@@ -164,21 +171,6 @@
     else draw();
   });
 
-  durationButtons.forEach(button => button.addEventListener("click",() => {
-    duration = Number(button.dataset.duration);
-    durationButtons.forEach(item => {
-      const active = item === button;
-      item.classList.toggle("is-active",active);
-      item.setAttribute("aria-pressed",String(active));
-    });
-    reset();
-    canvas.focus();
-  }));
-  document.getElementById("restart").addEventListener("click",() => {
-    reset();
-    canvas.focus();
-  });
-  canvas.addEventListener("click",() => canvas.focus());
-  window.addEventListener("resize",draw);
+  window.addEventListener("resize", draw);
   reset();
 })();
