@@ -11,9 +11,9 @@
 .word-canvas {
   display: block;
   width: 100%;
-  height: 280px;
+  height: 420px;
   outline: none;
 }
 @media(max-width:560px) {
-  .word-canvas { height: 250px; }
+  .word-canvas { height: 390px; }
 }
