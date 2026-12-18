@@ -33,7 +33,6 @@
   ];
   const canvas = document.getElementById("word-canvas");
   const ctx = canvas.getContext("2d");
-  const input = document.getElementById("typing-input");
   const hint = document.getElementById("hint");
   const timeEl = document.getElementById("time");
   const wpmEl = document.getElementById("wpm");
@@ -45,14 +44,14 @@
   const panel = document.querySelector(".typing-area");
   const durationButtons = [...document.querySelectorAll("[data-duration]")];
 
-  let duration = 30, remaining = duration, prompts = [], index = 0;
+  let duration = 30, remaining = duration, prompts = [], index = 0, typed = "";
   let correctChars = 0, totalChars = 0, completedWords = 0;
   let startedAt = 0, timer = null, running = false, finished = false;
 
   const makePrompts = (count=48) => Array.from({length:count},()=>bank[Math.floor(Math.random()*bank.length)]);
   const target = () => prompts[index]?.[1] || "";
   const matches = () => {
-    const value=input.value.toLowerCase();
+    const value=typed;
     let n=0;
     while(n<value.length && value[n]===target()[n]) n++;
     return n;
@@ -78,10 +77,8 @@
     ctx.font='600 27px system-ui,sans-serif';
     ctx.fillStyle=primary;
     ctx.fillText(prompts[index]?.[0]||"",2,58);
-    const typed=input.value.toLowerCase();
     const roman=target();
     ctx.font='15px ui-monospace,monospace';
-    const shown=roman.slice(0,Math.max(roman.length,typed.length));
     ctx.fillStyle=muted;
     ctx.fillText(roman,2,96);
     const typedWidth=ctx.measureText(roman.slice(0,Math.min(matches(),roman.length))).width;
@@ -102,7 +99,7 @@
   function stats() {
     const elapsed=running?Math.max(1,(Date.now()-startedAt)/60000):Math.max(1/60,(duration-remaining)/60);
     const wpm=Math.round(completedWords/elapsed);
-    const accuracy=totalChars+input.value.length?Math.round((correctChars+matches())/(totalChars+input.value.length)*100):100;
+    const accuracy=totalChars+typed.length?Math.round((correctChars+matches())/(totalChars+typed.length)*100):100;
     wpmEl.textContent=String(wpm);
     accuracyEl.replaceChildren(String(accuracy));
     const unit=document.createElement("span"); unit.className="unit"; unit.textContent="%"; accuracyEl.append(unit);
@@ -111,13 +108,13 @@
   function reset() {
     clearInterval(timer); running=false; finished=false; remaining=duration;
     prompts=makePrompts(); index=0; correctChars=0; totalChars=0; completedWords=0; startedAt=0;
-    input.disabled=false; input.value=""; timeEl.textContent=String(duration);
+    typed=""; timeEl.textContent=String(duration);
     progress.style.width="0%"; status.textContent="READY";
     hint.textContent="入力欄をクリックしてスタート";
     result.hidden=true; panel.hidden=false; stats(); draw();
   }
   function finish() {
-    clearInterval(timer); running=false; finished=true; input.disabled=true;
+    clearInterval(timer); running=false; finished=true; 
     status.textContent="FINISHED"; hint.textContent="おつかれさま！"; stats();
     document.getElementById("result-wpm").textContent=wpmEl.textContent;
     document.getElementById("result-accuracy").textContent=accuracyEl.textContent;
@@ -136,15 +133,27 @@
     },100);
   }
   function advance() {
-    totalChars+=input.value.length; correctChars+=target().length;
+    totalChars+=typed.length; correctChars+=target().length;
     completedWords++; index++;
     if(index>=prompts.length-8)prompts.push(...makePrompts(24));
-    input.value=""; draw(); stats();
+    typed=""; draw(); stats();
   }
-  input.addEventListener("input",()=>{
-    if(finished)return;
-    if(!running&&input.value.length)start();
-    if(input.value.toLowerCase()===target())advance();
+  document.addEventListener("keydown",event=>{
+    if(finished || event.ctrlKey || event.metaKey || event.altKey) return;
+    const active=document.activeElement;
+    if(active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(active.tagName) || active.closest("ui-button"))) return;
+    if(event.key==="Backspace") {
+      if(!typed.length) return;
+      event.preventDefault();
+      typed=typed.slice(0,-1);
+      draw(); stats();
+      return;
+    }
+    if(!/^[a-z]$/i.test(event.key)) return;
+    event.preventDefault();
+    if(!running) start();
+    typed+=event.key.toLowerCase();
+    if(typed===target()) advance();
     else {draw();stats();}
   });
   durationButtons.forEach(button=>button.addEventListener("click",()=>{
@@ -153,8 +162,7 @@
     reset();
   }));
   document.getElementById("restart").addEventListener("click",reset);
-  document.getElementById("play-again").addEventListener("click",()=>{reset();input.focus();});
-  panel.addEventListener("click",event=>{if(!finished&&event.target!==input)input.focus();});
+  document.getElementById("play-again").addEventListener("click",reset);
   window.addEventListener("resize",draw);
   reset();
 })();
