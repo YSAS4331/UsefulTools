@@ -71,28 +71,25 @@
     ctx.clearRect(0,0,width,height);
     ctx.textBaseline="middle";
     ctx.textAlign="left";
-    ctx.font='600 12px system-ui,sans-serif';
-    ctx.fillStyle=muted;
-    ctx.fillText("TYPE THIS IN ROMAJI",2,16);
     ctx.font='600 27px system-ui,sans-serif';
     ctx.fillStyle=primary;
-    ctx.fillText(prompts[index]?.[0]||"",2,58);
+    ctx.fillText(prompts[index]?.[0]||"",2,42);
     const roman=target();
     ctx.font='15px ui-monospace,monospace';
     ctx.fillStyle=muted;
-    ctx.fillText(roman,2,96);
+    ctx.fillText(roman,2,80);
     const typedWidth=ctx.measureText(roman.slice(0,Math.min(matches(),roman.length))).width;
     ctx.fillStyle=accent;
-    ctx.fillText(roman.slice(0,Math.min(matches(),roman.length)),2,96);
+    ctx.fillText(roman.slice(0,Math.min(matches(),roman.length)),2,80);
     if(typed.length>matches()) {
       const wrong=typed.slice(matches());
       ctx.fillStyle="#dc5555";
-      ctx.fillText(wrong,2+typedWidth,96);
+      ctx.fillText(wrong,2+typedWidth,80);
     }
     ctx.font='12px system-ui,sans-serif';
     ctx.fillStyle=muted;
     const next=prompts.slice(index+1,index+4).map(p=>p[0]).join("　 ·　 ");
-    ctx.fillText(next,2,128,width-4);
+    ctx.fillText(next,2,120,width-4);
     canvas.setAttribute("aria-label", "お題: "+(prompts[index]?.[0]||"")+"。ローマ字: "+roman);
   }
 
