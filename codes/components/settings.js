@@ -58,6 +58,13 @@ class UISettings extends HTMLElement {
         .tab:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
           outline:2px solid var(--accent); outline-offset:2px;
         }
+        :host-context(html.enhanced-focus) .tab:focus-visible,
+        :host-context(html.enhanced-focus) button:focus-visible,
+        :host-context(html.enhanced-focus) select:focus-visible,
+        :host-context(html.enhanced-focus) input:focus-visible {
+          outline-width:3px; outline-offset:3px;
+          box-shadow:0 0 0 3px var(--bg),0 0 0 6px color-mix(in srgb,var(--accent) 55%,transparent);
+        }
         .tab-panel { padding-top:0.85em; }
         .tab-panel[hidden] { display:none; }
         .setting { display:grid; gap:0.4em; padding:0.55em 0 0.8em; }
