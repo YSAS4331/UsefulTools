@@ -4,7 +4,7 @@
   <title>Typing Sprint - UsefulTools</title>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="英単語を入力してタイピング速度に挑戦するゲームです。">
+  <meta name="description" content="日本語のお題を見て、ローマ字で入力するタイピングゲームです。">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="manifest" href="/assets/manifest.json">
   <link rel="stylesheet" href="/assets/styles/loading.css">
@@ -30,7 +30,7 @@
         <div class="typing-page-heading"><a class="back-link" href="/games/"><i data-lucide="arrow-left"></i>Games</a></div>
         <header class="tool-header">
           <h1><i class="tool-icon" data-lucide="keyboard"></i><span class="tool-name">Typing Sprint</span></h1>
-          <p class="tool-lead">表示される英単語を、制限時間内にできるだけ正確に入力しよう。</p>
+          <p class="tool-lead">表示される日本語をローマ字で入力して、制限時間内にスコアを伸ばそう。</p>
         </header>
         <section id="tool" class="typing-game" aria-label="タイピングゲーム">
           <div class="game-toolbar">
@@ -48,14 +48,14 @@
             <div class="stat"><span>WORDS</span><strong id="words">0</strong></div>
           </div>
           <div class="typing-area" id="typing-area">
-            <div class="word-display" id="word-display" aria-live="off"></div>
+            <canvas id="word-canvas" class="word-canvas" aria-label="日本語のお題を表示します"></canvas>
             <p class="typing-hint" id="hint">入力欄をクリックしてスタート</p>
-            <input id="typing-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ここに入力..." aria-label="表示された英単語を入力">
+            <input id="typing-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ローマ字で入力..." aria-label="日本語のお題をローマ字で入力">
             <div class="progress-track"><div id="progress"></div></div>
           </div>
           <div class="game-footer">
             <span id="status" role="status" aria-live="polite">READY</span>
-            <span>正確さを保ちながら、リズムよく。</span>
+            <span>日本語を見て、ローマ字で入力。</span>
           </div>
           <div class="result-panel" id="result" hidden>
             <h2>結果</h2>
