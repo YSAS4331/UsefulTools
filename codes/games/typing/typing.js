@@ -5,6 +5,7 @@
   const duration = 60;
   let remaining = duration;
   let textBank = [];
+  let availableTexts = [];
   let prompts = [];
   let index = 0;
   let typed = "";
@@ -157,11 +158,22 @@
   function toRomaji(hira) {
     return toRomajiTokens(hira).map(token => token[0]).join("");
   }
+  function shuffleTexts(items) {
+    const shuffled = [...items];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+
   const makePrompts = (count = 48) =>
-    Array.from({ length: count }, () => {
-      const item = textBank[Math.floor(Math.random() * textBank.length)];
-      return { text: item.text, read: item.read, tokens: toRomajiTokens(item.read), romaji: toRomaji(item.read) };
-    });
+    availableTexts.splice(0, count).map(item => ({
+      text: item.text,
+      read: item.read,
+      tokens: toRomajiTokens(item.read),
+      romaji: toRomaji(item.read)
+    }));
   const currentTokens = () => prompts[index]?.tokens || [];
   const typingState = () => getTypingState(currentTokens(), typed);
 
@@ -293,6 +305,7 @@
     running = false;
     finished = false;
     remaining = duration;
+    availableTexts = shuffleTexts(textBank);
     prompts = makePrompts();
     index = 0;
     typed = "";
@@ -322,7 +335,13 @@
 
   function advance() {
     index++;
-    if (index >= prompts.length - 8) prompts.push(...makePrompts(24));
+    if (index >= prompts.length - 8 && availableTexts.length) {
+      prompts.push(...makePrompts(24));
+    }
+    if (index >= prompts.length) {
+      finish();
+      return;
+    }
     typed = "";
     draw();
   }
@@ -360,7 +379,13 @@
     })
     .then(data => {
       if (!Array.isArray(data.texts) || !data.texts.length) throw new Error("texts.json has no texts");
-      textBank = data.texts.filter(item => typeof item.text === "string" && typeof item.read === "string" && item.text && item.read);
+      const seenTexts = new Set();
+      textBank = data.texts.filter(item => {
+        if (typeof item.text !== "string" || typeof item.read !== "string" || !item.text || !item.read) return false;
+        if (seenTexts.has(item.text)) return false;
+        seenTexts.add(item.text);
+        return true;
+      });
       if (!textBank.length) throw new Error("texts.json has no valid entries");
       reset();
     })
