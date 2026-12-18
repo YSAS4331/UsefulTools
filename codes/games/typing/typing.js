@@ -90,7 +90,12 @@
       if (current === "ん") {
         const afterPair = digraphMap[next + (hira[i + 2] || "")] || [];
         const after = afterPair[0] || kanaMap[next]?.[0] || "";
-        tokens.push(/^[aiueoyn]/.test(after) ? ["nn", "n\u0027", "xn"] : ["n", "nn", "n\u0027", "xn"]);
+        const isWordFinal = i === hira.length - 1;
+        tokens.push(
+          isWordFinal || /^[aiueoyn]/.test(after)
+            ? ["nn", "n\\u0027", "xn"]
+            : ["n", "nn", "n\\u0027", "xn"]
+        );
         continue;
       }
 
