@@ -11,9 +11,19 @@
 .word-canvas {
   display: block;
   width: 100%;
-  height: 540px;
+  height: 330px;
   outline: none;
 }
 @media(max-width:560px) {
-  .word-canvas { height: 520px; }
+  .word-canvas { height: 310px; }
+}
+
+.keyboard-canvas {
+  display: block;
+  width: 100%;
+  height: 210px;
+  border-top: 1px solid var(--border-subtle);
+}
+@media(max-width:560px) {
+  .keyboard-canvas { height: 170px; }
 }
