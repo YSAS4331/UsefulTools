@@ -86,6 +86,15 @@
       return;
     }
 
+    if (!running) {
+      ctx.textAlign = "center";
+      ctx.font = "600 16px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText("SPACE キーでスタート", width / 2, height / 2);
+      canvas.setAttribute("aria-label", "Spaceキーでタイピングゲームを開始。制限時間60秒。");
+      return;
+    }
+
     const japanese = prompts[index]?.[0] || "";
     const roman = target();
     ctx.textAlign = "center";
@@ -105,13 +114,6 @@
     ctx.fillText(completed, startX, height * 0.57);
     ctx.fillStyle = primary;
     ctx.fillText(rest, startX + completedWidth, height * 0.57);
-
-    if (!running) {
-      ctx.textAlign = "center";
-      ctx.font = "600 14px system-ui,sans-serif";
-      ctx.fillStyle = muted;
-      ctx.fillText("SPACE キーでスタート", width / 2, height - 32);
-    }
 
     canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。残り" + remaining + "秒");
   }
