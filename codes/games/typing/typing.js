@@ -66,41 +66,37 @@
   };
 
   const unique = values => [...new Set(values)];
-  const defaultRomaji = token => token.display || token[0];
   const firstVowel = value => value.match(/[aeiou]/)?.[0] || "";
 
-  function toRomajiTokens(hira) {
-    const tokens = [];
+  function toRomajiLayers(hira) {
+    const keyboard = [];
+    const display = [];
+
     for (let i = 0; i < hira.length; i++) {
       const current = hira[i];
       const next = hira[i + 1] || "";
       const pair = current + next;
+      let options;
+      let preferred;
 
       if (current === "っ") {
         const followingPair = next + (hira[i + 2] || "");
         const following = digraphMap[followingPair] || kanaMap[next] || [];
-        const doubled = unique(["xtu","ltu","xtsu","ltsu", ...following.flatMap(value => {
+        const doubled = unique(["xtu", "ltu", "xtsu", "ltsu", ...following.flatMap(value => {
           if (!value) return [];
           if (value.startsWith("ch")) return ["t", "c"];
           return /^[bcdfghjklmnpqrstvwxyz]/.test(value) ? [value[0]] : [];
         })]);
-        tokens.push(doubled.length ? unique([...doubled.filter(value => value.length === 1), ...doubled.filter(value => value.length > 1)]) : ["っ"]);
-        continue;
-      }
-
-      if (current === "ん") {
+        options = doubled;
+        preferred = doubled.find(value => value.length === 1) || "xtu";
+      } else if (current === "ん") {
         const afterPair = digraphMap[next + (hira[i + 2] || "")] || [];
         const after = afterPair[0] || kanaMap[next]?.[0] || "";
-        const isWordFinal = i === hira.length - 1;
-        const nasalOptions = isWordFinal || /^[aiueoyn]/.test(after)
+        options = i === hira.length - 1 || /^[aiueoyn]/.test(after)
           ? ["nn", "n\\u0027", "xn"]
           : ["n", "nn", "n\\u0027", "xn"];
-        nasalOptions.display = "n";
-        tokens.push(nasalOptions);
-        continue;
-      }
-
-      if (digraphMap[pair]) {
+        preferred = "n";
+      } else if (digraphMap[pair]) {
         const base = kanaMap[current] || [];
         const small = kanaMap[next] || [];
         const splitSpellings = base.flatMap(baseValue =>
@@ -108,69 +104,67 @@
             /^(?:x|l)/.test(smallValue) ? [baseValue + smallValue] : []
           )
         );
-        tokens.push(unique([...digraphMap[pair], ...splitSpellings]));
+        options = unique([...digraphMap[pair], ...splitSpellings]);
+        preferred = digraphMap[pair][0];
         i++;
-        continue;
+      } else if (current === "ー") {
+        options = ["-"];
+        preferred = "-";
+      } else {
+        options = kanaMap[current] || [current];
+        preferred = options[0];
       }
 
-      if (current === "ー") {
-        tokens.push(["-"]);
-        continue;
-      }
-
-      tokens.push(kanaMap[current] || [current]);
+      keyboard.push(options);
+      display.push(preferred);
     }
-    return tokens;
+
+    return { keyboard, display };
   }
 
-  function getTypingState(tokens, input) {
+  function getTypingState(keyboardTokens, displayTokens, input) {
     const nextLetters = new Set();
     const memo = new Set();
     let complete = false;
     let valid = false;
     let displayRemainder = "";
 
-    function visit(tokenIndex, inputIndex, remainder) {
+    function visit(tokenIndex, inputIndex) {
       const stateKey = tokenIndex + ":" + inputIndex;
       if (memo.has(stateKey)) return;
       memo.add(stateKey);
 
-      if (tokenIndex >= tokens.length) {
-        if (inputIndex === input.length) {
-          complete = true;
-          if (!displayRemainder) displayRemainder = remainder;
-        }
+      if (tokenIndex >= keyboardTokens.length) {
+        if (inputIndex === input.length) complete = true;
         return;
       }
 
       const rest = input.slice(inputIndex);
-      for (const option of tokens[tokenIndex]) {
+      for (const option of keyboardTokens[tokenIndex]) {
         if (rest.length <= option.length && option.startsWith(rest)) {
           valid = true;
           if (rest.length < option.length) {
             nextLetters.add(option[rest.length]);
             if (!displayRemainder) {
-              const tail = tokens.slice(tokenIndex + 1).map(defaultRomaji).join("");
-              displayRemainder = option.slice(rest.length) + tail;
+              displayRemainder = option.slice(rest.length) + displayTokens.slice(tokenIndex + 1).join("");
             }
           } else {
-            const tail = tokens.slice(tokenIndex + 1).map(token => token[0]).join("");
-            visit(tokenIndex + 1, inputIndex + option.length, tail);
+            visit(tokenIndex + 1, inputIndex + option.length);
           }
         } else if (rest.startsWith(option)) {
-          const tail = tokens.slice(tokenIndex + 1).map(token => token[0]).join("");
-          visit(tokenIndex + 1, inputIndex + option.length, tail);
+          visit(tokenIndex + 1, inputIndex + option.length);
         }
       }
     }
 
-    visit(0, 0, tokens.map(defaultRomaji).join(""));
+    visit(0, 0);
+    if (!displayRemainder) {
+      const consumed = input.length;
+      displayRemainder = displayTokens.join("").slice(consumed);
+    }
     return { valid: input.length === 0 || valid, complete, nextLetters, displayRemainder };
   }
 
-  function toRomaji(hira) {
-    return toRomajiTokens(hira).map(defaultRomaji).join("");
-  }
   function shuffleTexts(items) {
     const shuffled = [...items];
     for (let i = shuffled.length - 1; i > 0; i--) {
