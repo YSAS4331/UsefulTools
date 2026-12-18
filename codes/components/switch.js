@@ -69,7 +69,16 @@ class UISwitch extends HTMLElement {
           @media(prefers-reduced-motion:reduce) {
             button,button::before { transition:none; }
           }
-        </style>
+        
+          :host-context(html.reduce-motion) *,
+          :host-context(html.reduce-motion) *::before,
+          :host-context(html.reduce-motion) *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+</style>
         <button type="button" role="switch" aria-checked="false" part="control"></button>
         <slot></slot>
       `;
