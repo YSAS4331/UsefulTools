@@ -214,3 +214,21 @@
   height:1rem;
   stroke-width:2;
 }
+
+/* Inline code in tool descriptions and documentation. */
+.tool-lead code,
+.tool-details code {
+  display:inline;
+  padding:.12em .38em;
+  border:1px solid var(--border-subtle);
+  border-radius:5px;
+  background:var(--surface-muted);
+  color:var(--text-primary);
+  font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  font-size:.9em;
+  font-weight:550;
+  line-height:inherit;
+  overflow-wrap:anywhere;
+  -webkit-box-decoration-break:clone;
+  box-decoration-break:clone;
+}
