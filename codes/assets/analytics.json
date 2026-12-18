@@ -1,74 +1,89 @@
 {
-  "generated_at": "2026-12-17T19:44:50.533938+00:00",
+  "generated_at": "2026-12-18T19:45:39.737119+00:00",
   "period": {
-    "start": "2026-12-11",
-    "end": "2026-12-17",
+    "start": "2026-12-12",
+    "end": "2026-12-18",
     "days": 7
   },
   "host": "ysas4331.pages.dev",
   "summary": {
-    "pageviews": 1538,
-    "visits": 446,
-    "sample_interval": 1.1169208424110384
+    "pageviews": 1771,
+    "visits": 480,
+    "sample_interval": 1.1027397260273972
   },
   "pages": [
     {
       "path": "/",
-      "pageviews": 320,
-      "visits": 110
-    },
-    {
-      "path": "/tools/media-player/",
-      "pageviews": 300,
-      "visits": 10
-    },
-    {
-      "path": "/tools/image-editor/",
-      "pageviews": 260,
-      "visits": 90
+      "pageviews": 524,
+      "visits": 137
     },
     {
       "path": "/tools/web-playground/",
-      "pageviews": 240,
-      "visits": 130
+      "pageviews": 345,
+      "visits": 161
+    },
+    {
+      "path": "/tools/image-editor/",
+      "pageviews": 296,
+      "visits": 115
+    },
+    {
+      "path": "/tools/media-player/",
+      "pageviews": 235,
+      "visits": 13
     },
     {
       "path": "/tools/json-formatter/",
-      "pageviews": 140,
-      "visits": 0
+      "pageviews": 155,
+      "visits": 11
     },
     {
       "path": "/tools/business-card-maker/",
-      "pageviews": 120,
-      "visits": 40
+      "pageviews": 79,
+      "visits": 17
+    },
+    {
+      "path": "/games/typing/",
+      "pageviews": 51,
+      "visits": 0
+    },
+    {
+      "path": "/sitemap/",
+      "pageviews": 37,
+      "visits": 7
     },
     {
       "path": "/tools/character-counter/",
-      "pageviews": 10,
-      "visits": 10
+      "pageviews": 12,
+      "visits": 6
     },
     {
       "path": "/tools/base-converter/",
-      "pageviews": 10,
-      "visits": 10
+      "pageviews": 12,
+      "visits": 4
     },
     {
       "path": "/privacy/",
       "pageviews": 10,
-      "visits": 10
+      "visits": 5
     },
     {
-      "path": "/sitemap/",
-      "pageviews": 10,
-      "visits": 0
+      "path": "/terms/",
+      "pageviews": 9,
+      "visits": 1
+    },
+    {
+      "path": "/games/",
+      "pageviews": 4,
+      "visits": 1
+    },
+    {
+      "path": "//",
+      "pageviews": 2,
+      "visits": 2
     }
   ],
   "daily": [
-    {
-      "date": "2026-12-11",
-      "pageviews": 1,
-      "visits": 1
-    },
     {
       "date": "2026-12-12",
       "pageviews": 73,
@@ -96,8 +111,13 @@
     },
     {
       "date": "2026-12-17",
-      "pageviews": 105,
-      "visits": 29
+      "pageviews": 126,
+      "visits": 34
+    },
+    {
+      "date": "2026-12-18",
+      "pageviews": 213,
+      "visits": 30
     }
   ]
 }
