@@ -178,11 +178,13 @@
     availableTexts.splice(0, count).map(item => ({
       text: item.text,
       read: item.read,
-      tokens: toRomajiTokens(item.read),
-      romaji: toRomaji(item.read)
+      layers: toRomajiLayers(item.read)
     }));
-  const currentTokens = () => prompts[index]?.tokens || [];
-  const typingState = () => getTypingState(currentTokens(), typed);
+  const currentLayers = () => prompts[index]?.layers || { keyboard: [], display: [] };
+  const typingState = () => {
+    const layers = currentLayers();
+    return getTypingState(layers.keyboard, layers.display, typed);
+  };
 
   function draw() {
     const dpr = window.devicePixelRatio || 1;
@@ -371,7 +373,7 @@
     event.preventDefault();
     const key = event.key.toLowerCase();
     const candidate = typed + key;
-    const state = getTypingState(currentTokens(), candidate);
+    const state = getTypingState(currentLayers().keyboard, currentLayers().display, candidate);
     if (!state.valid) return;
     typed = candidate;
     if (state.complete) advance();
