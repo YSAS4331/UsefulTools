@@ -81,7 +81,7 @@
           if (!value) return [];
           if (value.startsWith("ch")) return ["t" + value, "c" + value];
           return /^[bcdfghjklmnpqrstvwxyz]/.test(value) ? [value[0] + value] : [];
-        }));
+        })]);
         tokens.push(doubled.length ? doubled : ["っ"]);
         continue;
       }
