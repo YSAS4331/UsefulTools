@@ -121,6 +121,7 @@ class UISettings extends HTMLElement {
       <nav class="tabs" role="tablist" aria-label="設定カテゴリ">
         <button class="tab" id="appearance-tab" type="button" role="tab" aria-selected="true" aria-controls="appearance-panel">見た目</button>
         <button class="tab" id="coding-tab" type="button" role="tab" aria-selected="false" aria-controls="coding-panel">コーディング</button>
+        <button class="tab" id="accessibility-tab" type="button" role="tab" aria-selected="false" aria-controls="accessibility-panel">アクセシビリティ</button>
         <button class="tab" id="data-tab" type="button" role="tab" aria-selected="false" aria-controls="data-panel">データ管理</button>
       </nav>
       <section class="tab-panel" id="appearance-panel" role="tabpanel" aria-labelledby="appearance-tab">
@@ -183,6 +184,22 @@ class UISettings extends HTMLElement {
           </ui-collapse>
         </div>
       </section>
+      <section class="tab-panel" id="accessibility-panel" role="tabpanel" aria-labelledby="accessibility-tab" hidden>
+        <div class="accessibility-settings" style="display:grid; gap:0.65em;">
+          <ui-collapse label="表示と動き" group="accessibility">
+            <div class="setting">
+              <div class="section-heading"><strong>アニメーションを減らす</strong><ui-switch id="accessibility-reduce-motion">有効</ui-switch></div>
+              <p>画面内のアニメーションやトランジションを抑えます。OSの「視差効果を減らす」設定も尊重します。</p>
+            </div>
+          </ui-collapse>
+          <ui-collapse label="フォーカス表示" group="accessibility">
+            <div class="setting">
+              <div class="section-heading"><strong>フォーカス表示を強調</strong><ui-switch id="accessibility-enhanced-focus">有効</ui-switch></div>
+              <p>キーボードで操作している要素の輪郭を、より見つけやすく表示します。</p>
+            </div>
+          </ui-collapse>
+        </div>
+      </section>
       <section class="tab-panel" id="data-panel" role="tabpanel" aria-labelledby="data-tab" hidden>
         <div class="data-settings" style="display:grid; gap:0.65em;">
         <ui-collapse label="閲覧履歴" group="data">
@@ -240,6 +257,8 @@ class UISettings extends HTMLElement {
     this.codingIndent = this.shadowRoot.querySelector("#coding-indent");
     this.codingShowSyntaxError = this.shadowRoot.querySelector("#coding-show-syntax-error");
     this.codingTheme = this.shadowRoot.querySelector("#coding-theme");
+    this.accessibilityReduceMotion = this.shadowRoot.querySelector("#accessibility-reduce-motion");
+    this.accessibilityEnhancedFocus = this.shadowRoot.querySelector("#accessibility-enhanced-focus");
 
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
       tab.addEventListener("click", () => this.selectTab(
@@ -252,6 +271,8 @@ class UISettings extends HTMLElement {
     this.codingIndent.addEventListener("change", () => this.saveCodingSettings());
     this.codingShowSyntaxError.addEventListener("change", () => this.saveCodingSettings());
     this.codingTheme.addEventListener("change", () => this.saveCodingSettings());
+    this.accessibilityReduceMotion.addEventListener("change", () => this.saveAccessibilitySettings());
+    this.accessibilityEnhancedFocus.addEventListener("change", () => this.saveAccessibilitySettings());
     this.shadowRoot.querySelector("#clear-history").addEventListener("click", () => this.clearHistory());
     this.shadowRoot.querySelector("#clear-favorites").addEventListener("click", () => this.clearFavorites());
     this.shadowRoot.querySelector("#export-data").addEventListener("click", () => this.exportData());
@@ -274,6 +295,7 @@ class UISettings extends HTMLElement {
       const activeTabId = {
         appearance: "appearance-tab",
         coding: "coding-tab",
+        accessibility: "accessibility-tab",
         data: "data-tab"
       }[name] || "appearance-tab";
       const active = tab.id === activeTabId;
@@ -281,7 +303,7 @@ class UISettings extends HTMLElement {
       this.shadowRoot.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
     }
     if (name === "data") this.loadData();
-    if (name === "coding") this.loadTheme();
+    if (name === "coding" || name === "accessibility") this.loadTheme();
 
     const url = new URL(location.href);
     if (url.searchParams.has("settings")) {
@@ -309,6 +331,8 @@ class UISettings extends HTMLElement {
       const codingIndent = await db.store("settings").get("codingIndent");
       const codingShowSyntaxError = await db.store("settings").get("codingShowSyntaxError");
       const codingTheme = await db.store("settings").get("codingTheme");
+      const reduceMotion = await db.store("settings").get("accessibilityReduceMotion");
+      const enhancedFocus = await db.store("settings").get("accessibilityEnhancedFocus");
       const indentValue = ["2", "4", "tab"].includes(codingIndent?.value) ? codingIndent.value : "2";
       this.codingIndent.querySelectorAll('input').forEach(input => {
         input.checked = input.value === indentValue;
@@ -320,6 +344,11 @@ class UISettings extends HTMLElement {
         input.checked = input.value === (codingTheme?.value || "auto");
         input.disabled = false;
       });
+      this.accessibilityReduceMotion.checked = reduceMotion?.value === true;
+      this.accessibilityReduceMotion.disabled = false;
+      this.accessibilityEnhancedFocus.checked = enhancedFocus?.value === true;
+      this.accessibilityEnhancedFocus.disabled = false;
+      this.applyAccessibilitySettings();
       this.themeSelect.querySelectorAll('input').forEach((input) => {
         input.checked = input.value === (record?.value || "system");
         input.disabled = false;
@@ -336,6 +365,8 @@ class UISettings extends HTMLElement {
         const savedIndent = await db.store("settings").get("codingIndent");
         const savedShowSyntaxError = await db.store("settings").get("codingShowSyntaxError");
         const savedCodingTheme = await db.store("settings").get("codingTheme");
+        const savedReduceMotion = await db.store("settings").get("accessibilityReduceMotion");
+        const savedEnhancedFocus = await db.store("settings").get("accessibilityEnhancedFocus");
         const indentValue = ["2", "4", "tab"].includes(savedIndent?.value) ? savedIndent.value : "2";
         this.codingIndent.querySelectorAll('input').forEach(input => {
           input.checked = input.value === indentValue;
@@ -344,6 +375,9 @@ class UISettings extends HTMLElement {
         this.codingTheme.querySelectorAll("input").forEach(input => {
           input.checked = input.value === (savedCodingTheme?.value || "auto");
         });
+        this.accessibilityReduceMotion.checked = savedReduceMotion?.value === true;
+        this.accessibilityEnhancedFocus.checked = savedEnhancedFocus?.value === true;
+        this.applyAccessibilitySettings();
         this.themeSelect.querySelectorAll('input').forEach((input) => {
           input.checked = input.value === (saved?.value || "system");
         });
@@ -374,6 +408,28 @@ class UISettings extends HTMLElement {
       ]);
     } catch (error) {
       console.error("[settings] コーディング設定の保存に失敗しました。", error);
+    } finally {
+      controls.forEach(control => control.disabled = false);
+    }
+  }
+
+  applyAccessibilitySettings() {
+    document.documentElement.classList.toggle("reduce-motion", this.accessibilityReduceMotion?.checked === true);
+    document.documentElement.classList.toggle("enhanced-focus", this.accessibilityEnhancedFocus?.checked === true);
+  }
+
+  async saveAccessibilitySettings() {
+    const controls = [this.accessibilityReduceMotion, this.accessibilityEnhancedFocus];
+    controls.forEach(control => control.disabled = true);
+    this.applyAccessibilitySettings();
+    try {
+      const db = await this.getDB();
+      await Promise.all([
+        db.store("settings").put({ key: "accessibilityReduceMotion", value: this.accessibilityReduceMotion.checked }),
+        db.store("settings").put({ key: "accessibilityEnhancedFocus", value: this.accessibilityEnhancedFocus.checked })
+      ]);
+    } catch (error) {
+      console.error("[settings] アクセシビリティ設定の保存に失敗しました。", error);
     } finally {
       controls.forEach(control => control.disabled = false);
     }
@@ -672,7 +728,7 @@ class UISettings extends HTMLElement {
     }
 
     const requestedTab = params.get("tab");
-    const tab = ["appearance", "coding", "data"].includes(requestedTab)
+    const tab = ["appearance", "coding", "accessibility", "data"].includes(requestedTab)
       ? requestedTab
       : "appearance";
     if (this.activeTab !== tab) this.selectTab(tab);
