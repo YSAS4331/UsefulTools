@@ -3,7 +3,7 @@ class header extends HTMLElement {
     this.innerHTML = `
 <style>
 #global-header {
-  height: 60px;
+  height: var(--header-height);
   background: var(--surface);
   border-bottom: 1px solid var(--border-color);
   box-shadow: none;
