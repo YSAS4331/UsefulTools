@@ -8,7 +8,10 @@ class UIOverlay extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this.handleKeydown = this.handleKeydown.bind(this);
     this.handleBackdropClick = this.handleBackdropClick.bind(this);
+    this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
     this.previousFocus = null;
+    this.originalParent = null;
+    this.placeholder = null;
   }
 
   connectedCallback() {
@@ -111,7 +114,6 @@ class UIOverlay extends HTMLElement {
           @media (prefers-reduced-motion: reduce) {
             .backdrop, .panel { transition: none; }
           }
-        
           :host-context(html.reduce-motion) *,
           :host-context(html.reduce-motion) *::before,
           :host-context(html.reduce-motion) *::after {
@@ -120,7 +122,7 @@ class UIOverlay extends HTMLElement {
             animation-iteration-count: 1 !important;
             transition-duration: 0.01ms !important;
           }
-</style>
+        </style>
         <div class="backdrop">
           <section class="panel" role="dialog" aria-modal="true" aria-labelledby="overlay-label">
             <header class="header">
@@ -138,12 +140,15 @@ class UIOverlay extends HTMLElement {
       this.shadowRoot.querySelector(".backdrop").addEventListener("click", this.handleBackdropClick);
     }
 
+    document.addEventListener("fullscreenchange", this.handleFullscreenChange);
+    this.syncFullscreenParent();
     this.sync();
     if (this.isOpen) this.activate();
   }
 
   disconnectedCallback() {
     document.removeEventListener("keydown", this.handleKeydown);
+    document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
   }
 
   attributeChangedCallback() {
@@ -155,6 +160,30 @@ class UIOverlay extends HTMLElement {
 
   get isOpen() {
     return this.hasAttribute("open");
+  }
+
+  syncFullscreenParent() {
+    const fullscreenElement = document.fullscreenElement;
+    if (fullscreenElement && !fullscreenElement.contains(this)) {
+      if (!this.placeholder && this.parentNode) {
+        this.originalParent = this.parentNode;
+        this.placeholder = document.createComment("ui-overlay-placeholder");
+        this.parentNode.insertBefore(this.placeholder, this);
+      }
+      fullscreenElement.append(this);
+      return;
+    }
+
+    if (!fullscreenElement && this.placeholder?.parentNode) {
+      this.placeholder.parentNode.insertBefore(this, this.placeholder);
+      this.placeholder.remove();
+      this.placeholder = null;
+      this.originalParent = null;
+    }
+  }
+
+  handleFullscreenChange() {
+    this.syncFullscreenParent();
   }
 
   open() {
