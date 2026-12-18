@@ -64,6 +64,8 @@
     ctx.clearRect(0, 0, width, height);
     ctx.textBaseline = "middle";
 
+    drawKeyboard(width, height, primary, muted, accent);
+
     ctx.textAlign = "left";
     ctx.font = "600 13px system-ui,sans-serif";
     ctx.fillStyle = muted;
@@ -100,7 +102,7 @@
     ctx.textAlign = "center";
     ctx.font = "600 28px system-ui,sans-serif";
     ctx.fillStyle = primary;
-    ctx.fillText(japanese, width / 2, height * 0.39, width - 40);
+    ctx.fillText(japanese, width / 2, height * 0.30, width - 40);
 
     ctx.font = "600 18px ui-monospace,SFMono-Regular,monospace";
     const completed = roman.slice(0, typed.length);
@@ -111,11 +113,46 @@
     const startX = (width - totalWidth) / 2;
     ctx.textAlign = "left";
     ctx.fillStyle = accent;
-    ctx.fillText(completed, startX, height * 0.57);
+    ctx.fillText(completed, startX, height * 0.43);
     ctx.fillStyle = primary;
     ctx.fillText(rest, startX + completedWidth, height * 0.57);
 
     canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。残り" + remaining + "秒");
+  }
+
+
+  function drawKeyboard(width, height, primary, muted, accent) {
+    const rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+    const keyHeight = 27;
+    const gap = 5;
+    const rowGap = 6;
+    const bottom = height - 14;
+    const keyWidth = Math.min(31, (width - 48 - gap * 9) / 10);
+    const total = rows[0].length * keyWidth + (rows[0].length - 1) * gap;
+    const top = bottom - (keyHeight * 3 + rowGap * 2);
+    const nextKey = running ? target()[typed.length]?.toUpperCase() : "";
+
+    rows.forEach((row, rowIndex) => {
+      const rowWidth = row.length * keyWidth + (row.length - 1) * gap;
+      const offset = (width - rowWidth) / 2 + rowIndex * (rowIndex === 1 ? 4 : rowIndex === 2 ? 13 : 0);
+      for (let i = 0; i < row.length; i++) {
+        const key = row[i];
+        const x = offset + i * (keyWidth + gap);
+        const y = top + rowIndex * (keyHeight + rowGap);
+        const active = key === nextKey;
+        ctx.beginPath();
+        ctx.roundRect(x, y, keyWidth, keyHeight, 5);
+        ctx.fillStyle = active ? accent : "rgba(127,127,127,0.09)";
+        ctx.fill();
+        ctx.strokeStyle = active ? accent : "rgba(127,127,127,0.22)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = active ? "#fff" : muted || primary;
+        ctx.font = "600 11px ui-monospace,monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(key, x + keyWidth / 2, y + keyHeight / 2 + 0.5);
+      }
+    });
   }
 
   function reset() {
@@ -158,6 +195,13 @@
   }
 
   document.addEventListener("keydown", event => {
+    if (event.code === "Escape") {
+      if (running || finished) {
+        event.preventDefault();
+        reset();
+      }
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === "Space") {
       event.preventDefault();
