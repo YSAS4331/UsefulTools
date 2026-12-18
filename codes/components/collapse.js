@@ -133,7 +133,16 @@ class UICollapse extends HTMLElement {
               transition-duration: 0ms !important;
             }
           }
-        </style>
+        
+          :host-context(html.reduce-motion) *,
+          :host-context(html.reduce-motion) *::before,
+          :host-context(html.reduce-motion) *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+</style>
         <button class="toggle" type="button" aria-expanded="false">
           <span class="label"><slot name="label"><span class="label-fallback"></span></slot></span>
           <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"
