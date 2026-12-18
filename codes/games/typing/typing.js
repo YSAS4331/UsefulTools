@@ -73,23 +73,16 @@
     ctx.textAlign="left";
     ctx.font='600 27px system-ui,sans-serif';
     ctx.fillStyle=primary;
-    ctx.fillText(prompts[index]?.[0]||"",2,42);
+    ctx.fillText(prompts[index]?.[0]||"",2,34);
     const roman=target();
     ctx.font='15px ui-monospace,monospace';
+    const completed=roman.slice(0,typed.length);
+    const remainingText=roman.slice(typed.length);
+    const completedWidth=ctx.measureText(completed).width;
     ctx.fillStyle=muted;
-    ctx.fillText(roman,2,80);
-    const typedWidth=ctx.measureText(roman.slice(0,Math.min(matches(),roman.length))).width;
-    ctx.fillStyle=accent;
-    ctx.fillText(roman.slice(0,Math.min(matches(),roman.length)),2,80);
-    if(typed.length>matches()) {
-      const wrong=typed.slice(matches());
-      ctx.fillStyle="#dc5555";
-      ctx.fillText(wrong,2+typedWidth,80);
-    }
-    ctx.font='12px system-ui,sans-serif';
-    ctx.fillStyle=muted;
-    const next=prompts.slice(index+1,index+4).map(p=>p[0]).join("　 ·　 ");
-    ctx.fillText(next,2,120,width-4);
+    ctx.fillText(completed,2,76);
+    ctx.fillStyle=primary;
+    ctx.fillText(remainingText,2+completedWidth,76);
     canvas.setAttribute("aria-label", "お題: "+(prompts[index]?.[0]||"")+"。ローマ字: "+roman);
   }
 
@@ -107,7 +100,7 @@
     prompts=makePrompts(); index=0; correctChars=0; totalChars=0; completedWords=0; startedAt=0;
     typed=""; timeEl.textContent=String(duration);
     progress.style.width="0%"; status.textContent="READY";
-    hint.textContent="入力欄をクリックしてスタート";
+    hint.textContent="ここをクリックして入力";
     result.hidden=true; panel.hidden=false; stats(); draw();
   }
   function finish() {
@@ -136,9 +129,7 @@
     typed=""; draw(); stats();
   }
   document.addEventListener("keydown",event=>{
-    if(finished || event.ctrlKey || event.metaKey || event.altKey) return;
-    const active=document.activeElement;
-    if(active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
+    if(finished || event.ctrlKey || event.metaKey || event.altKey || document.activeElement!==panel) return;
     if(event.key==="Backspace") {
       if(!typed.length) return;
       event.preventDefault();
@@ -148,8 +139,10 @@
     }
     if(!/^[a-z]$/i.test(event.key)) return;
     event.preventDefault();
+    const key=event.key.toLowerCase();
+    if(key!==target()[typed.length]) { totalChars++; stats(); return; }
     if(!running) start();
-    typed+=event.key.toLowerCase();
+    typed+=key;
     if(typed===target()) advance();
     else {draw();stats();}
   });
@@ -160,6 +153,7 @@
   }));
   document.getElementById("restart").addEventListener("click",reset);
   document.getElementById("play-again").addEventListener("click",reset);
+  panel.addEventListener("click",()=>panel.focus());
   window.addEventListener("resize",draw);
   reset();
 })();
