@@ -175,10 +175,13 @@ class UIOverlay extends HTMLElement {
     }
 
     if (!fullscreenElement && this.placeholder?.parentNode) {
-      this.placeholder.parentNode.insertBefore(this, this.placeholder);
-      this.placeholder.remove();
+      const placeholder = this.placeholder;
+      const parent = placeholder.parentNode;
+      const nextSibling = placeholder.nextSibling;
+      placeholder.remove();
       this.placeholder = null;
       this.originalParent = null;
+      parent.insertBefore(this, nextSibling);
     }
   }
 
