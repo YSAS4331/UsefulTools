@@ -1,35 +1,19 @@
 #tool.typing-game {
-  max-height:none;
-  min-height:0;
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-3);
-  padding:var(--space-4);
+  max-height: none;
+  min-height: 0;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
 }
-.game-toolbar { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); }
-.mode-switch { display:flex; gap:2px; padding:2px; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--surface-muted); }
-.mode-button {
-  min-height:2rem;
-  padding:.3rem .7rem;
-  border:0;
-  border-radius:var(--radius-sm);
-  background:transparent;
-  color:var(--text-secondary);
-  font:inherit;
-  font-size:var(--font-size-xs);
-  font-weight:600;
-  cursor:pointer;
+.word-canvas {
+  display: block;
+  width: 100%;
+  height: 280px;
+  outline: none;
 }
-.mode-button.is-active { background:var(--surface); color:var(--text-primary); box-shadow:0 1px 2px #00000012; }
-.mode-button:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
-#restart { flex:none; }
-#restart svg { width:1rem; height:1rem; }
-.typing-area { padding:var(--space-3); border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--surface-muted); }
-.word-canvas { display:block; width:100%; height:240px; outline:none; cursor:text; }
-.word-canvas:focus-visible { outline:2px solid var(--accent-border-strong); outline-offset:3px; border-radius:var(--radius-sm); }
 @media(max-width:560px) {
-  #tool.typing-game { padding:var(--space-3); gap:var(--space-3); }
-  .mode-button { padding:0 .55rem; font-size:var(--font-size-xs); }
-  #restart span { display:none; }
-  .word-canvas { height:210px; }
+  .word-canvas { height: 250px; }
 }
