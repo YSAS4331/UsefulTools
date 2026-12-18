@@ -15,81 +15,156 @@
   let loadError = false;
 
   const kanaMap = {
-    あ:"a", い:"i", う:"u", え:"e", お:"o",
-    か:"ka", き:"ki", く:"ku", け:"ke", こ:"ko",
-    さ:"sa", し:"shi", す:"su", せ:"se", そ:"so",
-    た:"ta", ち:"chi", つ:"tsu", て:"te", と:"to",
-    な:"na", に:"ni", ぬ:"nu", ね:"ne", の:"no",
-    は:"ha", ひ:"hi", ふ:"fu", へ:"he", ほ:"ho",
-    ま:"ma", み:"mi", む:"mu", め:"me", も:"mo",
-    や:"ya", ゆ:"yu", よ:"yo",
-    ら:"ra", り:"ri", る:"ru", れ:"re", ろ:"ro",
-    わ:"wa", を:"wo", ん:"n",
-    が:"ga", ぎ:"gi", ぐ:"gu", げ:"ge", ご:"go",
-    ざ:"za", じ:"ji", ず:"zu", ぜ:"ze", ぞ:"zo",
-    だ:"da", ぢ:"ji", づ:"zu", で:"de", ど:"do",
-    ば:"ba", び:"bi", ぶ:"bu", べ:"be", ぼ:"bo",
-    ぱ:"pa", ぴ:"pi", ぷ:"pu", ぺ:"pe", ぽ:"po",
-    ぁ:"xa", ぃ:"xi", ぅ:"xu", ぇ:"xe", ぉ:"xo",
-    ゃ:"xya", ゅ:"xyu", ょ:"xyo", ゎ:"xwa",
-    ゔ:"vu"
-  };
-  const digraphMap = {
-    きゃ:"kya", きゅ:"kyu", きょ:"kyo",
-    しゃ:"sha", しゅ:"shu", しょ:"sho",
-    ちゃ:"cha", ちゅ:"chu", ちょ:"cho",
-    にゃ:"nya", にゅ:"nyu", にょ:"nyo",
-    ひゃ:"hya", ひゅ:"hyu", ひょ:"hyo",
-    みゃ:"mya", みゅ:"myu", みょ:"myo",
-    りゃ:"rya", りゅ:"ryu", りょ:"ryo",
-    ぎゃ:"gya", ぎゅ:"gyu", ぎょ:"gyo",
-    じゃ:"ja", じゅ:"ju", じょ:"jo",
-    ぢゃ:"ja", ぢゅ:"ju", ぢょ:"jo",
-    びゃ:"bya", びゅ:"byu", びょ:"byo",
-    ぴゃ:"pya", ぴゅ:"pyu", ぴょ:"pyo"
+    あ:["a"], い:["i"], う:["u"], え:["e"], お:["o"],
+    か:["ka"], き:["ki"], く:["ku"], け:["ke"], こ:["ko"],
+    さ:["sa"], し:["shi","si"], す:["su"], せ:["se"], そ:["so"],
+    た:["ta"], ち:["chi","ti"], つ:["tsu","tu"], て:["te"], と:["to"],
+    な:["na"], に:["ni"], ぬ:["nu"], ね:["ne"], の:["no"],
+    は:["ha"], ひ:["hi"], ふ:["fu","hu"], へ:["he"], ほ:["ho"],
+    ま:["ma"], み:["mi"], む:["mu"], め:["me"], も:["mo"],
+    や:["ya"], ゆ:["yu"], よ:["yo"],
+    ら:["ra"], り:["ri"], る:["ru"], れ:["re"], ろ:["ro"],
+    わ:["wa"], を:["wo","o"], ん:["n","nn"],
+    が:["ga"], ぎ:["gi"], ぐ:["gu"], げ:["ge"], ご:["go"],
+    ざ:["za"], じ:["ji","zi"], ず:["zu"], ぜ:["ze"], ぞ:["zo"],
+    だ:["da"], ぢ:["di","ji"], づ:["du","zu"], で:["de"], ど:["do"],
+    ば:["ba"], び:["bi"], ぶ:["bu"], べ:["be"], ぼ:["bo"],
+    ぱ:["pa"], ぴ:["pi"], ぷ:["pu"], ぺ:["pe"], ぽ:["po"],
+    ぁ:["xa","la"], ぃ:["xi","li"], ぅ:["xu","lu"], ぇ:["xe","le"], ぉ:["xo","lo"],
+    ゃ:["xya","lya"], ゅ:["xyu","lyu"], ょ:["xyo","lyo"], ゎ:["xwa","lwa"],
+    ゕ:["xka","lka"], ゖ:["xke","lke"], ゔ:["vu"]
   };
 
-  function toRomaji(hira) {
-    let result = "";
+  const digraphMap = {
+    きゃ:["kya"], きゅ:["kyu"], きょ:["kyo"],
+    しゃ:["sha","sya"], しゅ:["shu","syu"], しょ:["sho","syo"],
+    ちゃ:["cha","tya","cya"], ちゅ:["chu","tyu","cyu"], ちょ:["cho","tyo","cyo"],
+    にゃ:["nya"], にゅ:["nyu"], にょ:["nyo"],
+    ひゃ:["hya"], ひゅ:["hyu"], ひょ:["hyo"],
+    みゃ:["mya"], みゅ:["myu"], みょ:["myo"],
+    りゃ:["rya"], りゅ:["ryu"], りょ:["ryo"],
+    ぎゃ:["gya"], ぎゅ:["gyu"], ぎょ:["gyo"],
+    じゃ:["ja","jya","zya"], じゅ:["ju","jyu","zyu"], じょ:["jo","jyo","zyo"],
+    ぢゃ:["dya"], ぢゅ:["dyu"], ぢょ:["dyo"],
+    びゃ:["bya"], びゅ:["byu"], びょ:["byo"],
+    ぴゃ:["pya"], ぴゅ:["pyu"], ぴょ:["pyo"],
+    いぇ:["ye"], うぃ:["wi","whi"], うぇ:["we","whe"], うぉ:["who"],
+    きぇ:["kye"], ぎぇ:["gye"],
+    しぇ:["she","sye"], じぇ:["je","jye","zye"], ちぇ:["che","tye","cye"],
+    にぇ:["nye"], ひぇ:["hye"], びぇ:["bye"], ぴぇ:["pye"], みぇ:["mye"], りぇ:["rye"],
+    てぃ:["thi","texi","teli"], でぃ:["dhi","dexi","deli"],
+    とぅ:["twu","toxu","tolu"], どぅ:["dwu","doxu","dolu"],
+    つぁ:["tsa","tula"], つぃ:["tsi","tuli"], つぇ:["tse","tule"], つぉ:["tso","tulo"],
+    ふぁ:["fa","fwa"], ふぃ:["fi","fwi"], ふぇ:["fe","fwe"], ふぉ:["fo","fwo"], ふゅ:["fyu"],
+    くぁ:["kwa","qa"], くぃ:["kwi","qi"], くぇ:["kwe","qe"], くぉ:["kwo","qo"],
+    ぐぁ:["gwa"], ぐぃ:["gwi"], ぐぇ:["gwe"], ぐぉ:["gwo"],
+    すぃ:["swi","swi"], ずぃ:["zwi"],
+    ゔぁ:["va"], ゔぃ:["vi"], ゔぇ:["ve"], ゔぉ:["vo"], ゔゅ:["vyu"]
+  };
+
+  const unique = values => [...new Set(values)];
+  const firstVowel = value => value.match(/[aeiou]/)?.[0] || "";
+
+  function toRomajiTokens(hira) {
+    const tokens = [];
     for (let i = 0; i < hira.length; i++) {
       const current = hira[i];
       const next = hira[i + 1] || "";
       const pair = current + next;
 
       if (current === "っ") {
-        const following = digraphMap[next + (hira[i + 2] || "")] || kanaMap[next] || "";
-        if (following) {
-          result += following.startsWith("ch") ? "t" : following[0];
-        }
+        const followingPair = next + (hira[i + 2] || "");
+        const following = digraphMap[followingPair] || kanaMap[next] || [];
+        const doubled = unique(following.flatMap(value => {
+          if (!value) return [];
+          if (value.startsWith("ch")) return ["t" + value, "c" + value];
+          return /^[bcdfghjklmnpqrstvwxyz]/.test(value) ? [value[0] + value] : [];
+        }));
+        tokens.push(doubled.length ? doubled : ["っ"]);
         continue;
       }
+
+      if (current === "ん") {
+        const afterPair = digraphMap[next + (hira[i + 2] || "")] || [];
+        const after = afterPair[0] || kanaMap[next]?.[0] || "";
+        tokens.push(/^[aiueoy]/.test(after) ? ["nn"] : ["n","nn"]);
+        continue;
+      }
+
       if (digraphMap[pair]) {
-        result += digraphMap[pair];
+        tokens.push(digraphMap[pair]);
         i++;
         continue;
       }
-      if (current === "ん") {
-        const after = hira.slice(i + 1);
-        const nextRomaji = digraphMap[after.slice(0, 2)] || kanaMap[next] || "";
-        result += /^[aiueoy]/.test(nextRomaji) ? "nn" : "n";
-        continue;
-      }
+
       if (current === "ー") {
-        const lastVowel = result.match(/[aeiou](?!.*[aeiou])/);
-        result += lastVowel ? lastVowel[0] : "";
+        const previous = tokens.length ? tokens[tokens.length - 1][0] : "";
+        const vowel = firstVowel(previous);
+        tokens.push(vowel ? [vowel] : ["ー"]);
         continue;
       }
-      result += kanaMap[current] ?? current;
+
+      tokens.push(kanaMap[current] || [current]);
     }
-    return result;
+    return tokens;
   }
 
+  function getTypingState(tokens, input) {
+    const nextLetters = new Set();
+    const memo = new Set();
+    let complete = false;
+    let valid = false;
+    let displayRemainder = "";
+
+    function visit(tokenIndex, inputIndex, remainder) {
+      const stateKey = tokenIndex + ":" + inputIndex;
+      if (memo.has(stateKey)) return;
+      memo.add(stateKey);
+
+      if (tokenIndex >= tokens.length) {
+        if (inputIndex === input.length) {
+          complete = true;
+          if (!displayRemainder) displayRemainder = remainder;
+        }
+        return;
+      }
+
+      const rest = input.slice(inputIndex);
+      for (const option of tokens[tokenIndex]) {
+        if (rest.length <= option.length && option.startsWith(rest)) {
+          valid = true;
+          if (rest.length < option.length) {
+            nextLetters.add(option[rest.length]);
+            if (!displayRemainder) {
+              const tail = tokens.slice(tokenIndex + 1).map(token => token[0]).join("");
+              displayRemainder = option.slice(rest.length) + tail;
+            }
+          } else {
+            const tail = tokens.slice(tokenIndex + 1).map(token => token[0]).join("");
+            if (!displayRemainder) displayRemainder = tail;
+            visit(tokenIndex + 1, inputIndex + option.length, tail);
+          }
+        } else if (rest.startsWith(option)) {
+          const tail = tokens.slice(tokenIndex + 1).map(token => token[0]).join("");
+          visit(tokenIndex + 1, inputIndex + option.length, tail);
+        }
+      }
+    }
+
+    visit(0, 0, tokens.map(token => token[0]).join(""));
+    return { valid: input.length === 0 || valid, complete, nextLetters, displayRemainder };
+  }
+
+  function toRomaji(hira) {
+    return toRomajiTokens(hira).map(token => token[0]).join("");
+  }
   const makePrompts = (count = 48) =>
     Array.from({ length: count }, () => {
       const item = textBank[Math.floor(Math.random() * textBank.length)];
-      return { text: item.text, romaji: toRomaji(item.read) };
+      return { text: item.text, read: item.read, tokens: toRomajiTokens(item.read), romaji: toRomaji(item.read) };
     });
-  const target = () => prompts[index]?.romaji || "";
+  const currentTokens = () => prompts[index]?.tokens || [];
+  const typingState = () => getTypingState(currentTokens(), typed);
 
   function draw() {
     const dpr = window.devicePixelRatio || 1;
@@ -145,7 +220,8 @@
     }
 
     const japanese = prompts[index]?.text || "";
-    const roman = target();
+    const state = typingState();
+    const roman = typed + state.displayRemainder;
     ctx.textAlign = "center";
     ctx.font = "600 28px system-ui,sans-serif";
     ctx.fillStyle = primary;
@@ -187,7 +263,7 @@
     const scaledRowGap = rowGap * scale;
     const totalHeight = rows.length * keyH + (rows.length - 1) * scaledRowGap;
     const top = height - totalHeight - 14;
-    const nextKey = running ? target()[typed.length]?.toUpperCase() : "";
+    const nextKeys = running ? typingState().nextLetters : new Set();
 
     rows.forEach((row, rowIndex) => {
       const rowUnits = row.reduce((sum, key) => sum + key[1], 0);
@@ -196,7 +272,7 @@
       const y = top + rowIndex * (keyH + scaledRowGap);
       row.forEach(([label, units]) => {
         const w = units * keyW;
-        const active = label.length === 1 && label.toUpperCase() === nextKey;
+        const active = label.length === 1 && nextKeys.has(label.toLowerCase());
         ctx.beginPath();
         ctx.roundRect(x, y, w, keyH, 5 * scale);
         ctx.fillStyle = active ? accent : "rgba(127,127,127,0.09)";
@@ -269,9 +345,11 @@
     if (finished || !running || !/^[a-z]$/i.test(event.key)) return;
     event.preventDefault();
     const key = event.key.toLowerCase();
-    if (key !== target()[typed.length]) return;
-    typed += key;
-    if (typed === target()) advance();
+    const candidate = typed + key;
+    const state = getTypingState(currentTokens(), candidate);
+    if (!state.valid) return;
+    typed = candidate;
+    if (state.complete) advance();
     else draw();
   });
 
