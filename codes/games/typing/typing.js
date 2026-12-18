@@ -431,6 +431,7 @@ async function mount(context) {
     timer = null;
     running = false;
   };
+  return cleanup;
 }
 
 function unmount() {
