@@ -115,43 +115,57 @@
     ctx.fillStyle = accent;
     ctx.fillText(completed, startX, height * 0.43);
     ctx.fillStyle = primary;
-    ctx.fillText(rest, startX + completedWidth, height * 0.57);
+    ctx.fillText(rest, startX + completedWidth, height * 0.43);
 
     canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。残り" + remaining + "秒");
   }
 
 
   function drawKeyboard(width, height, primary, muted, accent) {
-    const rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
-    const keyHeight = 27;
+    const unit = 43;
     const gap = 5;
+    const keyHeight = 29;
     const rowGap = 6;
-    const bottom = height - 14;
-    const keyWidth = Math.min(31, (width - 48 - gap * 9) / 10);
-    const total = rows[0].length * keyWidth + (rows[0].length - 1) * gap;
-    const top = bottom - (keyHeight * 3 + rowGap * 2);
+    const rows = [
+      [["Esc",1],["F1",1],["F2",1],["F3",1],["F4",1],["F5",1],["F6",1],["F7",1],["F8",1],["F9",1],["F10",1],["F11",1],["F12",1],["PrtSc",1.25],["ScrLk",1.25],["Pause",1.25]],
+      [["半角",1.2],["1",1],["2",1],["3",1],["4",1],["5",1],["6",1],["7",1],["8",1],["9",1],["0",1],["-",1],["^",1],["\\",1],["Backspace",2.1]],
+      [["Tab",1.55],["Q",1],["W",1],["E",1],["R",1],["T",1],["Y",1],["U",1],["I",1],["O",1],["P",1],["@",1],["[",1],["Enter",1.8]],
+      [["Caps",1.9],["A",1],["S",1],["D",1],["F",1],["G",1],["H",1],["J",1],["K",1],["L",1],[";",1],[":",1],["]",1],["Enter",1.6]],
+      [["Shift",2.35],["Z",1],["X",1],["C",1],["V",1],["B",1],["N",1],["M",1],[",",1],[".",1],["/",1],["\\",1],["Shift",2.35]],
+      [["Ctrl",1.45],["Win",1.35],["Alt",1.35],["無変換",1.35],["Space",5.6],["変換",1.35],["かな",1.35],["Alt",1.35],["Win",1.35],["Menu",1.2],["Ctrl",1.45]]
+    ];
+    const maxUnits = Math.max(...rows.map(row => row.reduce((sum, key) => sum + key[1], 0)));
+    const naturalWidth = maxUnits * unit + (rows[0].length - 1) * gap;
+    const scale = Math.min(1, (width - 24) / naturalWidth);
+    const keyW = unit * scale;
+    const keyH = keyHeight * scale;
+    const scaledGap = gap * scale;
+    const scaledRowGap = rowGap * scale;
+    const totalHeight = rows.length * keyH + (rows.length - 1) * scaledRowGap;
+    const top = height - totalHeight - 14;
     const nextKey = running ? target()[typed.length]?.toUpperCase() : "";
 
     rows.forEach((row, rowIndex) => {
-      const rowWidth = row.length * keyWidth + (row.length - 1) * gap;
-      const offset = (width - rowWidth) / 2 + rowIndex * (rowIndex === 1 ? 4 : rowIndex === 2 ? 13 : 0);
-      for (let i = 0; i < row.length; i++) {
-        const key = row[i];
-        const x = offset + i * (keyWidth + gap);
-        const y = top + rowIndex * (keyHeight + rowGap);
-        const active = key === nextKey;
+      const rowUnits = row.reduce((sum, key) => sum + key[1], 0);
+      const rowWidth = rowUnits * keyW + (row.length - 1) * scaledGap;
+      let x = (width - rowWidth) / 2;
+      const y = top + rowIndex * (keyH + scaledRowGap);
+      row.forEach(([label, units]) => {
+        const w = units * keyW + (units - 1) * scaledGap;
+        const active = label.length === 1 && label.toUpperCase() === nextKey;
         ctx.beginPath();
-        ctx.roundRect(x, y, keyWidth, keyHeight, 5);
+        ctx.roundRect(x, y, w, keyH, 5 * scale);
         ctx.fillStyle = active ? accent : "rgba(127,127,127,0.09)";
         ctx.fill();
-        ctx.strokeStyle = active ? accent : "rgba(127,127,127,0.22)";
+        ctx.strokeStyle = active ? accent : "rgba(127,127,127,0.24)";
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.fillStyle = active ? "#fff" : muted || primary;
-        ctx.font = "600 11px ui-monospace,monospace";
+        ctx.font = `600 ${Math.max(6, (label.length > 5 ? 8 : label.length > 3 ? 9 : 11) * scale)}px system-ui,sans-serif`;
         ctx.textAlign = "center";
-        ctx.fillText(key, x + keyWidth / 2, y + keyHeight / 2 + 0.5);
-      }
+        ctx.fillText(label, x + w / 2, y + keyH / 2 + 0.5, w - 3);
+        x += w + scaledGap;
+      });
     });
   }
 
