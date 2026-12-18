@@ -90,7 +90,7 @@
       if (current === "ん") {
         const afterPair = digraphMap[next + (hira[i + 2] || "")] || [];
         const after = afterPair[0] || kanaMap[next]?.[0] || "";
-        tokens.push(/^[aiueoy]/.test(after) ? ["nn"] : ["n","nn"]);
+        tokens.push(/^[aiueoy]/.test(after) ? ["nn", "n\u0027"] : ["n","nn"]);
         continue;
       }
 
@@ -360,7 +360,7 @@
       if (!running) start();
       return;
     }
-    if (finished || !running || !/^[a-z-]$/i.test(event.key)) return;
+    if (finished || !running || !/^[a-z-\u0027]$/i.test(event.key)) return;
     event.preventDefault();
     const key = event.key.toLowerCase();
     const candidate = typed + key;
