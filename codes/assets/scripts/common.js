@@ -111,7 +111,7 @@ const showDialog = async (type, message, options = {}) => {
       });
     }
 
-    document.body.append(overlay);
+    (document.fullscreenElement || document.body).append(overlay);
     overlay.open();
     if (input) requestAnimationFrame(() => input.focus());
   });
