@@ -1,3 +1,7 @@
+:root {
+  --header-height:60px;
+}
+
 * {
   margin:0;
   padding:0;
@@ -15,8 +19,8 @@ html,body {
 
 #app {
   display:flex;
-  height:calc(100dvh - 60px);
-  margin-top:60px;
+  height:calc(100dvh - var(--header-height));
+  margin-top:var(--header-height);
   overflow:hidden;
 }
 
