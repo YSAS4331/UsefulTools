@@ -135,7 +135,7 @@
       [["Ctrl",1.45],["Win",1.35],["Alt",1.35],["無変換",1.35],["Space",5.6],["変換",1.35],["かな",1.35],["Alt",1.35],["Win",1.35],["Menu",1.2],["Ctrl",1.45]]
     ];
     const maxUnits = Math.max(...rows.map(row => row.reduce((sum, key) => sum + key[1], 0)));
-    const naturalWidth = maxUnits * unit + (rows[0].length - 1) * gap;
+    const naturalWidth = Math.max(...rows.map(row => row.reduce((sum, key) => sum + key[1], 0) * unit + (row.length - 1) * gap));
     const scale = Math.min(1, (width - 24) / naturalWidth);
     const keyW = unit * scale;
     const keyH = keyHeight * scale;
@@ -151,7 +151,7 @@
       let x = (width - rowWidth) / 2;
       const y = top + rowIndex * (keyH + scaledRowGap);
       row.forEach(([label, units]) => {
-        const w = units * keyW + (units - 1) * scaledGap;
+        const w = units * keyW;
         const active = label.length === 1 && label.toUpperCase() === nextKey;
         ctx.beginPath();
         ctx.roundRect(x, y, w, keyH, 5 * scale);
