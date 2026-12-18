@@ -721,8 +721,37 @@ const init = async (context = {}) => {
         gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
         svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff"
       };
-      const mime = file.mime && file.mime.startsWith("image/") ? file.mime : imageMimes[extension];
-      if (!mime) {
+      const audioMimes = {
+        mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac",
+        wav: "audio/wav", wave: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg",
+        opus: "audio/opus", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff",
+        mid: "audio/midi", midi: "audio/midi", weba: "audio/webm"
+      };
+      const imageMime = file.mime?.startsWith("image/") ? file.mime : imageMimes[extension];
+      const audioMime = file.mime?.startsWith("audio/") ? file.mime : audioMimes[extension];
+      const bytes = await fs.readFile("/" + vfsPath(name));
+      const viewer = document.createElement("div");
+      const caption = document.createElement("div");
+      caption.className = "file-image-preview-caption";
+      caption.textContent = name;
+      if (audioMime) {
+        imagePreviewUrl = URL.createObjectURL(new Blob([bytes], { type: audioMime }));
+        viewer.className = "file-audio-preview";
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.preload = "metadata";
+        audio.src = imagePreviewUrl;
+        audio.setAttribute("aria-label", name);
+        audio.addEventListener("error", () => setStatus("この音声形式をブラウザで再生できませんでした", true), { once: true });
+        viewer.append(audio, caption);
+        host.replaceChildren(viewer);
+        activeName.textContent = name;
+        statusMessage.textContent = "音声プレビュー";
+        renderTabs();
+        setStatus("音声を再生できます");
+        return;
+      }
+      if (!imageMime) {
         host.replaceChildren();
         activeName.textContent = name;
         statusMessage.textContent = "バイナリファイル";
@@ -730,17 +759,12 @@ const init = async (context = {}) => {
         setStatus("このファイル形式はエディターで表示できません");
         return;
       }
-      const bytes = await fs.readFile("/" + vfsPath(name));
-      imagePreviewUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-      const viewer = document.createElement("div");
+      imagePreviewUrl = URL.createObjectURL(new Blob([bytes], { type: imageMime }));
       viewer.className = "file-image-preview";
       const image = document.createElement("img");
       image.src = imagePreviewUrl;
       image.alt = name;
       image.addEventListener("error", () => setStatus("画像を表示できませんでした", true), { once: true });
-      const caption = document.createElement("div");
-      caption.className = "file-image-preview-caption";
-      caption.textContent = name;
       viewer.append(image, caption);
       host.replaceChildren(viewer);
       activeName.textContent = name;
@@ -822,7 +846,7 @@ const init = async (context = {}) => {
       const moduleEntries = [];
       const replacements = [];
       const nextBlobUrls = [];
-      const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", apng:"image/apng", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", bmp:"image/bmp", ico:"image/x-icon", tif:"image/tiff", tiff:"image/tiff", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", mp4:"video/mp4", pdf:"application/pdf" };
+      const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", apng:"image/apng", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", bmp:"image/bmp", ico:"image/x-icon", tif:"image/tiff", tiff:"image/tiff", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", m4a:"audio/mp4", aac:"audio/aac", wav:"audio/wav", wave:"audio/wav", ogg:"audio/ogg", oga:"audio/ogg", opus:"audio/opus", flac:"audio/flac", aif:"audio/aiff", aiff:"audio/aiff", mid:"audio/midi", midi:"audio/midi", weba:"audio/webm", mp4:"video/mp4", pdf:"application/pdf" };
       const createAssetUrl = async (raw, from, fromRoot = activeRoot) => {
         const resolved = resolveVfsUrl(raw, { root: fromRoot, from });
         if (!resolved) return null;
@@ -2009,7 +2033,7 @@ const init = async (context = {}) => {
             png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
             gif: "image/gif", webp: "image/webp", avif: "image/avif",
             ico: "image/x-icon", woff: "font/woff", woff2: "font/woff2",
-            mp3: "audio/mpeg", mp4: "video/mp4", pdf: "application/pdf"
+            mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", wave: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/opus", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff", mid: "audio/midi", midi: "audio/midi", weba: "audio/webm", mp4: "video/mp4", pdf: "application/pdf"
           };
           mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
         }
