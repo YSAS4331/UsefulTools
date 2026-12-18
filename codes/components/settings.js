@@ -268,11 +268,9 @@ class UISettings extends HTMLElement {
     this.accessibilityEnhancedFocus = this.shadowRoot.querySelector("#accessibility-enhanced-focus");
 
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
-      tab.addEventListener("click", () => this.selectTab(
-        tab.id === "data-tab" ? "data" :
-        tab.id === "accessibility-tab" ? "accessibility" :
-        tab.id === "coding-tab" ? "coding" : "appearance"
-      ));
+      tab.addEventListener("click", () => {
+        this.selectTab(tab.id.replace(/-tab$/, ""));
+      });
     });
     this.themeSelect.addEventListener("change", () => this.saveTheme());
     this.accentSelect.addEventListener("change", () => this.saveAccentColor());
@@ -300,13 +298,7 @@ class UISettings extends HTMLElement {
   selectTab(name) {
     this.activeTab = name;
     for (const tab of this.shadowRoot.querySelectorAll('[role="tab"]')) {
-      const activeTabId = {
-        appearance: "appearance-tab",
-        coding: "coding-tab",
-        accessibility: "accessibility-tab",
-        data: "data-tab"
-      }[name] || "appearance-tab";
-      const active = tab.id === activeTabId;
+      const active = tab.id === `${name}-tab`;
       tab.setAttribute("aria-selected", String(active));
       this.shadowRoot.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
     }
