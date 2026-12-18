@@ -270,6 +270,7 @@ class UISettings extends HTMLElement {
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach((tab) => {
       tab.addEventListener("click", () => this.selectTab(
         tab.id === "data-tab" ? "data" :
+        tab.id === "accessibility-tab" ? "accessibility" :
         tab.id === "coding-tab" ? "coding" : "appearance"
       ));
     });
