@@ -143,7 +143,6 @@
             }
           } else {
             const tail = tokens.slice(tokenIndex + 1).map(token => token[0]).join("");
-            if (!displayRemainder) displayRemainder = tail;
             visit(tokenIndex + 1, inputIndex + option.length, tail);
           }
         } else if (rest.startsWith(option)) {
