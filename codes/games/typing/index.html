@@ -29,8 +29,7 @@
       <article class="tool-container typing-container">
         <header class="tool-header">
           <h1><i class="tool-icon" data-lucide="keyboard"></i><span class="tool-name">Typing Sprint</span></h1>
-          <p class="tool-lead">単語・熟語・四字熟語・ことわざを、ローマ字で入力するタイピングゲームです。遊びながら言葉の読み方や意味にも触れられます。各お題の意味はローマ字の下に表示されます。</p>
-          <p class="typing-description">制限時間は60秒。表示されたお題を順番に入力していこう。読み方が気になるときは、ふりがな表示をONにできます。</p>
+          <p class="tool-lead">表示される単語やことわざをローマ字で入力する、60秒間のタイピングゲームです。</p>
         </header>
         <section id="tool" class="typing-game" aria-label="Typing Sprint">
           <div class="typing-options">
@@ -39,6 +38,18 @@
           <canvas id="word-canvas" class="word-canvas" role="application" aria-label="タイピングゲーム。Spaceキーで開始"></canvas>
           <canvas id="keyboard-canvas" class="keyboard-canvas" aria-hidden="true"></canvas>
         </section>
+
+        <footer class="tool-details">
+          <section>
+            <h2><i data-lucide="info"></i>このゲームについて</h2>
+            <p>単語・熟語・四字熟語・ことわざなど、さまざまな日本語のお題が登場します。入力したローマ字はリアルタイムで反映され、お題の意味も確認できます。</p>
+            <p>「ふりがなを表示」を有効にすると、お題の読み方を表示できます。複数のローマ字入力方式にも対応しています。</p>
+          </section>
+          <section>
+            <h2><i data-lucide="keyboard"></i>遊び方</h2>
+            <p>Spaceキーでゲームを開始し、表示されたお題をローマ字で入力してください。60秒が経過すると結果が表示されます。結果画面でもう一度Spaceキーを押すと再挑戦できます。</p>
+          </section>
+        </footer>
       </article>
     </main>
   </div>
