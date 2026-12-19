@@ -21,6 +21,11 @@ async function mount(context) {
   let finished = false;
   let loadError = false;
   let showFurigana = false;
+  let attempts = 0;
+  let mistakes = 0;
+  let correctKeystrokes = 0;
+  let completedCount = 0;
+  let elapsedSeconds = 0;
   const furiganaToggle = root.querySelector("#furigana-toggle");
   furiganaToggle?.addEventListener("change", () => {
     showFurigana = furiganaToggle.checked;
@@ -247,14 +252,49 @@ async function mount(context) {
       return;
     }
     if (finished) {
+      const accuracy = attempts ? Math.round((correctKeystrokes / attempts) * 100) : 100;
+      const minutes = Math.max(elapsedSeconds / 60, 1 / 60);
+      const wpm = Math.round(correctKeystrokes / 5 / minutes);
       ctx.textAlign = "center";
-      ctx.font = "700 30px system-ui,sans-serif";
+      ctx.font = "700 27px system-ui,sans-serif";
       ctx.fillStyle = primary;
-      ctx.fillText("TIME UP", width / 2, height / 2 - 15);
-      ctx.font = "600 14px system-ui,sans-serif";
+      ctx.fillText("RESULT", width / 2, 78);
+      ctx.font = "400 12px system-ui,sans-serif";
       ctx.fillStyle = muted;
-      ctx.fillText("SPACE キーでもう一度", width / 2, height / 2 + 28);
-      canvas.setAttribute("aria-label", "終了しました。Spaceキーでもう一度プレイできます。");
+      ctx.fillText("60秒間の記録", width / 2, 104);
+
+      const stats = [
+        { label: "入力した問題", value: String(completedCount), suffix: "問" },
+        { label: "正確率", value: String(accuracy), suffix: "%" },
+        { label: "WPM", value: String(wpm), suffix: "" },
+        { label: "入力ミス", value: String(mistakes), suffix: "回" }
+      ];
+      const cardWidth = Math.min(190, (width - 60) / 2);
+      const cardHeight = 66;
+      const gapX = 12;
+      const gapY = 10;
+      const startX = width / 2 - cardWidth - gapX / 2;
+      const startY = Math.max(130, height * 0.43 - cardHeight);
+      stats.forEach((stat, i) => {
+        const x = startX + (i % 2) * (cardWidth + gapX);
+        const y = startY + Math.floor(i / 2) * (cardHeight + gapY);
+        ctx.fillStyle = "rgba(127,127,127,0.08)";
+        ctx.beginPath();
+        ctx.roundRect(x, y, cardWidth, cardHeight, 9);
+        ctx.fill();
+        ctx.textAlign = "center";
+        ctx.font = "400 11px system-ui,sans-serif";
+        ctx.fillStyle = muted;
+        ctx.fillText(stat.label, x + cardWidth / 2, y + 18);
+        ctx.font = "700 23px ui-monospace,SFMono-Regular,monospace";
+        ctx.fillStyle = primary;
+        ctx.fillText(stat.value + stat.suffix, x + cardWidth / 2, y + 46);
+      });
+
+      ctx.font = "600 13px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText("SPACE キーでもう一度", width / 2, Math.min(height - 24, startY + cardHeight * 2 + gapY + 34));
+      canvas.setAttribute("aria-label", `リザルト。入力した問題 ${completedCount}問、正確率 ${accuracy}パーセント、WPM ${wpm}、入力ミス ${mistakes}回。Spaceキーでもう一度プレイできます。`);
       return;
     }
     if (!running) {
@@ -377,11 +417,19 @@ async function mount(context) {
     index = 0;
     typed = "";
     startedAt = 0;
+    attempts = 0;
+    mistakes = 0;
+    correctKeystrokes = 0;
+    completedCount = 0;
+    elapsedSeconds = 0;
     draw();
   }
 
   function finish() {
     clearInterval(timer);
+    if (startedAt) {
+      elapsedSeconds = Math.max(1, Math.min(duration, Math.ceil((Date.now() - startedAt) / 1000)));
+    }
     running = false;
     finished = true;
     draw();
@@ -401,6 +449,7 @@ async function mount(context) {
   }
 
   function advance() {
+    completedCount++;
     index++;
     if (index >= prompts.length - 8 && availableTexts.length) {
       prompts.push(...makePrompts(24));
@@ -430,9 +479,15 @@ async function mount(context) {
     if (finished || !running || !/^[a-z-\u0027]$/i.test(event.key)) return;
     event.preventDefault();
     const key = event.key.toLowerCase();
+    attempts++;
     const candidate = typed + key;
     const state = getTypingState(currentLayers().keyboard, currentLayers().display, candidate);
-    if (!state.valid) return;
+    if (!state.valid) {
+      mistakes++;
+      draw();
+      return;
+    }
+    correctKeystrokes++;
     typed = candidate;
     if (state.complete) advance();
     else draw();
