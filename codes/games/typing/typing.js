@@ -335,6 +335,7 @@ async function mount(context) {
     ctx.fillText(rest, startX + completedWidth, height * 0.43);
 
     const description = prompts[index]?.description || "";
+    let descriptionLineCount = 0;
     if (description) {
       ctx.textAlign = "center";
       ctx.font = "400 12px system-ui,sans-serif";
@@ -353,11 +354,23 @@ async function mount(context) {
       }
       if (line) lines.push(line);
       const visibleLines = lines.slice(0, 2);
+      descriptionLineCount = visibleLines.length;
       visibleLines.forEach((value, lineIndex) => {
         ctx.fillText(value, width / 2, height * 0.56 + lineIndex * 19, maxWidth);
       });
     }
-    canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。" + description + "。残り" + remaining + "秒");
+
+    const nextPrompt = prompts[index + 1];
+    if (nextPrompt) {
+      ctx.textAlign = "center";
+      ctx.font = "600 10px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText("NEXT", width / 2, height * 0.75);
+      ctx.font = "500 16px system-ui,sans-serif";
+      ctx.fillStyle = primary;
+      ctx.fillText(nextPrompt.text, width / 2, height * 0.83, width - 48);
+    }
+    canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。" + description + (nextPrompt ? "。次のお題: " + nextPrompt.text : "") + "。残り" + remaining + "秒");
   }
 
   function drawKeyboard(kctx, width, height, primary, muted, accent) {
