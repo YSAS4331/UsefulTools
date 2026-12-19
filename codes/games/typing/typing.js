@@ -191,6 +191,7 @@ async function mount(context) {
     availableTexts.splice(0, count).map(item => ({
       text: item.text,
       read: item.read,
+      description: item.description || "",
       layers: toRomajiLayers(item.read)
     }));
   const currentLayers = () => prompts[index]?.layers || { keyboard: [], display: [] };
@@ -292,7 +293,30 @@ async function mount(context) {
     ctx.fillText(completed, startX, height * 0.43);
     ctx.fillStyle = primary;
     ctx.fillText(rest, startX + completedWidth, height * 0.43);
-    canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。残り" + remaining + "秒");
+
+    const description = prompts[index]?.description || "";
+    if (description) {
+      ctx.font = "400 12px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      const maxWidth = width - 48;
+      const lines = [];
+      let line = "";
+      for (const character of description) {
+        const candidate = line + character;
+        if (line && ctx.measureText(candidate).width > maxWidth) {
+          lines.push(line);
+          line = character;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) lines.push(line);
+      const visibleLines = lines.slice(0, 2);
+      visibleLines.forEach((value, lineIndex) => {
+        ctx.fillText(value, width / 2, height * 0.56 + lineIndex * 19, maxWidth);
+      });
+    }
+    canvas.setAttribute("aria-label", "お題: " + japanese + "。ローマ字: " + roman + "。" + description + "。残り" + remaining + "秒");
   }
 
   function drawKeyboard(kctx, width, height, primary, muted, accent) {
