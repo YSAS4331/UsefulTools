@@ -29,9 +29,13 @@
       <article class="tool-container typing-container">
         <header class="tool-header">
           <h1><i class="tool-icon" data-lucide="keyboard"></i><span class="tool-name">Typing Sprint</span></h1>
-          <p class="tool-lead">日本語のお題を見て、ローマ字で入力するタイピングゲームです。</p>
+          <p class="tool-lead">単語・熟語・四字熟語・ことわざを、ローマ字で入力するタイピングゲームです。遊びながら言葉の読み方や表現にも触れられます。</p>
+          <p class="typing-description">制限時間は60秒。表示されたお題を順番に入力してスコアを伸ばそう。読み方が気になるときは、ふりがな表示をONにできます。</p>
         </header>
         <section id="tool" class="typing-game" aria-label="Typing Sprint">
+          <div class="typing-options">
+            <label class="furigana-option"><input id="furigana-toggle" type="checkbox">ふりがなを表示</label>
+          </div>
           <canvas id="word-canvas" class="word-canvas" role="application" aria-label="タイピングゲーム。Spaceキーで開始"></canvas>
           <canvas id="keyboard-canvas" class="keyboard-canvas" aria-hidden="true"></canvas>
         </section>
