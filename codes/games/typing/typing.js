@@ -494,7 +494,7 @@ async function mount(context) {
   }, { signal });
 
   window.addEventListener("resize", draw, { signal });
-  fetch(new URL("./texts.json", context.url), { signal })
+  fetch(new URL("./texts.json?v=20261219-2", context.url), { signal })
     .then(response => {
       if (!response.ok) throw new Error("texts.json: " + response.status);
       return response.json();
