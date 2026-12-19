@@ -1,41 +1,41 @@
 {
-  "generated_at": "2026-12-18T19:45:39.737119+00:00",
+  "generated_at": "2026-12-19T19:06:42.619514+00:00",
   "period": {
-    "start": "2026-12-12",
-    "end": "2026-12-18",
+    "start": "2026-12-13",
+    "end": "2026-12-19",
     "days": 7
   },
   "host": "ysas4331.pages.dev",
   "summary": {
-    "pageviews": 1771,
-    "visits": 480,
-    "sample_interval": 1.1027397260273972
+    "pageviews": 1754,
+    "visits": 474,
+    "sample_interval": 1.1052299936988028
   },
   "pages": [
     {
       "path": "/",
-      "pageviews": 524,
+      "pageviews": 530,
       "visits": 137
     },
     {
       "path": "/tools/web-playground/",
-      "pageviews": 345,
-      "visits": 161
+      "pageviews": 330,
+      "visits": 153
     },
     {
       "path": "/tools/image-editor/",
-      "pageviews": 296,
+      "pageviews": 297,
       "visits": 115
     },
     {
       "path": "/tools/media-player/",
-      "pageviews": 235,
-      "visits": 13
+      "pageviews": 230,
+      "visits": 10
     },
     {
       "path": "/tools/json-formatter/",
-      "pageviews": 155,
-      "visits": 11
+      "pageviews": 146,
+      "visits": 7
     },
     {
       "path": "/tools/business-card-maker/",
@@ -44,12 +44,12 @@
     },
     {
       "path": "/games/typing/",
-      "pageviews": 51,
-      "visits": 0
+      "pageviews": 66,
+      "visits": 12
     },
     {
       "path": "/sitemap/",
-      "pageviews": 37,
+      "pageviews": 34,
       "visits": 7
     },
     {
@@ -63,32 +63,32 @@
       "visits": 4
     },
     {
-      "path": "/privacy/",
-      "pageviews": 10,
-      "visits": 5
-    },
-    {
-      "path": "/terms/",
-      "pageviews": 9,
-      "visits": 1
-    },
-    {
       "path": "/games/",
-      "pageviews": 4,
-      "visits": 1
+      "pageviews": 7,
+      "visits": 2
+    },
+    {
+      "path": "/tools/typing/",
+      "pageviews": 6,
+      "visits": 2
     },
     {
       "path": "//",
       "pageviews": 2,
       "visits": 2
+    },
+    {
+      "path": "/terms/",
+      "pageviews": 2,
+      "visits": 0
+    },
+    {
+      "path": "/privacy/",
+      "pageviews": 1,
+      "visits": 0
     }
   ],
   "daily": [
-    {
-      "date": "2026-12-12",
-      "pageviews": 73,
-      "visits": 26
-    },
     {
       "date": "2026-12-13",
       "pageviews": 242,
@@ -118,6 +118,11 @@
       "date": "2026-12-18",
       "pageviews": 213,
       "visits": 30
+    },
+    {
+      "date": "2026-12-19",
+      "pageviews": 56,
+      "visits": 20
     }
   ]
 }
