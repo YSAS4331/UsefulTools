@@ -192,13 +192,52 @@ async function mount(context) {
     return shuffled;
   }
 
-  const makePrompts = (count = 48) =>
-    availableTexts.splice(0, count).map(item => ({
-      text: item.text,
-      read: item.read,
-      description: item.description || "",
-      layers: toRomajiLayers(item.read)
-    }));
+  const phases = [
+    { label: "PHASE 1", min: 2, max: 2 },
+    { label: "PHASE 2", min: 3, max: 3 },
+    { label: "PHASE 3", min: 4, max: 4 },
+    { label: "PHASE 4", min: 5, max: 6 },
+    { label: "PHASE 5", min: 7, max: Infinity }
+  ];
+
+  function getPhase(promptNumber) {
+    return phases[Math.min(Math.floor(promptNumber / 5), phases.length - 1)];
+  }
+
+  function makePrompt() {
+    if (!availableTexts.length) return null;
+
+    const phase = getPhase(prompts.length);
+    let candidates = availableTexts.filter(item => {
+      const length = [...item.text].length;
+      return length >= phase.min && length <= phase.max;
+    });
+
+    // 該当する長さが残っていない場合は、次に長い問題を優先する。
+    if (!candidates.length) {
+      candidates = availableTexts.filter(item => [...item.text].length > phase.max);
+    }
+    if (!candidates.length) candidates = availableTexts;
+
+    const selected = candidates[Math.floor(Math.random() * candidates.length)];
+    availableTexts.splice(availableTexts.indexOf(selected), 1);
+    return {
+      text: selected.text,
+      read: selected.read,
+      description: selected.description || "",
+      layers: toRomajiLayers(selected.read)
+    };
+  }
+
+  const makePrompts = (count = 1) => {
+    const result = [];
+    for (let i = 0; i < count; i++) {
+      const prompt = makePrompt();
+      if (!prompt) break;
+      result.push(prompt);
+    }
+    return result;
+  };
   const currentLayers = () => prompts[index]?.layers || { keyboard: [], display: [] };
   const typingState = () => {
     const layers = currentLayers();
@@ -229,7 +268,8 @@ async function mount(context) {
     ctx.textAlign = "left";
     ctx.font = "600 13px system-ui,sans-serif";
     ctx.fillStyle = muted;
-    ctx.fillText(loadError ? "LOAD ERROR" : finished ? "FINISHED" : running ? "TYPING" : "READY", 24, 28);
+    const currentPhase = getPhase(index);
+    ctx.fillText(loadError ? "LOAD ERROR" : finished ? "FINISHED" : running ? currentPhase.label : "READY", 24, 28);
 
     ctx.textAlign = "left";
     ctx.font = "700 25px system-ui,sans-serif";
@@ -426,7 +466,8 @@ async function mount(context) {
     finished = false;
     remaining = duration;
     availableTexts = shuffleTexts(textBank);
-    prompts = makePrompts();
+    prompts = [];
+    prompts.push(...makePrompts(2));
     index = 0;
     typed = "";
     startedAt = 0;
@@ -464,8 +505,8 @@ async function mount(context) {
   function advance() {
     completedCount++;
     index++;
-    if (index >= prompts.length - 8 && availableTexts.length) {
-      prompts.push(...makePrompts(24));
+    if (index >= prompts.length - 1 && availableTexts.length) {
+      prompts.push(...makePrompts(1));
     }
     if (index >= prompts.length) {
       finish();
