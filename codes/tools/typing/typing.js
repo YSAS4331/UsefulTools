@@ -26,6 +26,9 @@ async function mount(context) {
   let correctKeystrokes = 0;
   let completedCount = 0;
   let elapsedSeconds = 0;
+  let reviewWords = [];
+  let reviewMode = false;
+  let reviewIndex = 0;
   const furiganaToggle = root.querySelector("#furigana-toggle");
   furiganaToggle?.addEventListener("change", () => {
     showFurigana = furiganaToggle.checked;
@@ -274,7 +277,7 @@ async function mount(context) {
     ctx.textAlign = "left";
     ctx.font = "700 25px system-ui,sans-serif";
     ctx.fillStyle = primary;
-    ctx.fillText("Typing Sprint", 24, 70);
+    ctx.fillText("タイピング練習", 24, 70);
     ctx.font = "400 12px system-ui,sans-serif";
     ctx.fillStyle = muted;
     ctx.fillText("日本語のお題をローマ字で入力しよう", 24, 96);
@@ -289,6 +292,40 @@ async function mount(context) {
       ctx.font = "600 14px system-ui,sans-serif";
       ctx.fillStyle = muted;
       ctx.fillText("texts.json を読み込めませんでした", width / 2, height / 2);
+      return;
+    }
+    if (reviewMode) {
+      const item = reviewWords[reviewIndex];
+      ctx.textAlign = "center";
+      ctx.font = "600 12px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText("WORD REVIEW", width / 2, 68);
+      ctx.font = "700 30px system-ui,sans-serif";
+      ctx.fillStyle = primary;
+      ctx.fillText(item?.text || "復習する単語はありません", width / 2, 126, width - 40);
+      if (item) {
+        ctx.font = "500 15px system-ui,sans-serif";
+        ctx.fillStyle = muted;
+        ctx.fillText(item.read || "", width / 2, 166, width - 40);
+        ctx.font = "400 13px system-ui,sans-serif";
+        ctx.fillStyle = primary;
+        const description = item.description || "意味の説明はありません。";
+        const words = [];
+        let line = "";
+        for (const character of description) {
+          if (line && ctx.measureText(line + character).width > width - 56) {
+            words.push(line);
+            line = character;
+          } else line += character;
+        }
+        if (line) words.push(line);
+        words.slice(0, 3).forEach((value, i) => ctx.fillText(value, width / 2, 205 + i * 21, width - 56));
+      }
+      ctx.font = "500 12px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText(`${reviewIndex + 1} / ${reviewWords.length}`, width / 2, height - 48);
+      ctx.fillText("← → で移動　R / Esc で戻る", width / 2, height - 24);
+      canvas.setAttribute("aria-label", item ? `復習 ${reviewIndex + 1}件目。お題 ${item.text}。読み ${item.read}。意味 ${item.description}。` : "復習する単語はありません");
       return;
     }
     if (finished) {
@@ -333,8 +370,9 @@ async function mount(context) {
 
       ctx.font = "600 13px system-ui,sans-serif";
       ctx.fillStyle = muted;
-      ctx.fillText("SPACE キーでもう一度", width / 2, Math.min(height - 24, startY + cardHeight * 2 + gapY + 34));
-      canvas.setAttribute("aria-label", `リザルト。入力した問題 ${completedCount}問、正確率 ${accuracy}パーセント、WPM ${wpm}、入力ミス ${mistakes}回。Spaceキーでもう一度プレイできます。`);
+      ctx.fillText("R キーで出題された単語を復習", width / 2, Math.min(height - 42, startY + cardHeight * 2 + gapY + 30));
+      ctx.fillText("SPACE キーでもう一度", width / 2, Math.min(height - 20, startY + cardHeight * 2 + gapY + 50));
+      canvas.setAttribute("aria-label", `リザルト。入力した問題 ${completedCount}問、正確率 ${accuracy}パーセント、WPM ${wpm}、入力ミス ${mistakes}回。Rキーで出題された単語を復習、Spaceキーでもう一度プレイできます。`);
       return;
     }
     if (!running) {
@@ -476,7 +514,18 @@ async function mount(context) {
     correctKeystrokes = 0;
     completedCount = 0;
     elapsedSeconds = 0;
+    reviewWords = [];
+    reviewMode = false;
+    reviewIndex = 0;
     draw();
+  }
+
+  function rememberVisiblePrompts() {
+    for (const item of [prompts[index], prompts[index + 1]]) {
+      if (item && !reviewWords.some(word => word.text === item.text)) {
+        reviewWords.push({ text: item.text, read: item.read, description: item.description });
+      }
+    }
   }
 
   function finish() {
@@ -494,6 +543,7 @@ async function mount(context) {
     if (finished) reset();
     running = true;
     startedAt = Date.now();
+    rememberVisiblePrompts();
     draw();
     timer = setInterval(() => {
       remaining = Math.max(0, duration - Math.floor((Date.now() - startedAt) / 1000));
@@ -513,10 +563,32 @@ async function mount(context) {
       return;
     }
     typed = "";
+    rememberVisiblePrompts();
     draw();
   }
 
   document.addEventListener("keydown", event => {
+    if (reviewMode) {
+      if (event.code === "Escape" || event.key.toLowerCase() === "r") {
+        event.preventDefault();
+        reviewMode = false;
+        draw();
+      } else if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
+        event.preventDefault();
+        reviewIndex = (reviewIndex + (event.code === "ArrowRight" ? 1 : -1) + reviewWords.length) % reviewWords.length;
+        draw();
+      }
+      return;
+    }
+    if (finished && event.key.toLowerCase() === "r") {
+      event.preventDefault();
+      if (reviewWords.length) {
+        reviewMode = true;
+        reviewIndex = 0;
+        draw();
+      }
+      return;
+    }
     if (event.code === "Escape") {
       if (running || finished) {
         event.preventDefault();
