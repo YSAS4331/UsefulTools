@@ -336,10 +336,10 @@ async function mount(context) {
       ctx.textAlign = "center";
       ctx.font = "700 27px system-ui,sans-serif";
       ctx.fillStyle = primary;
-      ctx.fillText("RESULT", width / 2, 78);
+      ctx.fillText("RESULT", width / 2, 48);
       ctx.font = "400 12px system-ui,sans-serif";
       ctx.fillStyle = muted;
-      ctx.fillText("60秒間の記録", width / 2, 104);
+      ctx.fillText("60秒間の記録", width / 2, 72);
 
       const stats = [
         { label: "入力した問題", value: String(completedCount), suffix: "問" },
@@ -348,11 +348,11 @@ async function mount(context) {
         { label: "入力ミス", value: String(mistakes), suffix: "回" }
       ];
       const cardWidth = Math.min(190, (width - 60) / 2);
-      const cardHeight = 66;
+      const cardHeight = 56;
       const gapX = 12;
-      const gapY = 10;
+      const gapY = 8;
       const startX = width / 2 - cardWidth - gapX / 2;
-      const startY = Math.max(130, height * 0.43 - cardHeight);
+      const startY = 92;
       stats.forEach((stat, i) => {
         const x = startX + (i % 2) * (cardWidth + gapX);
         const y = startY + Math.floor(i / 2) * (cardHeight + gapY);
@@ -363,10 +363,10 @@ async function mount(context) {
         ctx.textAlign = "center";
         ctx.font = "400 11px system-ui,sans-serif";
         ctx.fillStyle = muted;
-        ctx.fillText(stat.label, x + cardWidth / 2, y + 18);
+        ctx.fillText(stat.label, x + cardWidth / 2, y + 16);
         ctx.font = "700 23px ui-monospace,SFMono-Regular,monospace";
         ctx.fillStyle = primary;
-        ctx.fillText(stat.value + stat.suffix, x + cardWidth / 2, y + 46);
+        ctx.fillText(stat.value + stat.suffix, x + cardWidth / 2, y + 40);
       });
 
       const buttonWidth = Math.min(230, width - 48);
@@ -384,7 +384,7 @@ async function mount(context) {
       ctx.fillText(reviewWords.length ? `出題単語を復習する（${reviewWords.length}）` : "復習できる単語はありません", width / 2, buttonY + buttonHeight / 2 + 0.5);
       ctx.font = "400 11px system-ui,sans-serif";
       ctx.fillStyle = muted;
-      ctx.fillText("SPACE キーでもう一度", width / 2, buttonY - 10);
+      ctx.fillText("SPACE キーでもう一度", width / 2, buttonY - 13);
       canvas.setAttribute("aria-label", `リザルト。入力した問題 ${completedCount}問、正確率 ${accuracy}パーセント、WPM ${wpm}、入力ミス ${mistakes}回。Rキーで出題された単語を復習、Spaceキーでもう一度プレイできます。`);
       return;
     }
