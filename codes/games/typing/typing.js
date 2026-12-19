@@ -296,6 +296,7 @@ async function mount(context) {
 
     const description = prompts[index]?.description || "";
     if (description) {
+      ctx.textAlign = "center";
       ctx.font = "400 12px system-ui,sans-serif";
       ctx.fillStyle = muted;
       const maxWidth = width - 48;
