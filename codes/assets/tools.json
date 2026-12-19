@@ -139,6 +139,29 @@
         "SNSカード",
         "自己紹介カード"
       ]
+    },
+    "typing-practice": {
+      "id": "8c1e6c73-5a42-4f19-9b0a-6f2c4d8e1a35",
+      "genres": [
+        "text",
+        "learning"
+      ],
+      "title": "タイピング練習",
+      "description": "日本語のお題をローマ字で入力しながら、語彙やタイピングを楽しく練習できます。",
+      "url": "/tools/typing/",
+      "icon": "keyboard",
+      "keywords": [
+        "typing practice",
+        "typing",
+        "タイピング",
+        "タイピング練習",
+        "ローマ字",
+        "日本語",
+        "語彙",
+        "ことわざ",
+        "四字熟語",
+        "入力練習"
+      ]
     }
   },
   "genres": {
@@ -161,6 +184,10 @@
     "design": {
       "label": "デザイン",
       "icon": "palette"
+    },
+    "learning": {
+      "label": "学習",
+      "icon": "book-open"
     }
   }
 }
