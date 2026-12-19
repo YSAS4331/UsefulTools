@@ -204,10 +204,10 @@ async function mount(context) {
     return phases[Math.min(Math.floor(promptNumber / 5), phases.length - 1)];
   }
 
-  function makePrompt() {
+  function makePrompt(promptNumber) {
     if (!availableTexts.length) return null;
 
-    const phase = getPhase(prompts.length);
+    const phase = getPhase(promptNumber);
     let candidates = availableTexts.filter(item => {
       const length = [...item.text].length;
       return length >= phase.min && length <= phase.max;
@@ -232,7 +232,7 @@ async function mount(context) {
   const makePrompts = (count = 1) => {
     const result = [];
     for (let i = 0; i < count; i++) {
-      const prompt = makePrompt();
+      const prompt = makePrompt(prompts.length + result.length);
       if (!prompt) break;
       result.push(prompt);
     }
