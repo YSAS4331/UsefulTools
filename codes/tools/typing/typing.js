@@ -29,6 +29,7 @@ async function mount(context) {
   let reviewWords = [];
   let reviewMode = false;
   let reviewIndex = 0;
+  let reviewButtonRect = null;
   const furiganaToggle = root.querySelector("#furigana-toggle");
   furiganaToggle?.addEventListener("change", () => {
     showFurigana = furiganaToggle.checked;
@@ -368,10 +369,22 @@ async function mount(context) {
         ctx.fillText(stat.value + stat.suffix, x + cardWidth / 2, y + 46);
       });
 
+      const buttonWidth = Math.min(230, width - 48);
+      const buttonHeight = 36;
+      const buttonX = (width - buttonWidth) / 2;
+      const buttonY = height - buttonHeight - 12;
+      reviewButtonRect = { x: buttonX, y: buttonY, width: buttonWidth, height: buttonHeight };
+      ctx.beginPath();
+      ctx.roundRect(buttonX, buttonY, buttonWidth, buttonHeight, 8);
+      ctx.fillStyle = reviewWords.length ? accent : "rgba(127,127,127,0.12)";
+      ctx.fill();
+      ctx.textAlign = "center";
       ctx.font = "600 13px system-ui,sans-serif";
+      ctx.fillStyle = reviewWords.length ? "#fff" : muted;
+      ctx.fillText(reviewWords.length ? `出題単語を復習する（${reviewWords.length}）` : "復習できる単語はありません", width / 2, buttonY + buttonHeight / 2 + 0.5);
+      ctx.font = "400 11px system-ui,sans-serif";
       ctx.fillStyle = muted;
-      ctx.fillText("R キーで出題された単語を復習", width / 2, Math.min(height - 42, startY + cardHeight * 2 + gapY + 30));
-      ctx.fillText("SPACE キーでもう一度", width / 2, Math.min(height - 20, startY + cardHeight * 2 + gapY + 50));
+      ctx.fillText("SPACE キーでもう一度", width / 2, buttonY - 10);
       canvas.setAttribute("aria-label", `リザルト。入力した問題 ${completedCount}問、正確率 ${accuracy}パーセント、WPM ${wpm}、入力ミス ${mistakes}回。Rキーで出題された単語を復習、Spaceキーでもう一度プレイできます。`);
       return;
     }
@@ -566,6 +579,30 @@ async function mount(context) {
     rememberVisiblePrompts();
     draw();
   }
+
+  canvas.addEventListener("click", event => {
+    if (!finished || reviewMode || !reviewButtonRect || !reviewWords.length) return;
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const button = reviewButtonRect;
+    if (x < button.x || x > button.x + button.width || y < button.y || y > button.y + button.height) return;
+    reviewMode = true;
+    reviewIndex = 0;
+    draw();
+  }, { signal });
+
+  canvas.addEventListener("pointermove", event => {
+    if (!finished || reviewMode || !reviewButtonRect) {
+      canvas.style.cursor = "default";
+      return;
+    }
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const button = reviewButtonRect;
+    canvas.style.cursor = x >= button.x && x <= button.x + button.width && y >= button.y && y <= button.y + button.height && reviewWords.length ? "pointer" : "default";
+  }, { signal });
 
   document.addEventListener("keydown", event => {
     if (reviewMode) {
