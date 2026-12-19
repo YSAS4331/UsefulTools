@@ -20,6 +20,12 @@ async function mount(context) {
   let running = false;
   let finished = false;
   let loadError = false;
+  let showFurigana = false;
+  const furiganaToggle = root.querySelector("#furigana-toggle");
+  furiganaToggle?.addEventListener("change", () => {
+    showFurigana = furiganaToggle.checked;
+    draw();
+  }, { signal });
 
   const kanaMap = {
     あ:["a"], い:["i"], う:["u"], え:["e"], お:["o"],
@@ -265,7 +271,14 @@ async function mount(context) {
     ctx.textAlign = "center";
     ctx.font = "600 28px system-ui,sans-serif";
     ctx.fillStyle = primary;
-    ctx.fillText(japanese, width / 2, height * 0.30, width - 40);
+    if (showFurigana) {
+      ctx.font = "500 14px system-ui,sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText(prompts[index]?.read || "", width / 2, height * 0.235, width - 40);
+    }
+    ctx.font = "600 28px system-ui,sans-serif";
+    ctx.fillStyle = primary;
+    ctx.fillText(japanese, width / 2, height * (showFurigana ? 0.32 : 0.30), width - 40);
 
     ctx.font = "600 18px ui-monospace,SFMono-Regular,monospace";
     const completed = roman.slice(0, typed.length);
