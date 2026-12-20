@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <title>UsefulTools - 日常生活に使える、便利なツール集</title>
+  
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="あとで作る">
+
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  
+    <link rel="manifest" href="/assets/manifest.json">
+  <link rel="stylesheet" href="/UsefulTools/assets/styles/loading.css">
+  <!-- Styles -->
+  <link rel="stylesheet" href="/UsefulTools/assets/styles/variable.css">
+  <link rel="stylesheet" href="/UsefulTools/assets/styles/common.css">
+
+  <!-- Scripts -->
+  <script type="module" src="/UsefulTools/assets/scripts/load.js"></script>
+  <script src="/UsefulTools/assets/scripts/router.js" type="module"></script>
+</head>
+<body>
+  <div id="app-loading" role="status" aria-live="polite" aria-label="アプリを読み込んでいます">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>アプリを読み込んでいます…</span>
+  </div>
+  <app-header></app-header>
+  <div id="app">
+    <app-sidebar></app-sidebar>
+    <main></main>
+  </div>
+</body>
+</html>

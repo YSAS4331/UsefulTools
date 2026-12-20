@@ -1,0 +1,128 @@
+{
+  "generated_at": "2026-12-19T19:06:42.619514+00:00",
+  "period": {
+    "start": "2026-12-13",
+    "end": "2026-12-19",
+    "days": 7
+  },
+  "host": "ysas4331.pages.dev",
+  "summary": {
+    "pageviews": 1754,
+    "visits": 474,
+    "sample_interval": 1.1052299936988028
+  },
+  "pages": [
+    {
+      "path": "/",
+      "pageviews": 530,
+      "visits": 137
+    },
+    {
+      "path": "/tools/web-playground/",
+      "pageviews": 330,
+      "visits": 153
+    },
+    {
+      "path": "/tools/image-editor/",
+      "pageviews": 297,
+      "visits": 115
+    },
+    {
+      "path": "/tools/media-player/",
+      "pageviews": 230,
+      "visits": 10
+    },
+    {
+      "path": "/tools/json-formatter/",
+      "pageviews": 146,
+      "visits": 7
+    },
+    {
+      "path": "/tools/business-card-maker/",
+      "pageviews": 79,
+      "visits": 17
+    },
+    {
+      "path": "/games/typing/",
+      "pageviews": 66,
+      "visits": 12
+    },
+    {
+      "path": "/sitemap/",
+      "pageviews": 34,
+      "visits": 7
+    },
+    {
+      "path": "/tools/character-counter/",
+      "pageviews": 12,
+      "visits": 6
+    },
+    {
+      "path": "/tools/base-converter/",
+      "pageviews": 12,
+      "visits": 4
+    },
+    {
+      "path": "/games/",
+      "pageviews": 7,
+      "visits": 2
+    },
+    {
+      "path": "/tools/typing/",
+      "pageviews": 6,
+      "visits": 2
+    },
+    {
+      "path": "//",
+      "pageviews": 2,
+      "visits": 2
+    },
+    {
+      "path": "/terms/",
+      "pageviews": 2,
+      "visits": 0
+    },
+    {
+      "path": "/privacy/",
+      "pageviews": 1,
+      "visits": 0
+    }
+  ],
+  "daily": [
+    {
+      "date": "2026-12-13",
+      "pageviews": 242,
+      "visits": 112
+    },
+    {
+      "date": "2026-12-14",
+      "pageviews": 168,
+      "visits": 82
+    },
+    {
+      "date": "2026-12-15",
+      "pageviews": 223,
+      "visits": 101
+    },
+    {
+      "date": "2026-12-16",
+      "pageviews": 726,
+      "visits": 95
+    },
+    {
+      "date": "2026-12-17",
+      "pageviews": 126,
+      "visits": 34
+    },
+    {
+      "date": "2026-12-18",
+      "pageviews": 213,
+      "visits": 30
+    },
+    {
+      "date": "2026-12-19",
+      "pageviews": 56,
+      "visits": 20
+    }
+  ]
+}

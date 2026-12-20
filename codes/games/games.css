@@ -1,0 +1,39 @@
+/* Keep the same compact rhythm as the regular tools pages. */
+.games-container { gap:var(--space-4); }
+#tool.games-list {
+  min-height:0;
+  max-height:none;
+  padding:var(--space-2) var(--space-4);
+}
+.games-list { display:flex; flex-direction:column; }
+.game-entry {
+  display:flex;
+  align-items:center;
+  gap:var(--space-3);
+  min-width:0;
+  padding:var(--space-3) var(--space-2);
+  border-bottom:1px solid var(--border-subtle);
+  color:var(--text-primary);
+  text-decoration:none;
+}
+.game-entry:last-child { border-bottom:0; }
+.game-entry > svg:first-child {
+  flex:0 0 1.4rem;
+  width:1.4rem;
+  height:1.4rem;
+  color:var(--accent);
+}
+.game-entry-content { display:flex; flex:1; flex-direction:column; gap:3px; min-width:0; }
+.game-entry-content strong { font-size:var(--font-size-md); font-weight:650; }
+.game-entry-content small { color:var(--text-secondary); font-size:var(--font-size-sm); line-height:1.45; }
+.game-entry-arrow { flex:0 0 1rem; width:1rem; height:1rem; color:var(--text-tertiary); }
+.game-entry:hover { background:var(--surface-muted); text-decoration:none; }
+.game-entry:hover .game-entry-arrow { color:var(--accent); }
+.typing-page-heading { display:flex; align-items:center; margin-bottom:calc(var(--space-2) * -1); }
+.back-link { display:inline-flex; align-items:center; gap:6px; color:var(--text-secondary); font-size:var(--font-size-sm); text-decoration:none; }
+.back-link:hover { color:var(--accent); text-decoration:none; }
+.back-link svg { width:1rem; height:1rem; }
+@media(max-width:600px) {
+  #tool.games-list { padding:var(--space-1) var(--space-2); }
+}
+@media(prefers-reduced-motion:reduce) { .game-entry { transition:none; } }
