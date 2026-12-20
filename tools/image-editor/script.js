@@ -1,1 +1,1794 @@
-const $=(t,e=document)=>e.querySelector(t),mount=async t=>{const e=t?.root||document,i=9===e.nodeType?e:e.ownerDocument,n=t?.mode||"normal",r=e.matches?.("#tool.image-editor")?e:$("#tool.image-editor",e);if(!r)return;const a=window.spaRouter?.commonStorage,o=a?.get("createIcons"),s=a?.get("lucideIcons");o?.({icons:s,root:r});const l=$("#editor-canvas",r),d=l.getContext("2d"),c=t=>$("#"+t,r),h=c("editor-status"),g=t.signal||(new AbortController).signal;let p=l.width,u=l.height;const f=c("editor-body").querySelector(".canvas-stage"),y=c("editor-body").querySelector(".canvas-board"),m=c("zoom-reset");let x=1;const b=()=>{const t=getComputedStyle(f),e=Math.max(120,f.clientWidth-parseFloat(t.paddingLeft)-parseFloat(t.paddingRight)),i=Math.min(1e3,e);y.style.width=i*x+"px",y.style.justifySelf=x>1?"start":"center",y.style.alignSelf=x>1?"start":"center",m.textContent=`${Math.round(100*x)}%`,c("zoom-out").disabled=x<=.25,c("zoom-in").disabled=x>=3},v=t=>{x=Math.max(.25,Math.min(3,Math.round(20*t)/20)),b()};c("zoom-out").addEventListener("click",()=>v(x-.1),{signal:g}),c("zoom-in").addEventListener("click",()=>v(x+.1),{signal:g}),m.addEventListener("click",()=>v(1),{signal:g}),f.addEventListener("wheel",t=>{(t.ctrlKey||t.metaKey)&&(t.preventDefault(),v(x+(t.deltaY<0?.1:-.1)))},{passive:!1,signal:g});const w=new ResizeObserver(b);w.observe(f),b();let k=!1!==(a?.get("imageEditor:settings")||{}).preserveAspectRatio;const M=c("setting-preserve-aspect-ratio");M.checked=k,M.addEventListener("change",()=>{k=M.checked,a?.set("imageEditor:settings",{preserveAspectRatio:k})},{signal:g});const E=[],S=new Map;let N="#ffffff",L=null,A=new Set,I=1,C=null,z="select",D=null,R=t?.data?.handoff??a?.get("imageEditor:handoff")??null,W=[],X=-1,Y=!1,T=null,O=null;const P=()=>E.find(t=>t.id===L)||null,B=(t,e=!1)=>{const i=(t=>t?.groupId?E.filter(e=>e.groupId===t.groupId):t?[t]:[])(t).map(t=>t.id);if(e){const t=i.every(t=>A.has(t));for(const e of i)t?A.delete(e):A.add(e)}else A=new Set(i);L=A.has(t?.id)?t.id:[...A].at(-1)??null},F=c("editor-inspector"),j={layers:c("toggle-layers"),properties:c("toggle-properties")},K={layers:c("layers-panel"),properties:c("properties-panel")},G=(t,e)=>{K[t].hidden=!e,j[t].setAttribute("aria-pressed",String(e)),j[t].title="layers"===t?e?"レイヤーパネルを非表示":"レイヤーパネルを表示":e?"プロパティパネルを非表示":"プロパティパネルを表示";const i=Object.values(K).some(t=>!t.hidden);F.hidden=!i,c("editor-body").classList.toggle("has-inspector",i)};j.layers.addEventListener("click",()=>{G("layers",K.layers.hidden)},{signal:g}),j.properties.addEventListener("click",()=>{G("properties",K.properties.hidden)},{signal:g});const H=t=>{h.textContent=t},V=()=>"layer-"+I++,J=t=>t.name||{image:"画像",text:"テキスト",rect:"長方形",ellipse:"楕円",path:"フリーハンド"}[t.type]||"レイヤー",U=()=>({version:1,width:p,height:u,background:N,layers:E.map(({image:t,...e})=>({...e}))}),q=()=>{Y||(W=W.slice(0,X+1),W.push(JSON.stringify(U())),W.length>80&&W.shift(),X=W.length-1,Z())},Z=()=>{c("editor-undo").disabled=X<=0,c("editor-redo").disabled=X>=W.length-1},_=()=>{c("canvas-width").value=p,c("canvas-height").value=u,c("canvas-dimensions").textContent=`${p} × ${u} px`,c("canvas-export-dimensions").textContent=`PNG · ${p} × ${u}`,y.style.aspectRatio=`${p} / ${u}`,b()},Q=()=>{const t=Number(c("canvas-width").value),e=Number(c("canvas-height").value);if(!Number.isInteger(t)||!Number.isInteger(e)||t<1||e<1||t>1e4||e>1e4)return H("幅と高さは1〜10000の整数で指定してください"),void _();t===p&&e===u||(p=t,u=e,l.width=p,l.height=u,_(),q(),mt(),H(`キャンバスサイズを ${p} × ${u} px に変更しました`))};c("apply-canvas-size").addEventListener("click",Q,{signal:g});for(const t of["canvas-width","canvas-height"])c(t).addEventListener("keydown",t=>{"Enter"===t.key&&Q()},{signal:g});const tt=async t=>{if(t<0||t>=W.length)return;Y=!0;const e=JSON.parse(W[t]);p=Math.max(1,Math.min(1e4,Number(e.width)||1200)),u=Math.max(1,Math.min(1e4,Number(e.height)||750)),l.width=p,l.height=u,_(),N=e.background||"#ffffff",c("background-color").value=N,E.length=0;for(const t of e.layers||[]){const e={...t};e.src&&(e.image=await et(e.src)),E.push(e)}L=E.some(t=>t.id===L)?L:null,A=new Set([...A].filter(t=>E.some(e=>e.id===t))),L&&A.add(L),I=Math.max(0,...E.flatMap(t=>[Number(String(t.id).split("-").pop())||0,Number(String(t.groupId||"").split("-").pop())||0]))+1,X=t,Y=!1,mt(),Z()},et=t=>{if(S.has(t))return S.get(t);const e=new Promise((e,i)=>{const n=new Image;n.onload=()=>e(n),n.onerror=i,n.src=t});return S.set(t,e),e},it=t=>t&&"none"!==t?t:null,nt=(t,e={})=>{const i={...e},n=Object.fromEntries((t.getAttribute("style")||"").split(";").map(t=>{const e=t.indexOf(":");return e<0?["",""]:[t.slice(0,e).trim(),t.slice(e+1).trim()]}).filter(([t])=>t));for(const e of["fill","stroke","stroke-width","opacity","font-size","font-family","font-weight","text-anchor"]){const r=t.getAttribute(e)||n[e];r&&(i[e]=r)}return i},rt=async t=>{const e=await t.text(),n=(new DOMParser).parseFromString(e,"image/svg+xml"),r=n.documentElement;if("svg"!==r.localName||n.querySelector("parsererror"))throw new Error("Invalid SVG");const a=(r.getAttribute("viewBox")||"").trim().split(/[ ,]+/).map(Number),o=4===a.length&&a.every(Number.isFinite),s=o?a[2]:parseFloat(r.getAttribute("width"))||p,l=o?a[3]:parseFloat(r.getAttribute("height"))||u,c=o?a[0]:0,h=o?a[1]:0,g=Math.min(p/Math.max(1,s),u/Math.max(1,l)),f=g,y=g,m=(p-s*g)/2,x=(u-l*g)/2,b=[];let v=0;const w=async(t,e={},n=null,a={x:0,y:0})=>{const o=t.localName;if(["script","foreignObject","style","defs","title","desc","metadata","clipPath","mask","filter"].includes(o))return;const s=nt(t,e);if("g"===o){const e=[...t.children].filter(t=>!["title","desc"].includes(t.localName)),i=e.length>1?"svg-group-"+ ++v:n,r=/translate\(\s*([-+\d.eE]+)(?:[ ,]+([-+\d.eE]+))?\s*\)/.exec(t.getAttribute("transform")||""),o={x:a.x+(r&&Number(r[1])||0),y:a.y+(r&&Number(r[2])||0)};for(const t of e)await w(t,s,i,o);return}const l=s.fill||"#000000",g=/^url\(#([^)]*)\)$/.exec(l),p=g?r.querySelector(`linearGradient[id="${CSS.escape(g[1])}"]`):null,u=p?[...p.querySelectorAll("stop")].slice(0,2):[],k=2===u.length?{enabled:!0,color:u[1].getAttribute("stop-color")||"#ffffff",angle:(()=>{const t=parseFloat(p.getAttribute("x1"))||0,e=parseFloat(p.getAttribute("y1"))||0,i=parseFloat(p.getAttribute("x2"))||1,n=parseFloat(p.getAttribute("y2"))||0;return Math.round(180*Math.atan2(n-e,i-t)/Math.PI)})()}:null,M=it(g?u[0]?.getAttribute("stop-color")||"#000000":l),$=it(s.stroke),E=Math.max(0,Math.min(1,Number(s.opacity??1)||0));if("image"===o){const e=t.getAttribute("href")||t.getAttribute("xlink:href")||t.getAttributeNS("http://www.w3.org/1999/xlink","href");if(!e||!e.startsWith("data:image/"))return;const i=await et(e),r=parseFloat(t.getAttribute("x"))||0,o=parseFloat(t.getAttribute("y"))||0,s=parseFloat(t.getAttribute("width"))||i.width,l=parseFloat(t.getAttribute("height"))||i.height;return void b.push({type:"image",name:t.getAttribute("id")||"SVG画像",src:e,image:i,x:m+(r+a.x-c)*f,y:x+(o+a.y-h)*y,width:s*f,height:l*y,opacity:E,groupId:n})}if("text"===o){const e=Math.max(1,parseFloat(s["font-size"])||16),i=parseFloat(t.getAttribute("x"))||0,r=parseFloat(t.getAttribute("y"))||0,o=t.textContent||"";if(!o)return;const l=s["text-anchor"];d.save(),d.font=`${s["font-weight"]||400} ${e*y}px ${s["font-family"]||"sans-serif"}`;const g=d.measureText(o).width;return d.restore(),void b.push({type:"text",name:o.slice(0,32),text:o,x:m+(i+a.x-c)*f-("middle"===l?g/2:"end"===l?g:0),y:x+(r+a.y-h)*y-e*y*.8,size:e*y,color:M||"#17212b",weight:s["font-weight"]||400,fontFamily:s["font-family"]||"sans-serif",opacity:E,gradient:k,groupId:n})}if(!["rect","circle","ellipse","line","polygon","polyline","path"].includes(o))return;let S,N="";if("rect"===o){const e=Number(t.getAttribute("x"))||0,i=Number(t.getAttribute("y"))||0,n=Number(t.getAttribute("width"))||0,r=Number(t.getAttribute("height"))||0;if(n<=0||r<=0)return;N=`M ${e} ${i} h ${n} v ${r} h ${-n} Z`}else if("circle"===o||"ellipse"===o){const e=Number(t.getAttribute("cx"))||0,i=Number(t.getAttribute("cy"))||0,n="circle"===o?Number(t.getAttribute("r"))||0:Number(t.getAttribute("rx"))||0,r="circle"===o?n:Number(t.getAttribute("ry"))||0;if(n<=0||r<=0)return;N=`M ${e-n} ${i} a ${n} ${r} 0 1 0 ${2*n} 0 a ${n} ${r} 0 1 0 ${2*-n} 0 Z`}else if("line"===o){N=`M ${Number(t.getAttribute("x1"))||0} ${Number(t.getAttribute("y1"))||0} L ${Number(t.getAttribute("x2"))||0} ${Number(t.getAttribute("y2"))||0}`}else if("polygon"===o||"polyline"===o){const e=(t.getAttribute("points")||"").trim().split(/[ ,]+/).map(Number);if(e.length<4||e.some(t=>!Number.isFinite(t)))return;N=e.reduce((t,e,i)=>t+(i%2==0?0===i?"M ":" L ":" ")+e,"")+("polygon"===o?" Z":"")}else N=t.getAttribute("d")||"";if(N){try{S=(t=>{const e=i.createElementNS("http://www.w3.org/2000/svg","svg");e.setAttribute("width","1"),e.setAttribute("height","1"),e.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;overflow:visible";const n=t.cloneNode(!0);let r;n.removeAttribute("transform"),e.append(n),i.body.append(e);try{r=n.getBBox()}finally{e.remove()}return{x:r.x,y:r.y,width:r.width,height:r.height}})(t)}catch{if("rect"===o)S={x:Number(t.getAttribute("x"))||0,y:Number(t.getAttribute("y"))||0,width:Number(t.getAttribute("width"))||0,height:Number(t.getAttribute("height"))||0};else{if("circle"!==o&&"ellipse"!==o)return;{const e="circle"===o?Number(t.getAttribute("r"))||0:Number(t.getAttribute("rx"))||0,i="circle"===o?e:Number(t.getAttribute("ry"))||0;S={x:(Number(t.getAttribute("cx"))||0)-e,y:(Number(t.getAttribute("cy"))||0)-i,width:2*e,height:2*i}}}}S.width>=0&&S.height>=0&&(0!==S.width||0!==S.height)&&(S.width=Math.max(1,S.width),S.height=Math.max(1,S.height),b.push({type:"path",name:t.getAttribute("id")||o,path:N,pathBounds:S,x:m+(S.x+a.x-c)*f,y:x+(S.y+a.y-h)*y,width:S.width*f,height:S.height*y,color:M,gradient:k,stroke:$,strokeWidth:(parseFloat(s["stroke-width"])||1)*f,fillRule:t.getAttribute("fill-rule")||"nonzero",opacity:E,groupId:n}))}},k=nt(r);for(const t of r.children)await w(t,k);if(!b.length)throw new Error("No supported SVG elements");const M=new Map;for(const t of b)t.id=V(),t.visible=!0,t.locked=!1,t.groupId&&(M.has(t.groupId)||M.set(t.groupId,"group-"+I++),t.groupId=M.get(t.groupId)),t.name||="path"===t.type?"SVG図形":"SVGテキスト",E.push(t);A=new Set(b.map(t=>t.id)),L=b.at(-1)?.id||null,q(),mt(),H(`SVGから${b.length}個の要素を読み込みました`)},at=t=>t.bold?700:t.weight||400,ot=t=>t.italic?"italic":"normal",st=t=>Array.isArray(t.runs)&&t.runs.length?t.runs:[{text:t.text||""}],lt=(t,e)=>`${e.italic??t.italic?"italic":"normal"} ${void 0===e.bold?at(t):e.bold?700:400} ${t.size}px ${t.fontFamily||"system-ui, sans-serif"}`,dt=t=>{const e=(t=>{const e=[[]];for(const i of st(t)){const t=String(i.text??"").split("\n");t.forEach((n,r)=>{n&&e.at(-1).push({...i,text:n}),r<t.length-1&&e.push([])})}return e})(t);let i=24,n=.8*t.size,r=.2*t.size;for(const a of e){let e=0;for(const i of a){d.font=lt(t,i);const a=d.measureText(i.text||" ");e+=a.width,n=Math.max(n,a.fontBoundingBoxAscent||a.actualBoundingBoxAscent||.8*t.size),r=Math.max(r,a.fontBoundingBoxDescent||a.actualBoundingBoxDescent||.2*t.size)}i=Math.max(i,e)}const a=Math.max(1.2*t.size,n+r);return{width:i,height:Math.max(a,e.length*a),ascent:n,descent:r,lineHeight:a,lines:e}},ct=(t,e,i,n)=>{const r=st(t),a=[];let o=0;for(const t of r){const r=String(t.text??""),s=o,l=o+r.length,d=[0,Math.max(0,Math.min(r.length,e-s)),Math.max(0,Math.min(r.length,i-s)),r.length].sort((t,e)=>t-e).filter((t,e,i)=>0===e||t!==i[e-1]);for(let o=0;o<d.length-1;o++){const l=d[o],c=d[o+1];if(c<=l)continue;const h=s+l>=e&&s+c<=i,g={...t,text:r.slice(l,c)};delete g.text;const p={...g,...h?n:{},text:r.slice(l,c)},u=a.at(-1),f=u&&Object.fromEntries(Object.entries(u).filter(([t])=>"text"!==t)),y=Object.fromEntries(Object.entries(p).filter(([t])=>"text"!==t));u&&JSON.stringify(f)===JSON.stringify(y)?u.text+=p.text:a.push(p)}o=l}t.runs=a.length?a:[{text:t.text||""}]},ht=t=>{if("text"===t.type){const e=dt(t);return{x:t.x,y:t.y,width:e.width,height:e.height}}return{x:t.x,y:t.y,width:t.width,height:t.height}},gt=(t,e)=>{if(!t.gradient?.enabled)return t.color||"#16845b";const i=(Number(t.gradient.angle)||0)*Math.PI/180,n=e.width/2,r=e.height/2,a=Math.cos(i)*e.width/2,o=Math.sin(i)*e.height/2,s=d.createLinearGradient(n-a,r-o,n+a,r+o);return s.addColorStop(0,t.color||"#16845b"),s.addColorStop(1,t.gradient.color||"#ffffff"),s},pt=t=>{if(!t.visible)return;const e=ht(t);if(d.save(),d.globalAlpha=t.opacity??1,d.translate(t.x+(t.flipX?e.width:0),t.y+(t.flipY?e.height:0)),d.scale(t.flipX?-1:1,t.flipY?-1:1),"text"===t.type){const i=dt(t);d.textBaseline="alphabetic",t.backgroundEnabled&&t.backgroundColor&&(d.fillStyle=t.backgroundColor,d.fillRect(0,0,e.width,e.height)),vt?.item!==t&&i.lines.forEach((e,n)=>{let r=0;const a=i.ascent+n*i.lineHeight;for(const n of e){d.font=lt(t,n);const e=d.measureText(n.text).width,o={...t,...n};d.fillStyle=gt(o,{width:e,height:i.lineHeight}),t.stroke&&t.strokeWidth>0&&(d.strokeStyle=t.stroke,d.lineWidth=t.strokeWidth,d.strokeText(n.text,r,a)),d.fillText(n.text,r,a),r+=e}})}else if("rect"===t.type)d.fillStyle=gt(t,e),d.fillRect(0,0,e.width,e.height),t.stroke&&t.strokeWidth>0&&(d.strokeStyle=t.stroke,d.lineWidth=t.strokeWidth,d.strokeRect(0,0,e.width,e.height));else if("ellipse"===t.type)d.beginPath(),d.ellipse(e.width/2,e.height/2,e.width/2,e.height/2,0,0,2*Math.PI),d.fillStyle=gt(t,e),d.fill(),t.stroke&&t.strokeWidth>0&&(d.strokeStyle=t.stroke,d.lineWidth=t.strokeWidth,d.stroke());else if("path"===t.type&&t.path){const i=t.pathBounds||{x:0,y:0,width:e.width,height:e.height},n=e.width/Math.max(1,i.width),r=e.height/Math.max(1,i.height),a=new Path2D(t.path);if(t.color&&(d.save(),d.scale(n,r),d.translate(-i.x,-i.y),d.fillStyle=gt(t,e),d.fill(a,t.fillRule||"nonzero"),d.restore()),t.stroke){const e=new Path2D;e.addPath(a,new DOMMatrix([n,0,0,r,-i.x*n,-i.y*r])),d.strokeStyle=t.stroke,d.lineWidth=t.strokeWidth||1,d.stroke(e)}}else"image"===t.type&&t.image&&d.drawImage(t.image,0,0,e.width,e.height);d.restore(),!A.has(t.id)&&t.id!==L||t.groupId||ut(e)},ut=t=>{d.save(),d.strokeStyle="#16845b",d.lineWidth=2,d.setLineDash([7,5]),d.strokeRect(t.x,t.y,t.width,t.height),d.setLineDash([]),d.fillStyle="#fff",d.strokeStyle="#16845b",d.lineWidth=2,d.fillRect(t.x+t.width-6,t.y+t.height-6,12,12),d.strokeRect(t.x+t.width-6,t.y+t.height-6,12,12),d.restore()},ft=()=>{d.clearRect(0,0,p,u),d.fillStyle=N,d.fillRect(0,0,p,u);for(const t of E)pt(t);const t=new Set([...A].map(t=>E.find(e=>e.id===t)?.groupId).filter(Boolean));for(const e of t){const t=E.filter(t=>t.groupId===e&&t.visible);if(!t.length)continue;const i=t.map(ht),n=Math.min(...i.map(t=>t.x)),r=Math.min(...i.map(t=>t.y)),a=Math.max(...i.map(t=>t.x+t.width)),o=Math.max(...i.map(t=>t.y+t.height));ut({x:n,y:r,width:a-n,height:o-r})}if(D&&(d.save(),d.strokeStyle=getComputedStyle(r).getPropertyValue("--accent").trim()||getComputedStyle(i.documentElement).getPropertyValue("--accent").trim()||getComputedStyle(i.body).getPropertyValue("--accent").trim()||"#16845b",d.lineWidth=1,d.setLineDash([5,4]),null!==D.x&&(d.beginPath(),d.moveTo(D.x,0),d.lineTo(D.x,u),d.stroke()),null!==D.y&&(d.beginPath(),d.moveTo(0,D.y),d.lineTo(p,D.y),d.stroke()),d.restore()),"select"===C?.kind){const t=Math.min(C.startX,C.currentX),e=Math.min(C.startY,C.currentY),i=Math.abs(C.currentX-C.startX),n=Math.abs(C.currentY-C.startY);d.save(),d.fillStyle="rgba(22,132,91,.10)",d.strokeStyle="#16845b",d.lineWidth=1.5,d.setLineDash([5,4]),d.fillRect(t,e,i,n),d.strokeRect(t,e,i,n),d.restore()}},yt=()=>{const t=P(),e=[...A].map(t=>E.find(e=>e.id===t)).filter(t=>"text"===t?.type&&!t.locked),i="text"===t?.type?t:e[0]||null,n=c("property-text"),r="text"===t?.type?t.text:"";n.value!==r&&(n.value=r);const a=n.selectionStart||0,o=n.selectionEnd||0,s=a,l=i&&a<o?(()=>{let t=0;for(const e of st(i)){const i=t+String(e.text??"").length;if(s<i)return e;t=i}return{}})():{},d=l.gradient??i?.gradient,h=!!d?.enabled;if(c("delete-item").disabled=!A.size||[...A].every(t=>E.find(e=>e.id===t)?.locked),c("group-items").disabled=A.size<2||[...A].some(t=>E.find(e=>e.id===t)?.groupId),c("ungroup-items").disabled=![...A].some(t=>E.find(e=>e.id===t)?.groupId),c("background-properties").hidden=!!t,c("item-properties").hidden=!t,c("property-name").disabled=!t||t.locked,c("property-text").disabled=!t||"text"!==t.type||t.locked,c("property-bold").disabled=0===e.length,c("property-italic").disabled=0===e.length,c("property-color").disabled=!t||"image"===t.type||t.locked,c("property-background-color").disabled=!t||"text"!==t.type||t.locked||!t.backgroundEnabled,c("property-background-enabled").disabled=!t||"text"!==t.type||t.locked,c("property-stroke-color").disabled=!t||!["text","rect","ellipse","path"].includes(t.type)||t.locked,c("property-stroke-width").disabled=!t||!["text","rect","ellipse","path"].includes(t.type)||t.locked,c("property-gradient").disabled=!t||"image"===t.type||t.locked,c("property-gradient-color").disabled=!t||"image"===t.type||t.locked||!d?.enabled,c("property-gradient-angle").disabled=!t||"image"===t.type||t.locked||!(t.gradient?.enabled||h),c("property-gradient-direction").disabled=!t||"image"===t.type||t.locked||!(t.gradient?.enabled||h),c("property-size").disabled=!t||"text"!==t.type||t.locked,c("property-opacity").disabled=!t||t.locked,Yt(),!t)return;c("property-name").value=t.name||"",c("property-bold").checked=void 0===l.bold?!!i?.bold:!!l.bold,c("property-italic").checked=void 0===l.italic?!!i?.italic:!!l.italic,c("property-color").value=l.color||t.color||"#16845b",c("property-background-color").value=t.backgroundColor||"#ffffff",c("property-background-enabled").checked=!!t.backgroundEnabled,c("property-stroke-color").value=t.stroke||"#17212b",c("property-stroke-width").value=t.strokeWidth??0,c("property-stroke-width-value").textContent=`${t.strokeWidth??0} px`,c("property-gradient").checked=!!d?.enabled,c("property-gradient-color").value=d?.color||"#ffffff",c("property-gradient-angle").value=d?.angle??0,c("property-gradient-angle-value").textContent=`${d?.angle??0}°`;const g=Number(d?.angle??0);c("property-gradient-direction").value=[0,45,90,135,180,225,270,315].includes(g)?String(g):"custom",c("property-size").value=t.size||48,c("property-opacity").value=Math.round(100*(t.opacity??1))},mt=()=>{ft(),(()=>{const t=c("layer-list");if(t.replaceChildren(),c("layer-count").textContent=String(E.length),!E.length){const e=i.createElement("p");return e.className="panel-empty layer-empty",e.textContent="レイヤーはありません",void t.append(e)}[...E].reverse().forEach(e=>{const n=i.createElement("div");n.className="layer-row"+(A.has(e.id)||e.id===L?" is-selected":"");const r=i.createElement("button");r.type="button",r.className="layer-select nostyle",r.title=J(e),r.setAttribute("aria-pressed",String(A.has(e.id)||e.id===L));const a=i.createElement("span");a.className="layer-type-icon layer-type-"+e.type,a.setAttribute("aria-hidden","true"),a.textContent={image:"IMG",text:"T",rect:"▧"}[e.type]||"•";const o=i.createElement("span");o.className="layer-name",o.textContent=J(e);const s=i.createElement("span");s.className="layer-type-label",s.textContent=e.groupId?"グループ内 · "+({image:"画像",text:"テキスト",rect:"図形"}[e.type]||"レイヤー"):{image:"画像",text:"テキスト",rect:"図形"}[e.type]||"レイヤー";const l=i.createElement("span");l.className="layer-details",l.append(o,s),r.append(a,l),r.addEventListener("click",t=>{B(e,t.shiftKey),mt()},{signal:g});const d=i.createElement("button");d.type="button",d.className="layer-action layer-visibility nostyle",d.textContent=e.visible?"◉":"○",d.title=e.visible?"非表示にする":"表示する",d.setAttribute("aria-label",d.title),d.setAttribute("aria-pressed",String(!!e.visible)),d.addEventListener("click",()=>{e.visible=!e.visible,q(),mt()},{signal:g});const c=i.createElement("button");c.type="button",c.className="layer-action layer-lock nostyle",c.textContent=e.locked?"▣":"◇",c.title=e.locked?"ロック解除":"ロック",c.setAttribute("aria-label",c.title),c.setAttribute("aria-pressed",String(!!e.locked)),c.addEventListener("click",()=>{e.locked=!e.locked,q(),mt()},{signal:g}),n.addEventListener("contextmenu",t=>Nt(t,e),{signal:g}),n.append(r,d,c),t.append(n)})})(),yt()},xt=t=>{t.id=V(),t.name||=J(t),t.visible=!0,t.locked=!1,t.opacity=1,E.push(t),L=t.id,A=new Set([t.id]),q(),mt()},bt=t=>{const e=l.getBoundingClientRect();return{x:(t.clientX-e.left)*p/e.width,y:(t.clientY-e.top)*u/e.height}};let vt=null;const wt=(t=!1)=>{if(!vt)return;const{element:e,item:i,originalText:n,sync:r}=vt;if(t||r(),vt=null,t)i.text=n,i.runs=[{text:n}];else if(!i.text?.trim()){const t=E.findIndex(t=>t.id===i.id);t>=0&&E.splice(t,1),L===i.id&&(L=null)}e.remove(),t||i.text===n&&i.text?.trim()||q(),mt()};l.addEventListener("dblclick",t=>{const e=kt(bt(t));"text"===e?.type&&(t.preventDefault(),t.stopPropagation(),(t=>{if(!t||"text"!==t.type||t.locked||vt)return;L=t.id,mt();const e=$(".canvas-board",r),n=e.getBoundingClientRect(),a=l.getBoundingClientRect(),o=a.width/p,s=a.height/u,d=a.left-n.left,c=a.top-n.top,h=i.createElement("div"),f=dt(t),y=t=>String(t??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[t])),m=()=>{const e=[],i=(t,i)=>{if(!t)return;const n=e.at(-1);n&&JSON.stringify(Object.fromEntries(Object.entries(n).filter(([t])=>"text"!==t)))===JSON.stringify(i)?n.text+=t:e.push({...i,text:t})},n=t=>i("\n",t),r=(t,a={})=>{if(t.nodeType===Node.TEXT_NODE)return void i(t.nodeValue,a);if(t.nodeType!==Node.ELEMENT_NODE)return;if("BR"===t.tagName)return void n(a);const o=["DIV","P"].includes(t.tagName),s=t.firstChild?.nodeType===Node.ELEMENT_NODE&&"BR"===t.firstChild.tagName;o&&e.length&&!e.at(-1).text.endsWith("\n")&&!s&&n(a);const l={...a};if(t.dataset?.color&&(l.color=t.dataset.color),t.dataset?.gradient)try{l.gradient=JSON.parse(t.dataset.gradient)}catch{}void 0!==t.dataset?.bold?l.bold="true"===t.dataset.bold:(["B","STRONG"].includes(t.tagName)||Number.parseInt(t.style.fontWeight,10)>=600)&&(l.bold=!0),void 0!==t.dataset?.italic?l.italic="true"===t.dataset.italic:(["I","EM"].includes(t.tagName)||"italic"===t.style.fontStyle)&&(l.italic=!0);for(const e of t.childNodes)r(e,l)};for(const t of h.childNodes)r(t,{});t.runs=e.length?e:[{text:""}],t.text=e.map(t=>t.text).join("");const a=dt(t);h.style.width=Math.max(48,a.width+8)*o+"px",h.style.height=h.style.minHeight=a.height*s+"px",h.style.lineHeight=a.lineHeight*s+"px",ft()};h.className="canvas-inline-text-editor",h.contentEditable="true",h.setAttribute("role","textbox"),h.setAttribute("aria-label","テキストをその場で編集"),h.setAttribute("aria-multiline","true"),h.spellcheck=!1,h.innerHTML=st(t).map(t=>{const e=t.gradient?` data-gradient="${y(JSON.stringify(t.gradient))}"`:"",i=t.color?` data-color="${y(t.color)}"`:"",n=void 0===t.bold?"":` data-bold="${t.bold}"`,r=void 0===t.italic?"":` data-italic="${t.italic}"`,a=[t.color?`color:${t.color}`:"",t.bold?"font-weight:700":!1===t.bold?"font-weight:400":"",t.italic?"font-style:italic":!1===t.italic?"font-style:normal":""].filter(Boolean).join(";");return`<span${e}${i}${n}${r}${a?` style="${a}"`:""}>${y(t.text).replace(/\n/g,"<br>")}</span>`}).join(""),Object.assign(h.style,{position:"absolute",left:`${d+t.x*o}px`,top:`${c+t.y*s}px`,width:Math.max(48,f.width+8)*o+"px",height:f.height*s+"px",minHeight:f.height*s+"px",font:`${ot(t)} ${at(t)} ${t.size*s}px ${t.fontFamily||"system-ui, sans-serif"}`,lineHeight:f.lineHeight*s+"px",color:t.color||"#17212b"}),e.append(h),vt={element:h,item:t,originalText:t.text||"",sync:m},h.addEventListener("input",m,{signal:g}),h.addEventListener("keydown",t=>{if("Enter"!==t.key||t.shiftKey)if("Enter"===t.key&&t.shiftKey){t.preventDefault(),h.focus();const e=window.getSelection();if(!e?.rangeCount||!h.contains(e.anchorNode)){const t=i.createRange();t.selectNodeContents(h),t.collapse(!1),e?.removeAllRanges(),e?.addRange(t)}i.execCommand("insertLineBreak",!1),m()}else"Escape"===t.key&&(t.preventDefault(),wt(!0));else t.preventDefault(),h.blur()},{signal:g}),h.addEventListener("blur",()=>{vt?.element===h&&wt()},{signal:g}),h.focus();const x=window.getSelection(),b=i.createRange();b.selectNodeContents(h),b.collapse(!1),x.removeAllRanges(),x.addRange(b)})(e))},{signal:g});const kt=t=>{for(let e=E.length-1;e>=0;e--){const i=E[e];if(!i.visible)continue;const n=ht(i);if(t.x>=n.x-5&&t.x<=n.x+n.width+5&&t.y>=n.y-5&&t.y<=n.y+n.height+5)return i}return null},Mt=i.createElement("div");Mt.className="editor-context-menu",Mt.setAttribute("role","menu"),Mt.setAttribute("aria-label","編集メニュー"),Mt.hidden=!0,r.append(Mt);const $t=()=>{Mt.hidden=!0,Mt.replaceChildren()},Et=(t,e,n={})=>{const r=i.createElement("button");r.type="button",r.className="editor-context-item nostyle"+(n.danger?" is-danger":""),r.setAttribute("role","menuitem"),r.textContent=t,r.disabled=!!n.disabled,r.addEventListener("click",()=>{$t(),e()},{signal:g}),Mt.append(r)},St=()=>{const t=i.createElement("div");t.className="editor-context-separator",t.setAttribute("role","separator"),Mt.append(t)},Nt=(t,e=null)=>{if(t.preventDefault(),e?(A.has(e.id)?L=e.id:B(e),mt()):(L=null,A.clear(),mt()),Mt.replaceChildren(),e){const t=E.findIndex(t=>t.id===e.id);A.size>1&&!e.groupId&&Et("グループ化",Bt),e.groupId&&Et("グループ解除",Ft),St(),Et("複製",Kt,{disabled:e.locked}),St(),Et("最前面へ移動",()=>Lt(e.id,E.length-1),{disabled:t===E.length-1}),Et("前面へ移動",()=>Lt(e.id,t+1),{disabled:t===E.length-1}),Et("背面へ移動",()=>Lt(e.id,t-1),{disabled:0===t}),Et("最背面へ移動",()=>Lt(e.id,0),{disabled:0===t}),St(),Et(e.locked?"ロック解除":"ロック",()=>{e.locked=!e.locked,q(),mt()}),Et("プロパティを表示",()=>G("properties",!0)),St(),Et("削除",jt,{danger:!0,disabled:e.locked})}else Et("テキストを追加",()=>xt({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400})),Et("長方形を追加",()=>xt({type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"}));Mt.hidden=!1;const i=Mt.offsetWidth,n=Mt.offsetHeight;Mt.style.left=Math.max(8,Math.min(t.clientX,window.innerWidth-i-8))+"px",Mt.style.top=Math.max(8,Math.min(t.clientY,window.innerHeight-n-8))+"px",Mt.querySelector("button:not(:disabled)")?.focus()},Lt=(t,e)=>{const i=E.find(e=>e.id===t);if(!i)return;const n=i.groupId?E.filter(t=>t.groupId===i.groupId):[i],r=new Set(n.map(t=>t.id)),a=E.filter(t=>!r.has(t.id)),o=E.findIndex(e=>e.id===t);E.slice(0,o).filter(t=>!r.has(t.id)).length;let s=Math.max(0,Math.min(e>=o?e-n.length+1:e,a.length));e!==o&&(a.splice(s,0,...n),E.splice(0,E.length,...a),L=t,A=new Set(n.map(t=>t.id)),q(),mt())};l.addEventListener("contextmenu",t=>{const e=bt(t);Nt(t,kt(e))},{signal:g}),r.addEventListener("pointerdown",t=>{Mt.hidden||Mt.contains(t.target)||$t()},{signal:g}),r.addEventListener("keydown",t=>{Mt.hidden||"Escape"!==t.key||(t.preventDefault(),t.stopPropagation(),$t())},{capture:!0,signal:g});const At=new Map;let It=null;l.addEventListener("pointerdown",t=>{if(0!==t.button)return;if(At.set(t.pointerId,{x:t.clientX,y:t.clientY}),2===At.size){C=null;const e=[...At.values()],i=(e[0].x+e[1].x)/2,n=(e[0].y+e[1].y)/2,r=y.getBoundingClientRect();return It={distance:Math.hypot(e[1].x-e[0].x,e[1].y-e[0].y),zoom:x,anchorX:(i-r.left)/x,anchorY:(n-r.top)/x},l.setPointerCapture(t.pointerId),void t.preventDefault()}if(It)return;const e=bt(t);if("freehand"===z){const i={type:"path",name:"フリーハンド",path:"M "+e.x+" "+e.y,color:null,stroke:"#16845b",strokeWidth:4,x:0,y:0,width:p,height:u,pathBounds:{x:0,y:0,width:p,height:u},visible:!0,locked:!1,opacity:1};return i.id=V(),E.push(i),L=i.id,A=new Set([i.id]),C={kind:"freehand",item:i,points:[e]},l.setPointerCapture(t.pointerId),void mt()}if("rect"===z||"ellipse"===z){const i={type:"rect"===z?"rect":"ellipse",name:"rect"===z?"長方形":"楕円",x:e.x,y:e.y,width:1,height:1,color:"#16845b",visible:!0,locked:!1,opacity:1};return i.id=V(),E.push(i),L=i.id,A=new Set([i.id]),C={kind:"shape",item:i,startX:e.x,startY:e.y,changed:!1},l.setPointerCapture(t.pointerId),void mt()}const i=kt(e),n=P(),r=[...A].map(t=>E.find(e=>e.id===t)).filter(Boolean),a=A.size>1?(t=>{const e=E.filter(e=>t.has(e.id)&&e.visible);if(!e.length)return null;const i=e.map(ht),n=Math.min(...i.map(t=>t.x)),r=Math.min(...i.map(t=>t.y));return{x:n,y:r,width:Math.max(...i.map(t=>t.x+t.width))-n,height:Math.max(...i.map(t=>t.y+t.height))-r}})(A):null;if(!t.shiftKey&&r.length>1&&a&&Math.abs(e.x-(a.x+a.width))<16&&Math.abs(e.y-(a.y+a.height))<16&&r.some(t=>!t.locked)){const i=r.filter(t=>!t.locked).map(t=>({id:t.id,x:t.x,y:t.y,width:t.width,height:t.height,size:t.size,strokeWidth:t.strokeWidth,flipX:!!t.flipX,flipY:!!t.flipY,bounds:ht(t)}));return C={kind:"resize-group",startX:e.x,startY:e.y,bounds:a,origins:i,aspectRatio:a.width/Math.max(1,a.height)},void l.setPointerCapture(t.pointerId)}if(i&&n&&i.id===n.id&&!t.shiftKey&&A.size<=1&&!n.locked){const i=ht(n);if(Math.abs(e.x-(i.x+i.width))<16&&Math.abs(e.y-(i.y+i.height))<16){const r=n.width||i.width,a=n.height||i.height;return C={kind:"resize",id:n.id,startX:e.x,startY:e.y,width:r,height:a,aspectRatio:r/a,size:n.size,strokeWidth:n.strokeWidth},void l.setPointerCapture(t.pointerId)}}if(i){B(i,t.shiftKey);const n=[...A].map(t=>E.find(e=>e.id===t)).filter(t=>t&&!t.locked);C=!t.shiftKey&&n.length?{kind:"move-group",startX:e.x,startY:e.y,origins:n.map(t=>({id:t.id,x:t.x,y:t.y,bounds:ht(t)})),changed:!1}:null}else C={kind:"select",startX:e.x,startY:e.y,currentX:e.x,currentY:e.y,baseSelection:t.shiftKey?new Set(A):new Set},t.shiftKey||(A.clear(),L=null);l.setPointerCapture(t.pointerId),mt()},{signal:g}),l.addEventListener("pointermove",t=>{if(At.has(t.pointerId)&&At.set(t.pointerId,{x:t.clientX,y:t.clientY}),It&&At.size>=2){const e=[...At.values()],i=Math.hypot(e[1].x-e[0].x,e[1].y-e[0].y),n=(e[0].x+e[1].x)/2,r=(e[0].y+e[1].y)/2;v(It.zoom*i/Math.max(1,It.distance));const a=f.getBoundingClientRect(),o=getComputedStyle(f),s=parseFloat(o.paddingLeft)||0,l=parseFloat(o.paddingTop)||0,d=It.anchorX*x,c=It.anchorY*x;return f.scrollLeft=Math.max(0,d-(n-a.left-s)),f.scrollTop=Math.max(0,c-(r-a.top-l)),void t.preventDefault()}if(!C||It)return;const e=bt(t);if("freehand"===C.kind)return C.points.push(e),C.item.path="M "+C.points.map(t=>t.x+" "+t.y).join(" L "),void ft();if("shape"===C.kind){let i=e.x-C.startX,n=e.y-C.startY;if(t.shiftKey){const t=Math.max(Math.abs(i),Math.abs(n));i=Math.sign(i||1)*t,n=Math.sign(n||1)*t}return C.item.x=Math.min(C.startX,C.startX+i),C.item.y=Math.min(C.startY,C.startY+n),C.item.width=Math.max(1,Math.abs(i)),C.item.height=Math.max(1,Math.abs(n)),C.changed=Math.abs(i)>2&&Math.abs(n)>2,void ft()}if("select"===C.kind){D=null,C.currentX=e.x,C.currentY=e.y;const t=Math.min(C.startX,e.x),i=Math.max(C.startX,e.x),n=Math.min(C.startY,e.y),r=Math.max(C.startY,e.y);A=new Set(C.baseSelection);for(const e of E){if(!e.visible)continue;const a=ht(e);if(a.x<=i&&a.x+a.width>=t&&a.y<=r&&a.y+a.height>=n)if(e.groupId)for(const t of E)t.groupId===e.groupId&&A.add(t.id);else A.add(e.id)}return L=[...A].at(-1)??null,void ft()}if("move-group"===C.kind){const n=e.x-C.startX,r=e.y-C.startY,a=new Set(C.origins.map(t=>t.id)),o=(i=C.origins.map(t=>t.bounds),{x:Math.min(...i.map(t=>t.x)),y:Math.min(...i.map(t=>t.y)),width:Math.max(...i.map(t=>t.x+t.width))-Math.min(...i.map(t=>t.x)),height:Math.max(...i.map(t=>t.y+t.height))-Math.min(...i.map(t=>t.y))}),s={...o,x:o.x+n,y:o.y+r},d=t.shiftKey?{x:0,y:0,guideX:null,guideY:null}:((t,e)=>{const i=l.getBoundingClientRect(),n=8*p/Math.max(1,i.width),r=8*u/Math.max(1,i.height),a=[0,p/2,p],o=[0,u/2,u];for(const t of E){if(!t.visible||e.has(t.id))continue;const i=ht(t);a.push(i.x,i.x+i.width/2,i.x+i.width),o.push(i.y,i.y+i.height/2,i.y+i.height)}const s=[t.x,t.x+t.width/2,t.x+t.width],d=[t.y,t.y+t.height/2,t.y+t.height],c={x:0,y:0,guideX:null,guideY:null,distanceX:1/0,distanceY:1/0};for(const t of s)for(const e of a){const i=e-t,r=Math.abs(i);r<=n&&r<c.distanceX&&(c.x=i,c.guideX=e,c.distanceX=r)}for(const t of d)for(const e of o){const i=e-t,n=Math.abs(i);n<=r&&n<c.distanceY&&(c.y=i,c.guideY=e,c.distanceY=n)}return c})(s,a);D=t.shiftKey?null:{x:d.guideX,y:d.guideY};for(const t of C.origins){const e=E.find(e=>e.id===t.id);e&&(e.x=t.x+n+d.x,e.y=t.y+r+d.y)}}else if("resize-group"===C.kind){D=null;const i=e.x-C.startX,n=e.y-C.startY;let r=(C.bounds.width+i)/Math.max(1,C.bounds.width),a=(C.bounds.height+n)/Math.max(1,C.bounds.height);if(t.shiftKey?!k:k){r=a=Math.abs(i/Math.max(1,C.bounds.width))>=Math.abs(n/Math.max(1,C.bounds.height))?r:a}const o=Math.sign(r||1)*Math.max(.02,Math.abs(r)),s=Math.sign(a||1)*Math.max(.02,Math.abs(a));for(const t of C.origins){const e=E.find(e=>e.id===t.id);if(!e)continue;const i=t.bounds,n=C.bounds.x+(i.x-C.bounds.x)*o,r=C.bounds.y+(i.y-C.bounds.y)*s;e.x=o<0?n-i.width*Math.abs(o):n,e.y=s<0?r-i.height*Math.abs(s):r,e.flipX=!!t.flipX!=o<0,e.flipY=!!t.flipY!=s<0;const a="text"===e.type?Math.abs(s):(Math.abs(o)+Math.abs(s))/2;"text"===e.type?e.size=Math.max(12,Math.min(180,t.size*a)):(e.width=Math.max(12,t.width*Math.abs(o)),e.height=Math.max(12,t.height*Math.abs(s))),null!=t.strokeWidth&&(e.strokeWidth=t.strokeWidth*a)}}else{D=null;const i=E.find(t=>t.id===C.id);if(!i)return;const n=e.x-C.startX,r=e.y-C.startY;if("text"===i.type)i.size=Math.max(12,Math.min(180,C.size+.35*r)),null!=C.strokeWidth&&(i.strokeWidth=C.strokeWidth*(i.size/Math.max(1,C.size)));else{const e=Math.max(12,C.width+n),a=Math.max(12,C.height+r);if((t.shiftKey?!k:k)?Math.abs(n/C.width)>=Math.abs(r/C.height)?(i.width=e,i.height=Math.max(12,e/C.aspectRatio)):(i.height=a,i.width=Math.max(12,a*C.aspectRatio)):(i.width=e,i.height=a),null!=C.strokeWidth){const t=(Math.abs(i.width/C.width)+Math.abs(i.height/C.height))/2;i.strokeWidth=C.strokeWidth*t}}}var i;C.changed=!0,ft()},{signal:g});const Ct=t=>{if(void 0!==t?.pointerId&&At.delete(t.pointerId),It)return At.size<2&&(It=null),C=null,void(D=null);if("select"===C?.kind)return C=null,D=null,void mt();if("freehand"===C?.kind){const t=C.points;if(t.length<2)E.splice(E.indexOf(C.item),1);else{const e=t.map(t=>t.x),i=t.map(t=>t.y),n=Math.min(...e),r=Math.min(...i),a=Math.max(...e),o=Math.max(...i);C.item.path="M "+t.map(t=>t.x-n+" "+(t.y-r)).join(" L "),C.item.x=n,C.item.y=r,C.item.width=Math.max(1,a-n),C.item.height=Math.max(1,o-r),C.item.pathBounds={x:0,y:0,width:C.item.width,height:C.item.height}}return C=null,q(),mt(),void(D=null)}if("shape"===C?.kind)return C.changed?q():(E.splice(E.findIndex(t=>t.id===C.item.id),1),L=null,A.clear()),C=null,mt(),void(D=null);C?.changed&&(q(),mt()),C=null,D=null,ft()};l.addEventListener("pointerup",Ct,{signal:g}),l.addEventListener("pointercancel",Ct,{signal:g});c("image-file").addEventListener("change",async t=>{const e=t.target.files?.[0];if(e)if(e.type.startsWith("image/")||e.name.toLowerCase().endsWith(".svg")){try{if("image/svg+xml"===e.type||e.name.toLowerCase().endsWith(".svg"))await rt(e);else{const t=await(t=>new Promise((e,i)=>{const n=new FileReader;n.onload=()=>e(n.result),n.onerror=i,n.readAsDataURL(t)}))(e),i=await et(t),n=Math.min(700/i.width,500/i.height,1);xt({type:"image",name:e.name.replace(/\\.[^.]+$/,"")||"画像",src:t,image:i,x:250,y:125,width:i.width*n,height:i.height*n}),H("画像を追加しました")}}catch{H("画像またはSVGを読み込めませんでした")}t.target.value=""}else H("画像またはSVGファイルを選択してください")},{signal:g}),c("select-tool").addEventListener("click",()=>H("選択ツール：クリックで選択、ドラッグで範囲選択"),{signal:g}),c("group-items").addEventListener("click",Bt,{signal:g}),c("ungroup-items").addEventListener("click",Ft,{signal:g}),c("add-text").addEventListener("click",()=>{xt({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400}),c("property-text").focus(),c("property-text").select()},{signal:g});const zt={select:c("select-tool"),rect:c("add-rect"),ellipse:c("ellipse-tool"),freehand:c("freehand-tool")};c("add-rect").addEventListener("click",()=>{z="rect",Dt(),H("長方形：ドラッグしてサイズを指定 · Shiftで正方形")},{signal:g});const Dt=()=>{for(const[t,e]of Object.entries(zt))e.classList.toggle("is-active",z===t),e.setAttribute("aria-pressed",String(z===t))};c("select-tool").addEventListener("click",()=>{z="select",Dt(),H("選択ツール")},{signal:g}),c("freehand-tool").addEventListener("click",()=>{z="freehand",Dt(),H("フリーハンド：ドラッグして描画")},{signal:g}),c("ellipse-tool").addEventListener("click",()=>{z="ellipse",Dt(),H("楕円：ドラッグしてサイズを指定 · Shiftで正円")},{signal:g}),c("delete-item").addEventListener("click",jt,{signal:g});const Rt=(t,e,i=t=>t)=>{c(t).addEventListener("input",t=>{const n=P();n&&!n.locked&&(n[e]=i(t.target.value),ft())},{signal:g}),c(t).addEventListener("change",()=>q(),{signal:g})};Rt("property-name","name");const Wt=c("property-text"),Xt=c("text-selection-info"),Yt=()=>{const t=P();if(!t||"text"!==t.type)return void(Xt.textContent="文字を選択すると、選択範囲に書式を適用できます。");const e=Wt.selectionStart||0,i=Wt.selectionEnd||0,n=t.text.slice(e,i);Xt.textContent=n?`選択中の文字: '${n}' - (${t.name||"テキスト"})`:`選択中の文字: なし - (${t.name||"テキスト"})（書式はレイヤー全体に適用）`},Tt=(t,e,i=Wt,n=P())=>{const r=n;if(!r||"text"!==r.type||r.locked)return;const a=i.selectionStart||0,o=i.selectionEnd||0;a<o?ct(r,a,o,{[t]:e}):(r[t]=e,ct(r,0,r.text.length,{[t]:e})),q(),mt(),i.focus(),i.setSelectionRange(a,o),Yt(),yt()};["select","keyup","mouseup","click","input"].forEach(t=>Wt.addEventListener(t,yt,{signal:g})),Rt("property-text","text"),Wt.addEventListener("input",()=>{const t=P();t&&"text"===t.type&&(t.runs=[{text:t.text}],Yt())},{signal:g});for(const[t,e]of[["property-bold","bold"],["property-italic","italic"]])c(t).addEventListener("change",t=>Tt(e,t.target.checked),{signal:g});c("property-color").addEventListener("input",t=>{const e=P();if(!e||e.locked||"image"===e.type)return;const i=Wt.selectionStart||0,n=Wt.selectionEnd||0;"text"===e.type?i<n?ct(e,i,n,{color:t.target.value,gradient:{enabled:!1}}):(e.color=t.target.value,ct(e,0,e.text.length,{color:t.target.value,gradient:{enabled:!1}})):e.color=t.target.value,ft()},{signal:g}),c("property-color").addEventListener("change",()=>{q(),mt()},{signal:g}),c("property-background-color").addEventListener("input",t=>{const e=P();e&&!e.locked&&"text"===e.type&&(e.backgroundColor=t.target.value,ft())},{signal:g}),c("property-background-color").addEventListener("change",()=>q(),{signal:g}),c("property-background-enabled").addEventListener("change",t=>{const e=P();e&&!e.locked&&"text"===e.type&&(e.backgroundEnabled=t.target.checked,q(),mt())},{signal:g}),c("property-stroke-color").addEventListener("input",t=>{const e=P();e&&!e.locked&&(e.stroke=t.target.value,ft())},{signal:g}),c("property-stroke-color").addEventListener("change",()=>q(),{signal:g}),c("property-stroke-width").addEventListener("input",t=>{const e=P();e&&!e.locked&&(e.strokeWidth=Number(t.target.value),c("property-stroke-width-value").textContent=`${e.strokeWidth} px`,ft())},{signal:g}),c("property-stroke-width").addEventListener("change",()=>q(),{signal:g}),c("property-gradient").addEventListener("change",t=>{const e=P();if(!e||e.locked||"image"===e.type)return;const i=Wt.selectionStart||0,n=Wt.selectionEnd||0,r={...e.gradient||{},enabled:t.target.checked,color:e.gradient?.color||"#ffffff",angle:e.gradient?.angle??0};"text"===e.type?i<n?ct(e,i,n,{gradient:r}):(e.gradient=r,ct(e,0,e.text.length,{gradient:r})):e.gradient=r,q(),mt()},{signal:g}),c("property-gradient-color").addEventListener("input",t=>{const e=P();if(!e||e.locked)return;const i=Wt.selectionStart||0,n=Wt.selectionEnd||0;if("text"===e.type){const r={...e.gradient||{},enabled:!0,color:t.target.value,angle:e.gradient?.angle??0};i<n?ct(e,i,n,{gradient:r}):(e.gradient=r,ct(e,0,e.text.length,{gradient:r}))}else e.gradient?.enabled&&(e.gradient.color=t.target.value);ft()},{signal:g}),c("property-gradient-color").addEventListener("change",()=>q(),{signal:g}),c("property-gradient-direction").addEventListener("change",t=>{const e=P();if(!e||e.locked||"custom"===t.target.value)return;const i=Number(t.target.value),n=Wt.selectionStart||0,r=Wt.selectionEnd||0;if("text"===e.type){const t={...e.gradient||{},enabled:!0,angle:i};n<r?ct(e,n,r,{gradient:t}):(e.gradient=t,ct(e,0,e.text.length,{gradient:t}))}else e.gradient?.enabled&&(e.gradient.angle=i);c("property-gradient-angle").value=String(i),c("property-gradient-angle-value").textContent=`${i}°`,q(),mt()},{signal:g}),c("property-gradient-angle").addEventListener("input",t=>{const e=P();if(!e||e.locked)return;const i=Number(t.target.value),n=Wt.selectionStart||0,r=Wt.selectionEnd||0;if("text"===e.type){const t={...e.gradient||{},enabled:!0,angle:i};n<r?ct(e,n,r,{gradient:t}):(e.gradient=t,ct(e,0,e.text.length,{gradient:t}))}else e.gradient?.enabled&&(e.gradient.angle=i);c("property-gradient-angle-value").textContent=`${i}°`,c("property-gradient-direction").value=[0,45,90,135,180,225,270,315].includes(i)?String(i):"custom",ft()},{signal:g}),c("property-gradient-angle").addEventListener("change",()=>q(),{signal:g}),c("background-color").addEventListener("input",t=>{N=t.target.value,ft()},{signal:g}),c("background-color").addEventListener("change",()=>{q(),mt()},{signal:g}),Rt("property-size","size",Number),Rt("property-opacity","opacity",t=>Number(t)/100);const Ot=c("editor-fullscreen");Ot.addEventListener("click",async()=>{try{i.fullscreenElement===r?await i.exitFullscreen():i.fullscreenElement||await r.requestFullscreen()}catch{H("全画面表示に切り替えられませんでした")}},{signal:g}),i.addEventListener("fullscreenchange",()=>{const t=i.fullscreenElement===r;Ot.innerHTML=t?'<i data-lucide="minimize-2"></i>':'<i data-lucide="maximize-2"></i>',Ot.title=t?"全画面を終了":"全画面表示",Ot.setAttribute("aria-label",Ot.title),o?.({icons:s,root:r})},{signal:g}),c("editor-undo").addEventListener("click",()=>tt(X-1),{signal:g}),c("editor-redo").addEventListener("click",()=>tt(X+1),{signal:g});const Pt=t=>t?.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(t?.tagName);function Bt(){const t=E.filter(t=>A.has(t.id));if(t.length<2||t.some(t=>t.groupId))return;const e="group-"+I++;for(const i of t)i.groupId=e;L=t[0].id,A=new Set(t.map(t=>t.id)),q(),mt(),H(`${t.length}個のレイヤーをグループ化しました`)}function Ft(){const t=new Set([...A].map(t=>E.find(e=>e.id===t)?.groupId).filter(Boolean));if(t.size){for(const e of E)t.has(e.groupId)&&delete e.groupId;q(),mt(),H("グループを解除しました")}}function jt(){const t=A.size?A:new Set(L?[L]:[]);if(t.size){for(let e=E.length-1;e>=0;e--)t.has(E[e].id)&&!E[e].locked&&E.splice(e,1);A.clear(),L=null,q(),mt()}}const Kt=()=>{const t=E.filter(t=>A.has(t.id));if(!t.length||t.some(t=>t.locked))return;const e=new Map,i=t.map(t=>{const i={...t,id:V(),x:t.x+24,y:t.y+24,name:(t.name||J(t))+" のコピー"};return t.groupId&&(e.has(t.groupId)||e.set(t.groupId,"group-"+I++),i.groupId=e.get(t.groupId)),i});E.push(...i),A=new Set(i.map(t=>t.id)),L=i[0].id,q(),mt()};let Gt=[];r.addEventListener("copy",t=>{if(Pt(t.target))return;const e=E.filter(t=>A.has(t.id));if(!e.length)return;Gt=e.map(t=>({...t}));const i=e.map(({image:t,...e})=>e);try{t.clipboardData?.setData("application/x-usefultools-image-editor",JSON.stringify(i))}catch{}try{t.clipboardData?.setData("text/plain","UsefulTools Image Editor layers")}catch{}t.preventDefault(),H(`${e.length}個のレイヤーをコピーしました`)},{signal:g});const Ht=async t=>{if(!Array.isArray(t)||!t.length)return!1;const e=new Map,i=[];for(const n of t){const{image:t,...r}=n,a={...r,id:V(),x:(Number(r.x)||0)+24,y:(Number(r.y)||0)+24,locked:!1,name:(r.name||J(r))+" のコピー"};if(r.groupId&&(e.has(r.groupId)||e.set(r.groupId,"group-"+I++),a.groupId=e.get(r.groupId)),a.src)try{a.image=t||await et(a.src)}catch{continue}else t&&(a.image=t);i.push(a)}return!!i.length&&(E.push(...i),A=new Set(i.map(t=>t.id)),L=i[0].id,q(),mt(),H(`${i.length}個のレイヤーを貼り付けました`),!0)};r.addEventListener("paste",async t=>{if(Pt(t.target))return;const e=t.clipboardData?.getData("application/x-usefultools-image-editor");if(e){t.preventDefault();try{await Ht(JSON.parse(e))}catch{H("クリップボードのレイヤーを読み込めませんでした")}return}if(Gt.length&&"UsefulTools Image Editor layers"===t.clipboardData?.getData("text/plain"))return t.preventDefault(),void await Ht(Gt);const i=[...t.clipboardData?.items||[]].find(t=>"file"===t.kind&&t.type.startsWith("image/"));if(i){t.preventDefault();const e=i.getAsFile();if(!e)return;const n=new FileReader;return n.onload=async()=>{try{const t=String(n.result),e=await et(t),i=Math.min(900/e.width,600/e.height,1);xt({type:"image",name:"貼り付けた画像",src:t,image:e,x:(p-e.width*i)/2,y:(u-e.height*i)/2,width:e.width*i,height:e.height*i}),H("画像を貼り付けました")}catch{H("クリップボードの画像を読み込めませんでした")}},void n.readAsDataURL(e)}const n=t.clipboardData?.getData("text/plain")?.trim();n&&(t.preventDefault(),xt({type:"text",name:"貼り付けたテキスト",text:n,x:80,y:80,size:48,color:"#16845b",weight:400}))},{signal:g}),window.addEventListener("keydown",t=>{if(!r.isConnected)return;const e=(t.composedPath?.()||[])[0]||t.target,n=t.key.toLowerCase(),a=t.ctrlKey||t.metaKey;if(a&&vt?.element===e&&("b"===n||"i"===n))return t.preventDefault(),t.stopPropagation(),i.execCommand("b"===n?"bold":"italic",!1),void vt.sync();if(!Pt(e)){if(a&&"a"===n)return t.preventDefault(),A=new Set(E.filter(t=>t.visible).map(t=>t.id)),L=[...A].at(-1)??null,void mt();if(a&&"z"===n)return t.preventDefault(),void tt(t.shiftKey?X+1:X-1);if(a&&"s"===n){t.preventDefault();const e=i.createElement("a");return e.download="image.png",e.href=Zt(),e.click(),void H("PNGを書き出しました")}if(a&&"d"===n)return t.preventDefault(),void Kt();if(a&&"g"===n)return t.preventDefault(),void(t.shiftKey?Ft():Bt());if(!a&&!t.altKey){if(["arrowup","arrowdown","arrowleft","arrowright"].includes(n)){const e=[...A].map(t=>E.find(e=>e.id===t)).filter(t=>t&&t.visible&&!t.locked);if(!e.length)return;if(t.preventDefault(),t.repeat)return;const i=t.shiftKey?10:1,r="arrowleft"===n?-i:"arrowright"===n?i:0,a="arrowup"===n?-i:"arrowdown"===n?i:0;for(const t of e)t.x+=r,t.y+=a;return D=null,q(),void mt()}"delete"===n||"backspace"===n?(t.preventDefault(),jt()):"escape"===n?"shape"===C?.kind||"freehand"===C?.kind?(E.splice(E.findIndex(t=>t.id===C.item.id),1),C=null,D=null,mt(),H("描画をキャンセルしました")):(L=null,A.clear(),mt()):"v"===n?(t.preventDefault(),z="select",Dt(),H("選択：クリックして選択、ドラッグして移動")):"t"===n?(t.preventDefault(),xt({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400})):"r"===n&&(t.preventDefault(),z="rect",Dt(),H("長方形：ドラッグしてサイズを指定 · Shiftで正方形"))}}},{signal:g});const Vt=t=>String(t??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[t])),Jt=()=>{const t=[],e=E.filter(t=>t.visible).map((e,i)=>{const n=e.opacity??1;let r=Vt(e.color||"#16845b");if(e.gradient?.enabled){const n="gradient-"+i,a=(Number(e.gradient.angle)||0)*Math.PI/180,o=50*Math.cos(a),s=50*Math.sin(a);t.push(`<linearGradient id="${n}" x1="${50-o}%" y1="${50-s}%" x2="${50+o}%" y2="${50+s}%"><stop offset="0%" stop-color="${Vt(e.color||"#16845b")}"/><stop offset="100%" stop-color="${Vt(e.gradient.color||"#ffffff")}"/></linearGradient>`),r=`url(#${n})`}const a=e.groupId?` data-group="${Vt(e.groupId)}"`:"",o=e.flipX||e.flipY?` transform="translate(${e.x+(e.flipX?e.width:0)} ${e.y+(e.flipY?e.height:0)}) scale(${e.flipX?-1:1} ${e.flipY?-1:1}) translate(${e.flipX?-e.x:0} ${e.flipY?-e.y:0})"`:"",s=`opacity="${n}"${a}${o}`,l=e.stroke&&e.strokeWidth>0?` stroke="${Vt(e.stroke)}" stroke-width="${e.strokeWidth}"`:"";if("text"===e.type){const r=ht(e),o=dt(e),d=e.backgroundEnabled&&e.backgroundColor?`<rect x="${e.x}" y="${e.y}" width="${r.width}" height="${r.height}" fill="${Vt(e.backgroundColor)}" opacity="${n}"${a}/>`:"",c=o.lines.map((n,r)=>{const a=n.map((n,a)=>{let o=Vt(n.color||e.color||"#16845b");if(n.gradient?.enabled){const s=`text-gradient-${i}-${r}-${a}`,l=(Number(n.gradient.angle)||0)*Math.PI/180,d=50*Math.cos(l),c=50*Math.sin(l);t.push(`<linearGradient id="${s}" x1="${50-d}%" y1="${50-c}%" x2="${50+d}%" y2="${50+c}%"><stop offset="0%" stop-color="${Vt(n.color||e.color||"#16845b")}"/><stop offset="100%" stop-color="${Vt(n.gradient.color||"#ffffff")}"/></linearGradient>`),o=`url(#${s})`}return`<tspan font-weight="${void 0===n.bold?at(e):n.bold?700:400}" font-style="${void 0===n.italic?ot(e):n.italic?"italic":"normal"}" fill="${o}">${Vt(n.text)}</tspan>`}).join("");return`<tspan x="${e.x}" dy="${0===r?0:o.lineHeight}">${a}</tspan>`}).join("");return d+`<text x="${e.x}" y="${e.y+o.ascent}" font-size="${e.size}" font-family="${Vt(e.fontFamily||"system-ui, sans-serif")}" ${l} xml:space="preserve" ${s}>${c}</text>`}if("rect"===e.type)return`<rect x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" fill="${r}"${l} ${s}/>`;if("ellipse"===e.type)return`<ellipse cx="${e.x+e.width/2}" cy="${e.y+e.height/2}" rx="${e.width/2}" ry="${e.height/2}" fill="${r}"${l} ${s}/>`;if("path"===e.type&&e.path){const t=e.pathBounds||{x:0,y:0,width:e.width,height:e.height};return`<g transform="translate(${e.x} ${e.y}) scale(${e.width/Math.max(1,t.width)} ${e.height/Math.max(1,t.height)}) translate(${-t.x} ${-t.y})" opacity="${n}"${a}><path d="${Vt(e.path)}" fill="${e.color?r:"none"}" fill-rule="${Vt(e.fillRule||"nonzero")}" ${e.stroke?`stroke="${Vt(e.stroke)}" stroke-width="${e.strokeWidth||1}" vector-effect="non-scaling-stroke"`:""}/></g>`}return"image"===e.type&&e.src?`<image x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" href="${Vt(e.src)}" opacity="${n}"${a}${o}/>`:""}).join("");return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${p}" height="${u}" viewBox="0 0 ${p} ${u}"><defs>${t.join("")}</defs><rect width="100%" height="100%" fill="${Vt(N)}"/>${e}</svg>`},Ut=(c("editor-export-options"),$(".editor-export-menu",r)),qt=()=>Ut.close();c("editor-export-svg").addEventListener("click",()=>{const t=URL.createObjectURL(new Blob([Jt()],{type:"image/svg+xml;charset=utf-8"})),e=i.createElement("a");e.download="image.svg",e.href=t,e.click(),setTimeout(()=>URL.revokeObjectURL(t),1e3),qt(),H("SVGを書き出しました")},{signal:g});const Zt=()=>{const t=L;L=null,ft();const e=l.toDataURL("image/png");return L=t,ft(),e};c("editor-export-png").addEventListener("click",()=>{const t=i.createElement("a");t.download="image.png",t.href=Zt(),t.click(),qt(),H("PNGを書き出しました")},{signal:g}),c("editor-apply").addEventListener("click",async()=>{if(!R)return;const e={target:R.target||"image-editor",dataUrl:Zt(),svg:R.target?.path?.toLowerCase().endsWith(".svg")?Jt():null,document:"web-playground"===R.target?.type?null:U(),playgroundState:R.playgroundState||null,createdAt:Date.now()};if("virtual"===n){if("function"!=typeof t.complete)return;const i=c("editor-apply");i.disabled=!0;try{await t.complete(e),T=JSON.stringify(U()),H("編集結果を元のツールに返しました")}catch(t){i.disabled=!1,H("編集結果を返せませんでした: "+t.message)}return}if(!R.returnTo||!a)return;a.set("imageEditor:result",e),a.delete("imageEditor:handoff");const i=R.returnTo;R=null,T=JSON.stringify(U()),H("編集結果を元のツールに返しています"),window.spaRouter?.navigate(i)},{signal:g}),c("editor-reset").addEventListener("click",()=>{E.length=0,L=null,A.clear(),q(),mt(),H("キャンバスをリセットしました")},{signal:g});await(async()=>{if(R){if(c("canvas-size-controls").hidden=!0,c("editor-apply").hidden=!("virtual"===n?"function"==typeof t.complete:R.returnTo),"web-playground"===R.target?.type&&(c("editor-apply").innerHTML='<i data-lucide="check"></i> Playgroundに保存'),R.document)await(async t=>{if(!t?.layers)return!1;E.length=0,p=Math.max(1,Math.min(1e4,Number(t.width)||p)),u=Math.max(1,Math.min(1e4,Number(t.height)||u)),l.width=p,l.height=u,_(),N=t.background||"#ffffff",c("background-color").value=N;for(const e of t.layers){const t={...e};t.src&&(t.image=await et(t.src)),E.push(t)}return L=null,A.clear(),I=Math.max(0,...E.flatMap(t=>[Number(String(t.id).split("-").pop())||0,Number(String(t.groupId||"").split("-").pop())||0]))+1,q(),mt(),!0})(R.document);else if(R.svgSource)try{await rt(new File([R.svgSource],R.fileName||"image.svg",{type:"image/svg+xml"}))}catch{H("連携元のSVGを読み込めませんでした")}else if(R.source)try{const t=await et(R.source),e=Math.min(1100/t.width,650/t.height,1);xt({type:"image",name:R.fileName||"元画像",src:R.source,image:t,x:(p-t.width*e)/2,y:(u-t.height*e)/2,width:t.width*e,height:t.height*e})}catch{H("連携元の画像を読み込めませんでした")}}else c("canvas-size-controls").hidden=!1,c("editor-apply").hidden=!0,H("画像やテキストを追加して編集を始めましょう");_(),W.length||q(),T=JSON.stringify(U()),mt()})();const _t=()=>null!==T&&JSON.stringify(U())!==T,Qt=()=>{if(!_t())return!0;const t=c("unsaved-changes-overlay");return new Promise(e=>{const i=n=>{t.removeEventListener("close",i),e("confirm"===n.detail?.reason)};t.addEventListener("close",i),t.open()})};return c("leave-editor").addEventListener("click",()=>c("unsaved-changes-overlay").close("confirm")),c("stay-editor").addEventListener("click",()=>c("unsaved-changes-overlay").close()),"normal"===n&&(O=window.spaRouter?.beforeLeave({beforeNavigate:Qt,beforeUnload:_t})||null),()=>{w.disconnect(),$t(),Mt.remove(),O?.(),O=null}};export{mount};
+const $ = (selector, root = document) => root.querySelector(selector);
+
+const mount = async (context) => {
+  const pageRoot = context?.root || document;
+  const doc = pageRoot.nodeType === 9 ? pageRoot : pageRoot.ownerDocument;
+  const mode = context?.mode || "normal";
+  const root = pageRoot.matches?.("#tool.image-editor")
+    ? pageRoot
+    : $("#tool.image-editor", pageRoot);
+  if (!root) return;
+
+  const storage = window.spaRouter?.commonStorage;
+  const createIcons = storage?.get("createIcons");
+  const lucideIcons = storage?.get("lucideIcons");
+  createIcons?.({ icons: lucideIcons, root });
+
+  const canvas = $("#editor-canvas", root);
+  const ctx = canvas.getContext("2d");
+  const $id = id => $("#" + id, root);
+  const status = $id("editor-status");
+  const signal = context.signal || new AbortController().signal;
+  let W = canvas.width, H = canvas.height;
+  const canvasStage = $id("editor-body").querySelector(".canvas-stage");
+  const canvasBoard = $id("editor-body").querySelector(".canvas-board");
+  const zoomValue = $id("zoom-reset");
+  let zoom = 1;
+  const updateZoomLayout = () => {
+    const styles = getComputedStyle(canvasStage);
+    const availableWidth = Math.max(120, canvasStage.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight));
+    const baseWidth = Math.min(1000, availableWidth);
+    canvasBoard.style.width = `${baseWidth * zoom}px`;
+    canvasBoard.style.justifySelf = zoom > 1 ? "start" : "center";
+    canvasBoard.style.alignSelf = zoom > 1 ? "start" : "center";
+    zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+    $id("zoom-out").disabled = zoom <= .25;
+    $id("zoom-in").disabled = zoom >= 3;
+  };
+  const setZoom = value => {
+    zoom = Math.max(.25, Math.min(3, Math.round(value * 20) / 20));
+    updateZoomLayout();
+  };
+  $id("zoom-out").addEventListener("click", () => setZoom(zoom - .1), {signal});
+  $id("zoom-in").addEventListener("click", () => setZoom(zoom + .1), {signal});
+  zoomValue.addEventListener("click", () => setZoom(1), {signal});
+  canvasStage.addEventListener("wheel", event => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    setZoom(zoom + (event.deltaY < 0 ? .1 : -.1));
+  }, {passive:false,signal});
+  const zoomObserver = new ResizeObserver(updateZoomLayout);
+  zoomObserver.observe(canvasStage);
+  updateZoomLayout();
+  const savedSettings = storage?.get("imageEditor:settings") || {};
+  let preserveAspectRatioByDefault = savedSettings.preserveAspectRatio !== false;
+  const aspectRatioSetting = $id("setting-preserve-aspect-ratio");
+  aspectRatioSetting.checked = preserveAspectRatioByDefault;
+  aspectRatioSetting.addEventListener("change", () => {
+    preserveAspectRatioByDefault = aspectRatioSetting.checked;
+    storage?.set("imageEditor:settings", {preserveAspectRatio: preserveAspectRatioByDefault});
+  }, {signal});
+  const items = [];
+  const imageCache = new Map();
+  let backgroundColor = "#ffffff";
+  let selectedId = null;
+  let selectedIds = new Set();
+  let nextId = 1;
+  let gesture = null;
+  let activeTool = "select";
+  let alignmentGuides = null;
+  let handoff = context?.data?.handoff ?? storage?.get("imageEditor:handoff") ?? null;
+  let history = [];
+  let historyIndex = -1;
+  let applyingHistory = false;
+  let cleanSnapshot = null;
+  let unregisterBeforeLeave = null;
+
+  const selected = () => items.find(item => item.id === selectedId) || null;
+  const membersOf = item => item?.groupId ? items.filter(layer => layer.groupId === item.groupId) : item ? [item] : [];
+  const selectItem = (item, additive = false) => {
+    const ids = membersOf(item).map(layer => layer.id);
+    if (additive) {
+      const allSelected = ids.every(id => selectedIds.has(id));
+      for (const id of ids) allSelected ? selectedIds.delete(id) : selectedIds.add(id);
+    } else selectedIds = new Set(ids);
+    selectedId = selectedIds.has(item?.id) ? item.id : ([...selectedIds].at(-1) ?? null);
+  };
+  const inspector = $id("editor-inspector");
+  const panelButtons = {
+    layers: $id("toggle-layers"),
+    properties: $id("toggle-properties")
+  };
+  const panelElements = {
+    layers: $id("layers-panel"),
+    properties: $id("properties-panel")
+  };
+  const setPanelVisible = (name, visible) => {
+    panelElements[name].hidden = !visible;
+    panelButtons[name].setAttribute("aria-pressed", String(visible));
+    panelButtons[name].title = name === "layers"
+      ? (visible ? "レイヤーパネルを非表示" : "レイヤーパネルを表示")
+      : (visible ? "プロパティパネルを非表示" : "プロパティパネルを表示");
+    const anyVisible = Object.values(panelElements).some(panel => !panel.hidden);
+    inspector.hidden = !anyVisible;
+    $id("editor-body").classList.toggle("has-inspector", anyVisible);
+  };
+  panelButtons.layers.addEventListener("click", () => {
+    setPanelVisible("layers", panelElements.layers.hidden);
+  }, {signal});
+  panelButtons.properties.addEventListener("click", () => {
+    setPanelVisible("properties", panelElements.properties.hidden);
+  }, {signal});
+  const setStatus = message => { status.textContent = message; };
+  const makeId = () => "layer-" + nextId++;
+  const labelFor = item => item.name || ({image:"画像",text:"テキスト",rect:"長方形",ellipse:"楕円",path:"フリーハンド"}[item.type] || "レイヤー");
+  const snapshot = () => ({
+    version:1, width:W, height:H, background:backgroundColor,
+    layers:items.map(({image,...item}) => ({...item}))
+  });
+
+  const saveHistory = () => {
+    if (applyingHistory) return;
+    history = history.slice(0,historyIndex + 1);
+    history.push(JSON.stringify(snapshot()));
+    if (history.length > 80) history.shift();
+    historyIndex = history.length - 1;
+    updateHistoryButtons();
+  };
+
+  const updateHistoryButtons = () => {
+    $id("editor-undo").disabled = historyIndex <= 0;
+    $id("editor-redo").disabled = historyIndex >= history.length - 1;
+  };
+
+  const updateCanvasSizeUI = () => {
+    $id("canvas-width").value = W;
+    $id("canvas-height").value = H;
+    $id("canvas-dimensions").textContent = `${W} × ${H} px`;
+    $id("canvas-export-dimensions").textContent = `PNG · ${W} × ${H}`;
+    canvasBoard.style.aspectRatio = `${W} / ${H}`;
+    updateZoomLayout();
+  };
+  const applyCanvasSize = () => {
+    const width = Number($id("canvas-width").value);
+    const height = Number($id("canvas-height").value);
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 10000 || height > 10000) {
+      setStatus("幅と高さは1〜10000の整数で指定してください");
+      updateCanvasSizeUI();
+      return;
+    }
+    if (width === W && height === H) return;
+    W = width;
+    H = height;
+    canvas.width = W;
+    canvas.height = H;
+    updateCanvasSizeUI();
+    saveHistory();
+    renderAll();
+    setStatus(`キャンバスサイズを ${W} × ${H} px に変更しました`);
+  };
+  $id("apply-canvas-size").addEventListener("click", applyCanvasSize, {signal});
+  for (const id of ["canvas-width","canvas-height"]) {
+    $id(id).addEventListener("keydown", event => {
+      if (event.key === "Enter") applyCanvasSize();
+    }, {signal});
+  }
+
+  const restore = async index => {
+    if (index < 0 || index >= history.length) return;
+    applyingHistory = true;
+    const data = JSON.parse(history[index]);
+    W = Math.max(1, Math.min(10000, Number(data.width) || 1200));
+    H = Math.max(1, Math.min(10000, Number(data.height) || 750));
+    canvas.width = W;
+    canvas.height = H;
+    updateCanvasSizeUI();
+    backgroundColor = data.background || "#ffffff";
+    $id("background-color").value = backgroundColor;
+    items.length = 0;
+    for (const layer of data.layers || []) {
+      const item = {...layer};
+      if (item.src) item.image = await getImage(item.src);
+      items.push(item);
+    }
+    selectedId = items.some(item => item.id === selectedId) ? selectedId : null;
+    selectedIds = new Set([...selectedIds].filter(id => items.some(item => item.id === id)));
+    if (selectedId) selectedIds.add(selectedId);
+    nextId = Math.max(0,...items.flatMap(item => [Number(String(item.id).split("-").pop()) || 0, Number(String(item.groupId || "").split("-").pop()) || 0])) + 1;
+    historyIndex = index;
+    applyingHistory = false;
+    renderAll();
+    updateHistoryButtons();
+  };
+
+  const getImage = src => {
+    if (imageCache.has(src)) return imageCache.get(src);
+    const promise = new Promise((resolve,reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = src;
+    });
+    imageCache.set(src,promise);
+    return promise;
+  };
+
+  const parseSvgColor = value => value && value !== "none" ? value : null;
+  const svgStyle = (element, inherited = {}) => {
+    const style = {...inherited};
+    const declarations = Object.fromEntries((element.getAttribute("style") || "").split(";").map(part => {
+      const index = part.indexOf(":");
+      return index < 0 ? ["",""] : [part.slice(0,index).trim(),part.slice(index+1).trim()];
+    }).filter(([key]) => key));
+    for (const key of ["fill","stroke","stroke-width","opacity","font-size","font-family","font-weight","text-anchor"]) {
+      const value = element.getAttribute(key) || declarations[key];
+      if (value) style[key] = value;
+    }
+    return style;
+  };
+  const importSvgFile = async file => {
+    const source = await file.text();
+    const documentSvg = new DOMParser().parseFromString(source,"image/svg+xml");
+    const svg = documentSvg.documentElement;
+    if (svg.localName !== "svg" || documentSvg.querySelector("parsererror")) throw new Error("Invalid SVG");
+    const viewBox = (svg.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
+    const hasViewBox = viewBox.length === 4 && viewBox.every(Number.isFinite);
+    const width = hasViewBox ? viewBox[2] : parseFloat(svg.getAttribute("width")) || W;
+    const height = hasViewBox ? viewBox[3] : parseFloat(svg.getAttribute("height")) || H;
+    const originX = hasViewBox ? viewBox[0] : 0;
+    const originY = hasViewBox ? viewBox[1] : 0;
+    const scale = Math.min(W / Math.max(1,width), H / Math.max(1,height));
+    const scaleX = scale, scaleY = scale;
+    const offsetX = (W - width * scale) / 2;
+    const offsetY = (H - height * scale) / 2;
+    const imported = [];
+    let groupCounter = 0;
+    const getPathBounds = element => {
+      const probe = doc.createElementNS("http://www.w3.org/2000/svg","svg");
+      probe.setAttribute("width","1"); probe.setAttribute("height","1");
+      probe.style.cssText = "position:fixed;left:-10000px;top:-10000px;visibility:hidden;overflow:visible";
+      const clone = element.cloneNode(true);
+      clone.removeAttribute("transform");
+      probe.append(clone); doc.body.append(probe);
+      let box;
+      try { box = clone.getBBox(); } finally { probe.remove(); }
+      return {x:box.x,y:box.y,width:box.width,height:box.height};
+    };
+    const walk = async (element, inherited = {}, groupId = null, transform = {x:0,y:0}) => {
+      const tag = element.localName;
+      if (["script","foreignObject","style","defs","title","desc","metadata","clipPath","mask","filter"].includes(tag)) return;
+      const style = svgStyle(element,inherited);
+      if (tag === "g") {
+        const children = [...element.children].filter(child => !["title","desc"].includes(child.localName));
+        const nestedGroup = children.length > 1 ? "svg-group-" + (++groupCounter) : groupId;
+        const translate = /translate\(\s*([-+\d.eE]+)(?:[ ,]+([-+\d.eE]+))?\s*\)/.exec(element.getAttribute("transform") || "");
+        const nextTransform = {
+          x: transform.x + (translate ? Number(translate[1]) || 0 : 0),
+          y: transform.y + (translate ? Number(translate[2]) || 0 : 0)
+        };
+        for (const child of children) await walk(child,style,nestedGroup,nextTransform);
+        return;
+      }
+      const fillValue=style.fill || "#000000";
+      const gradientMatch=/^url\(#([^)]*)\)$/.exec(fillValue);
+      const gradientNode=gradientMatch ? svg.querySelector(`linearGradient[id="${CSS.escape(gradientMatch[1])}"]`) : null;
+      const gradientStops=gradientNode ? [...gradientNode.querySelectorAll("stop")].slice(0,2) : [];
+      const gradient=gradientStops.length===2 ? {
+        enabled:true,
+        color:gradientStops[1].getAttribute("stop-color") || "#ffffff",
+        angle:(()=>{const x1=parseFloat(gradientNode.getAttribute("x1"))||0,y1=parseFloat(gradientNode.getAttribute("y1"))||0,x2=parseFloat(gradientNode.getAttribute("x2"))||1,y2=parseFloat(gradientNode.getAttribute("y2"))||0;return Math.round(Math.atan2(y2-y1,x2-x1)*180/Math.PI);})()
+      } : null;
+      const fill=parseSvgColor(gradientMatch ? (gradientStops[0]?.getAttribute("stop-color") || "#000000") : fillValue);
+      const stroke = parseSvgColor(style.stroke);
+      const opacity = Math.max(0,Math.min(1,Number(style.opacity ?? 1) || 0));
+      if (tag === "image") {
+        const href=element.getAttribute("href") || element.getAttribute("xlink:href") || element.getAttributeNS("http://www.w3.org/1999/xlink","href");
+        if(!href || !href.startsWith("data:image/")) return;
+        const image=await getImage(href);
+        const x=parseFloat(element.getAttribute("x"))||0,y=parseFloat(element.getAttribute("y"))||0;
+        const w=parseFloat(element.getAttribute("width"))||image.width,h=parseFloat(element.getAttribute("height"))||image.height;
+        imported.push({type:"image",name:element.getAttribute("id")||"SVG画像",src:href,image,x:offsetX+(x+transform.x-originX)*scaleX,y:offsetY+(y+transform.y-originY)*scaleY,width:w*scaleX,height:h*scaleY,opacity,groupId});
+        return;
+      }
+      if (tag === "text") {
+        const fontSize = Math.max(1,parseFloat(style["font-size"]) || 16);
+        const x = parseFloat(element.getAttribute("x")) || 0;
+        const y = parseFloat(element.getAttribute("y")) || 0;
+        const text = element.textContent || "";
+        if (!text) return;
+        const anchor = style["text-anchor"];
+        ctx.save(); ctx.font = `${style["font-weight"] || 400} ${fontSize*scaleY}px ${style["font-family"] || "sans-serif"}`;
+        const measured = ctx.measureText(text).width; ctx.restore();
+        imported.push({type:"text",name:text.slice(0,32),text,x:offsetX+(x+transform.x-originX)*scaleX-(anchor==="middle"?measured/2:anchor==="end"?measured:0),y:offsetY+(y+transform.y-originY)*scaleY-fontSize*scaleY*.8,size:fontSize*scaleY,color:fill||"#17212b",weight:style["font-weight"]||400,fontFamily:style["font-family"]||"sans-serif",opacity,gradient,groupId});
+        return;
+      }
+      const allowed = ["rect","circle","ellipse","line","polygon","polyline","path"];
+      if (!allowed.includes(tag)) return;
+      let d = "";
+      if (tag === "rect") {
+        const x=Number(element.getAttribute("x"))||0,y=Number(element.getAttribute("y"))||0,w=Number(element.getAttribute("width"))||0,h=Number(element.getAttribute("height"))||0;
+        if (w<=0 || h<=0) return;
+        d=`M ${x} ${y} h ${w} v ${h} h ${-w} Z`;
+      } else if (tag === "circle" || tag === "ellipse") {
+        const cx=Number(element.getAttribute("cx"))||0,cy=Number(element.getAttribute("cy"))||0;
+        const rx=tag==="circle"?(Number(element.getAttribute("r"))||0):(Number(element.getAttribute("rx"))||0);
+        const ry=tag==="circle"?rx:(Number(element.getAttribute("ry"))||0);
+        if (rx<=0 || ry<=0) return;
+        d=`M ${cx-rx} ${cy} a ${rx} ${ry} 0 1 0 ${rx*2} 0 a ${rx} ${ry} 0 1 0 ${-rx*2} 0 Z`;
+      } else if (tag === "line") {
+        const x1=Number(element.getAttribute("x1"))||0,y1=Number(element.getAttribute("y1"))||0,x2=Number(element.getAttribute("x2"))||0,y2=Number(element.getAttribute("y2"))||0;
+        d=`M ${x1} ${y1} L ${x2} ${y2}`;
+      } else if (tag === "polygon" || tag === "polyline") {
+        const values=(element.getAttribute("points")||"").trim().split(/[ ,]+/).map(Number);
+        if(values.length<4 || values.some(value=>!Number.isFinite(value))) return;
+        d=values.reduce((path,value,index)=>path+(index%2===0?(index===0?"M ":" L "):" ")+value, "")+(tag==="polygon"?" Z":"");
+      } else d=element.getAttribute("d") || "";
+      if (!d) return;
+      let box;
+      try { box=getPathBounds(element); } catch {
+        if(tag==="rect") box={x:Number(element.getAttribute("x"))||0,y:Number(element.getAttribute("y"))||0,width:Number(element.getAttribute("width"))||0,height:Number(element.getAttribute("height"))||0};
+        else if(tag==="circle"||tag==="ellipse"){const rx=tag==="circle"?(Number(element.getAttribute("r"))||0):(Number(element.getAttribute("rx"))||0),ry=tag==="circle"?rx:(Number(element.getAttribute("ry"))||0);box={x:(Number(element.getAttribute("cx"))||0)-rx,y:(Number(element.getAttribute("cy"))||0)-ry,width:rx*2,height:ry*2};}
+        else return;
+      }
+      if(!(box.width>=0&&box.height>=0) || (box.width===0&&box.height===0)) return;
+      box.width=Math.max(1,box.width); box.height=Math.max(1,box.height);
+      imported.push({type:"path",name:element.getAttribute("id")||tag,path:d,pathBounds:box,x:offsetX+(box.x+transform.x-originX)*scaleX,y:offsetY+(box.y+transform.y-originY)*scaleY,width:box.width*scaleX,height:box.height*scaleY,color:fill,gradient,stroke,strokeWidth:(parseFloat(style["stroke-width"])||1)*scaleX,fillRule:element.getAttribute("fill-rule")||"nonzero",opacity,groupId});
+    };
+    const rootStyle=svgStyle(svg);
+    for(const child of svg.children) await walk(child,rootStyle);
+    if(!imported.length) throw new Error("No supported SVG elements");
+    const groups=new Map();
+    for(const item of imported){
+      item.id=makeId(); item.visible=true; item.locked=false;
+      if(item.groupId){if(!groups.has(item.groupId))groups.set(item.groupId,"group-"+nextId++);item.groupId=groups.get(item.groupId);}
+      item.name ||= item.type==="path"?"SVG図形":"SVGテキスト";
+      items.push(item);
+    }
+    selectedIds=new Set(imported.map(item=>item.id)); selectedId=imported.at(-1)?.id||null;
+    saveHistory(); renderAll(); setStatus(`SVGから${imported.length}個の要素を読み込みました`);
+  };
+
+  const textFontWeight = item => item.bold ? 700 : (item.weight || 400);
+  const textFontStyle = item => item.italic ? "italic" : "normal";
+  const textRuns = item => Array.isArray(item.runs) && item.runs.length
+    ? item.runs
+    : [{text:item.text || ""}];
+  const textLines = item => {
+    const lines = [[]];
+    for (const run of textRuns(item)) {
+      const parts = String(run.text ?? "").split("\n");
+      parts.forEach((part,index) => {
+        if (part) lines.at(-1).push({...run,text:part});
+        if (index < parts.length - 1) lines.push([]);
+      });
+    }
+    return lines;
+  };
+  const runFont = (item,run) => `${run.italic ?? item.italic ? "italic" : "normal"} ${run.bold === undefined ? textFontWeight(item) : (run.bold ? 700 : 400)} ${item.size}px ${item.fontFamily || "system-ui, sans-serif"}`;
+  const textLayout = item => {
+    const lines = textLines(item);
+    let width = 24;
+    let ascent = item.size * .8, descent = item.size * .2;
+    for (const line of lines) {
+      let lineWidth = 0;
+      for (const run of line) {
+        ctx.font = runFont(item,run);
+        const metrics = ctx.measureText(run.text || " ");
+        lineWidth += metrics.width;
+        ascent = Math.max(ascent,metrics.fontBoundingBoxAscent || metrics.actualBoundingBoxAscent || item.size*.8);
+        descent = Math.max(descent,metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent || item.size*.2);
+      }
+      width = Math.max(width,lineWidth);
+    }
+    const lineHeight = Math.max(item.size * 1.2,ascent + descent);
+    return {width,height:Math.max(lineHeight,lines.length*lineHeight),ascent,descent,lineHeight,lines};
+  };
+  const splitTextRuns = (item,start,end,style) => {
+    const source = textRuns(item), output = [];
+    let offset = 0;
+    for (const run of source) {
+      const value = String(run.text ?? ""), runStart = offset, runEnd = offset + value.length;
+      const cuts = [0,Math.max(0,Math.min(value.length,start-runStart)),Math.max(0,Math.min(value.length,end-runStart)),value.length]
+        .sort((a,b)=>a-b).filter((value,index,array)=>index===0||value!==array[index-1]);
+      for (let i=0;i<cuts.length-1;i++) {
+        const from=cuts[i],to=cuts[i+1];
+        if(to<=from) continue;
+        const selected=runStart+from>=start && runStart+to<=end;
+        const part={...run,text:value.slice(from,to)};
+        delete part.text;
+        const next={...part,...(selected?style:{}),text:value.slice(from,to)};
+        const previous=output.at(-1);
+        const previousStyle=previous && Object.fromEntries(Object.entries(previous).filter(([key])=>key!=="text"));
+        const nextStyle=Object.fromEntries(Object.entries(next).filter(([key])=>key!=="text"));
+        if(previous && JSON.stringify(previousStyle)===JSON.stringify(nextStyle)) previous.text+=next.text;
+        else output.push(next);
+      }
+      offset=runEnd;
+    }
+    item.runs=output.length?output:[{text:item.text||""}];
+  };
+  const bounds = item => {
+    if (item.type === "text") {
+      const layout = textLayout(item);
+      return {x:item.x,y:item.y,width:layout.width,height:layout.height};
+    }
+    return {x:item.x,y:item.y,width:item.width,height:item.height};
+  };
+
+  const itemFill = (item,b) => {
+    if (!item.gradient?.enabled) return item.color || "#16845b";
+    const angle=(Number(item.gradient.angle)||0)*Math.PI/180;
+    const cx=b.width/2,cy=b.height/2;
+    const dx=Math.cos(angle)*b.width/2,dy=Math.sin(angle)*b.height/2;
+    const gradient=ctx.createLinearGradient(cx-dx,cy-dy,cx+dx,cy+dy);
+    gradient.addColorStop(0,item.color || "#16845b");
+    gradient.addColorStop(1,item.gradient.color || "#ffffff");
+    return gradient;
+  };
+
+  const drawItem = item => {
+    if (!item.visible) return;
+    const b = bounds(item);
+    ctx.save();
+    ctx.globalAlpha = item.opacity ?? 1;
+    ctx.translate(item.x + (item.flipX ? b.width : 0), item.y + (item.flipY ? b.height : 0));
+    ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
+    if (item.type === "text") {
+      const layout = textLayout(item);
+      ctx.textBaseline = "alphabetic";
+      if(item.backgroundEnabled && item.backgroundColor){ctx.fillStyle=item.backgroundColor;ctx.fillRect(0,0,b.width,b.height);}
+      if (inlineTextEditor?.item !== item) {
+        layout.lines.forEach((line,lineIndex)=>{
+          let x=0;
+          const baseline=layout.ascent+lineIndex*layout.lineHeight;
+          for(const run of line){
+            ctx.font=runFont(item,run);
+            const metrics=ctx.measureText(run.text);
+            const runWidth=metrics.width;
+            const runStyle={...item,...run};
+            ctx.fillStyle=itemFill(runStyle,{width:runWidth,height:layout.lineHeight});
+            if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeText(run.text,x,baseline);}
+            ctx.fillText(run.text,x,baseline);
+            x+=runWidth;
+          }
+        });
+      }
+    } else if (item.type === "rect") {
+      ctx.fillStyle = itemFill(item,b);ctx.fillRect(0,0,b.width,b.height);
+      if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.strokeRect(0,0,b.width,b.height);}
+    } else if (item.type === "ellipse") {
+      ctx.beginPath();ctx.ellipse(b.width/2,b.height/2,b.width/2,b.height/2,0,0,Math.PI*2);
+      ctx.fillStyle = itemFill(item,b);ctx.fill();
+      if(item.stroke && item.strokeWidth>0){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth;ctx.stroke();}
+    } else if (item.type === "path" && item.path) {
+      const base=item.pathBounds || {x:0,y:0,width:b.width,height:b.height};
+      const scaleX=b.width/Math.max(1,base.width), scaleY=b.height/Math.max(1,base.height);
+      const path=new Path2D(item.path);
+      if(item.color){
+        ctx.save();
+        ctx.scale(scaleX,scaleY);
+        ctx.translate(-base.x,-base.y);
+        ctx.fillStyle=itemFill(item,b);
+        ctx.fill(path,item.fillRule||"nonzero");
+        ctx.restore();
+      }
+      if(item.stroke){
+        const transformedPath=new Path2D();
+        transformedPath.addPath(path,new DOMMatrix([scaleX,0,0,scaleY,-base.x*scaleX,-base.y*scaleY]));
+        ctx.strokeStyle=item.stroke;
+        ctx.lineWidth=item.strokeWidth||1;
+        ctx.stroke(transformedPath);
+      }
+    } else if (item.type === "image" && item.image) {
+      ctx.drawImage(item.image,0,0,b.width,b.height);
+    }
+    ctx.restore();
+    if ((selectedIds.has(item.id) || item.id === selectedId) && !item.groupId) {
+      drawSelectionFrame(b);
+    }
+  };
+
+  const drawSelectionFrame = b => {
+    ctx.save();
+    ctx.strokeStyle = "#16845b";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7,5]);
+    ctx.strokeRect(b.x,b.y,b.width,b.height);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#16845b";
+    ctx.lineWidth = 2;
+    ctx.fillRect(b.x+b.width-6,b.y+b.height-6,12,12);
+    ctx.strokeRect(b.x+b.width-6,b.y+b.height-6,12,12);
+    ctx.restore();
+  };
+
+  const draw = () => {
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = backgroundColor;
+    ctx.fillRect(0,0,W,H);
+    for (const item of items) drawItem(item);
+
+    const selectedGroups = new Set([...selectedIds].map(id => items.find(item => item.id === id)?.groupId).filter(Boolean));
+    for (const groupId of selectedGroups) {
+      const members = items.filter(item => item.groupId === groupId && item.visible);
+      if (!members.length) continue;
+      const rects = members.map(bounds);
+      const left = Math.min(...rects.map(rect => rect.x));
+      const top = Math.min(...rects.map(rect => rect.y));
+      const right = Math.max(...rects.map(rect => rect.x + rect.width));
+      const bottom = Math.max(...rects.map(rect => rect.y + rect.height));
+      drawSelectionFrame({x:left,y:top,width:right-left,height:bottom-top});
+    }
+    if (alignmentGuides) {
+      ctx.save();
+      ctx.strokeStyle = getComputedStyle(root).getPropertyValue("--accent").trim() || getComputedStyle(doc.documentElement).getPropertyValue("--accent").trim() || getComputedStyle(doc.body).getPropertyValue("--accent").trim() || "#16845b";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 4]);
+      if (alignmentGuides.x !== null) {
+        ctx.beginPath(); ctx.moveTo(alignmentGuides.x, 0); ctx.lineTo(alignmentGuides.x, H); ctx.stroke();
+      }
+      if (alignmentGuides.y !== null) {
+        ctx.beginPath(); ctx.moveTo(0, alignmentGuides.y); ctx.lineTo(W, alignmentGuides.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (gesture?.kind === "select") {
+      const x=Math.min(gesture.startX,gesture.currentX), y=Math.min(gesture.startY,gesture.currentY);
+      const width=Math.abs(gesture.currentX-gesture.startX), height=Math.abs(gesture.currentY-gesture.startY);
+      ctx.save(); ctx.fillStyle="rgba(22,132,91,.10)"; ctx.strokeStyle="#16845b"; ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+      ctx.fillRect(x,y,width,height); ctx.strokeRect(x,y,width,height); ctx.restore();
+    }
+  };
+
+  const renderLayers = () => {
+    const list = $id("layer-list");
+    list.replaceChildren();
+    $id("layer-count").textContent = String(items.length);
+    if (!items.length) {
+      const empty = doc.createElement("p");
+      empty.className = "panel-empty layer-empty";
+      empty.textContent = "レイヤーはありません";
+      list.append(empty);
+      return;
+    }
+    [...items].reverse().forEach(item => {
+      const row = doc.createElement("div");
+      row.className = "layer-row" + (selectedIds.has(item.id) || item.id === selectedId ? " is-selected" : "");
+
+      const select = doc.createElement("button");
+      select.type = "button";
+      select.className = "layer-select nostyle";
+      select.title = labelFor(item);
+      select.setAttribute("aria-pressed", String(selectedIds.has(item.id) || item.id === selectedId));
+
+      const typeIcon = doc.createElement("span");
+      typeIcon.className = "layer-type-icon layer-type-" + item.type;
+      typeIcon.setAttribute("aria-hidden", "true");
+      typeIcon.textContent = ({image:"IMG",text:"T",rect:"▧"}[item.type] || "•");
+
+      const name = doc.createElement("span");
+      name.className = "layer-name";
+      name.textContent = labelFor(item);
+
+      const type = doc.createElement("span");
+      type.className = "layer-type-label";
+      type.textContent = item.groupId ? "グループ内 · " + ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー") : ({image:"画像",text:"テキスト",rect:"図形"}[item.type] || "レイヤー");
+
+      const details = doc.createElement("span");
+      details.className = "layer-details";
+      details.append(name,type);
+      select.append(typeIcon,details);
+      select.addEventListener("click",event => { selectItem(item,event.shiftKey); renderAll(); },{signal});
+
+      const visibility = doc.createElement("button");
+      visibility.type = "button";
+      visibility.className = "layer-action layer-visibility nostyle";
+      visibility.textContent = item.visible ? "◉" : "○";
+      visibility.title = item.visible ? "非表示にする" : "表示する";
+      visibility.setAttribute("aria-label", visibility.title);
+      visibility.setAttribute("aria-pressed",String(!!item.visible));
+      visibility.addEventListener("click",() => { item.visible=!item.visible; saveHistory(); renderAll(); },{signal});
+
+      const lock = doc.createElement("button");
+      lock.type = "button";
+      lock.className = "layer-action layer-lock nostyle";
+      lock.textContent = item.locked ? "▣" : "◇";
+      lock.title = item.locked ? "ロック解除" : "ロック";
+      lock.setAttribute("aria-label", lock.title);
+      lock.setAttribute("aria-pressed",String(!!item.locked));
+      lock.addEventListener("click",() => { item.locked=!item.locked; saveHistory(); renderAll(); },{signal});
+
+      row.addEventListener("contextmenu", event => showContextMenu(event, item), {signal});
+      row.append(select,visibility,lock);
+      list.append(row);
+    });
+  };
+
+  const updateProperties = () => {
+    const item = selected();
+    const selectedTextItems = [...selectedIds]
+      .map(id => items.find(layer => layer.id === id))
+      .filter(layer => layer?.type === "text" && !layer.locked);
+    const textItem = item?.type === "text" ? item : selectedTextItems[0] || null;
+    const formatField=$id("property-text");
+    const nextTextValue=item?.type==="text"?item.text:"";
+    if(formatField.value!==nextTextValue) formatField.value=nextTextValue;
+    const formatStart=formatField.selectionStart||0,formatEnd=formatField.selectionEnd||0;
+    const formatIndex=formatStart;
+    const activeRun=textItem && formatStart<formatEnd?(()=>{
+      let offset=0;
+      for(const run of textRuns(textItem)){
+        const end=offset+String(run.text??"").length;
+        if(formatIndex<end)return run;
+        offset=end;
+      }
+      return {};
+    })():{};
+    const activeGradient=activeRun.gradient ?? textItem?.gradient;
+    const selectedRunGradient=!!activeGradient?.enabled;
+    $id("delete-item").disabled = !selectedIds.size || [...selectedIds].every(id => items.find(layer => layer.id === id)?.locked);
+    $id("group-items").disabled = selectedIds.size < 2 || [...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
+    $id("ungroup-items").disabled = ![...selectedIds].some(id => items.find(layer => layer.id === id)?.groupId);
+    $id("background-properties").hidden = !!item;
+    $id("item-properties").hidden = !item;
+    $id("property-name").disabled = !item || item.locked;
+    $id("property-text").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-bold").disabled = selectedTextItems.length === 0;
+    $id("property-italic").disabled = selectedTextItems.length === 0;
+    $id("property-color").disabled = !item || item.type === "image" || item.locked;
+    $id("property-background-color").disabled = !item || item.type !== "text" || item.locked || !item.backgroundEnabled;
+    $id("property-background-enabled").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-stroke-color").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
+    $id("property-stroke-width").disabled = !item || !["text","rect","ellipse","path"].includes(item.type) || item.locked;
+    $id("property-gradient").disabled = !item || item.type === "image" || item.locked;
+    $id("property-gradient-color").disabled = !item || item.type === "image" || item.locked || !activeGradient?.enabled;
+    $id("property-gradient-angle").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
+    $id("property-gradient-direction").disabled = !item || item.type === "image" || item.locked || !(item.gradient?.enabled || selectedRunGradient);
+    $id("property-size").disabled = !item || item.type !== "text" || item.locked;
+    $id("property-opacity").disabled = !item || item.locked;
+    updateTextSelectionInfo();
+    if (!item) return;
+    $id("property-name").value = item.name || "";
+    $id("property-bold").checked = activeRun.bold===undefined?!!textItem?.bold:!!activeRun.bold;
+    $id("property-italic").checked = activeRun.italic===undefined?!!textItem?.italic:!!activeRun.italic;
+    $id("property-color").value = activeRun.color || item.color || "#16845b";
+    $id("property-background-color").value = item.backgroundColor || "#ffffff";
+    $id("property-background-enabled").checked = !!item.backgroundEnabled;
+    $id("property-stroke-color").value = item.stroke || "#17212b";
+    $id("property-stroke-width").value = item.strokeWidth ?? 0;
+    $id("property-stroke-width-value").textContent = `${item.strokeWidth ?? 0} px`;
+    $id("property-gradient").checked = !!activeGradient?.enabled;
+    $id("property-gradient-color").value = activeGradient?.color || "#ffffff";
+    $id("property-gradient-angle").value = activeGradient?.angle ?? 0;
+    $id("property-gradient-angle-value").textContent = `${activeGradient?.angle ?? 0}°`;
+    const gradientAngle = Number(activeGradient?.angle ?? 0);
+    $id("property-gradient-direction").value = [0,45,90,135,180,225,270,315].includes(gradientAngle) ? String(gradientAngle) : "custom";
+    $id("property-size").value = item.size || 48;
+    $id("property-opacity").value = Math.round((item.opacity ?? 1)*100);
+  };
+
+  const renderAll = () => { draw(); renderLayers(); updateProperties(); };
+  const addItem = item => {
+    item.id = makeId();
+    item.name ||= labelFor(item);
+    item.visible = true;
+    item.locked = false;
+    item.opacity = 1;
+    items.push(item);
+    selectedId = item.id;
+    selectedIds = new Set([item.id]);
+    saveHistory();
+    renderAll();
+  };
+
+  const toPoint = event => {
+    const rect = canvas.getBoundingClientRect();
+    return {x:(event.clientX-rect.left)*W/rect.width,y:(event.clientY-rect.top)*H/rect.height};
+  };
+  let inlineTextEditor = null;
+  const finishInlineTextEdit = (cancel = false) => {
+    if (!inlineTextEditor) return;
+    const {element,item,originalText,sync} = inlineTextEditor;
+    if (!cancel) sync();
+    inlineTextEditor = null;
+    if (cancel) {
+      item.text = originalText;
+      item.runs=[{text:originalText}];
+    } else if (!item.text?.trim()) {
+      const index = items.findIndex(layer => layer.id === item.id);
+      if (index >= 0) items.splice(index, 1);
+      if (selectedId === item.id) selectedId = null;
+    }
+    element.remove();
+    if (!cancel && (item.text !== originalText || !item.text?.trim())) saveHistory();
+    renderAll();
+  };
+  const startInlineTextEdit = item => {
+    if (!item || item.type !== "text" || item.locked || inlineTextEditor) return;
+    selectedId = item.id;
+    renderAll();
+    const board = $(".canvas-board", root);
+    const boardRect = board.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    const scaleX = canvasRect.width / W;
+    const scaleY = canvasRect.height / H;
+    const offsetX = canvasRect.left - boardRect.left;
+    const offsetY = canvasRect.top - boardRect.top;
+    const editor = doc.createElement("div");
+    const layout = textLayout(item);
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const renderRuns = () => textRuns(item).map(run => {
+      const gradient = run.gradient ? ` data-gradient="${escapeHtml(JSON.stringify(run.gradient))}"` : "";
+      const color = run.color ? ` data-color="${escapeHtml(run.color)}"` : "";
+      const bold = run.bold === undefined ? "" : ` data-bold="${run.bold}"`;
+      const italic = run.italic === undefined ? "" : ` data-italic="${run.italic}"`;
+      const style = [run.color ? `color:${run.color}` : "",run.bold ? "font-weight:700" : run.bold === false ? "font-weight:400" : "",run.italic ? "font-style:italic" : run.italic === false ? "font-style:normal" : ""].filter(Boolean).join(";");
+      return `<span${gradient}${color}${bold}${italic}${style ? ` style="${style}"` : ""}>${escapeHtml(run.text).replace(/\n/g,"<br>")}</span>`;
+    }).join("");
+    const syncEditorModel = () => {
+      const runs = [];
+      const append = (value,style) => {
+        if (!value) return;
+        const previous = runs.at(-1);
+        if (previous && JSON.stringify(Object.fromEntries(Object.entries(previous).filter(([key])=>key!=="text"))) === JSON.stringify(style)) previous.text += value;
+        else runs.push({...style,text:value});
+      };
+      const appendNewline = style => append("\n",style);
+      const walk = (node, inherited = {}) => {
+        if (node.nodeType === Node.TEXT_NODE) { append(node.nodeValue,inherited); return; }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        if (node.tagName === "BR") { appendNewline(inherited); return; }
+        const isBlock = ["DIV","P"].includes(node.tagName);
+        const startsWithBreak = node.firstChild?.nodeType === Node.ELEMENT_NODE && node.firstChild.tagName === "BR";
+        if (isBlock && runs.length && !runs.at(-1).text.endsWith("\n") && !startsWithBreak) appendNewline(inherited);
+        const style = {...inherited};
+        if (node.dataset?.color) style.color = node.dataset.color;
+        if (node.dataset?.gradient) { try { style.gradient = JSON.parse(node.dataset.gradient); } catch {} }
+        if (node.dataset?.bold !== undefined) style.bold = node.dataset.bold === "true";
+        else if (["B","STRONG"].includes(node.tagName) || Number.parseInt(node.style.fontWeight,10)>=600) style.bold = true;
+        if (node.dataset?.italic !== undefined) style.italic = node.dataset.italic === "true";
+        else if (["I","EM"].includes(node.tagName) || node.style.fontStyle === "italic") style.italic = true;
+        for (const child of node.childNodes) walk(child,style);
+      };
+      for (const child of editor.childNodes) walk(child,{});
+      item.runs = runs.length ? runs : [{text:""}];
+      item.text = runs.map(run=>run.text).join("");
+      const nextLayout = textLayout(item);
+      editor.style.width = `${Math.max(48,nextLayout.width+8)*scaleX}px`;
+      editor.style.height = editor.style.minHeight = `${nextLayout.height*scaleY}px`;
+      editor.style.lineHeight = `${nextLayout.lineHeight*scaleY}px`;
+      draw();
+    };
+    editor.className = "canvas-inline-text-editor";
+    editor.contentEditable = "true";
+    editor.setAttribute("role","textbox");
+    editor.setAttribute("aria-label","テキストをその場で編集");
+    editor.setAttribute("aria-multiline","true");
+    editor.spellcheck = false;
+    editor.innerHTML = renderRuns();
+    Object.assign(editor.style, {
+      position:"absolute",
+      left:`${offsetX+item.x*scaleX}px`,
+      top:`${offsetY+item.y*scaleY}px`,
+      width:`${Math.max(48,layout.width+8)*scaleX}px`,
+      height:`${layout.height*scaleY}px`,
+      minHeight:`${layout.height*scaleY}px`,
+      font:`${textFontStyle(item)} ${textFontWeight(item)} ${item.size*scaleY}px ${item.fontFamily||"system-ui, sans-serif"}`,
+      lineHeight:`${layout.lineHeight*scaleY}px`,
+      color:item.color||"#17212b"
+    });
+    board.append(editor);
+    inlineTextEditor = {element:editor,item,originalText:item.text||"",sync:syncEditorModel};
+    editor.addEventListener("input",syncEditorModel,{signal});
+    editor.addEventListener("keydown",event => {
+      if (event.key==="Enter" && !event.shiftKey) {
+        event.preventDefault();
+        editor.blur();
+      } else if (event.key==="Enter" && event.shiftKey) {
+        event.preventDefault();
+        editor.focus();
+        const selection=window.getSelection();
+        if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) {
+          const range=doc.createRange();
+          range.selectNodeContents(editor);
+          range.collapse(false);
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        }
+        doc.execCommand("insertLineBreak",false);
+        syncEditorModel();
+      } else if (event.key==="Escape") {
+        event.preventDefault();
+        finishInlineTextEdit(true);
+      }
+    },{signal});
+    editor.addEventListener("blur",()=>{if(inlineTextEditor?.element===editor)finishInlineTextEdit();},{signal});
+    editor.focus();
+    const selection=window.getSelection();
+    const range=doc.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+
+  canvas.addEventListener("dblclick", event => {
+    const item = hitTest(toPoint(event));
+    if (item?.type === "text") {
+      event.preventDefault();
+      event.stopPropagation();
+      startInlineTextEdit(item);
+    }
+  }, {signal});
+
+  const hitTest = point => {
+    for (let i=items.length-1;i>=0;i--) {
+      const item=items[i];
+      if (!item.visible) continue;
+      const b=bounds(item);
+      if (point.x>=b.x-5 && point.x<=b.x+b.width+5 && point.y>=b.y-5 && point.y<=b.y+b.height+5) return item;
+    }
+    return null;
+  };
+
+  const contextMenu = doc.createElement("div");
+  contextMenu.className = "editor-context-menu";
+  contextMenu.setAttribute("role", "menu");
+  contextMenu.setAttribute("aria-label", "編集メニュー");
+  contextMenu.hidden = true;
+  root.append(contextMenu);
+
+  const closeContextMenu = () => {
+    contextMenu.hidden = true;
+    contextMenu.replaceChildren();
+  };
+  const addMenuItem = (label, action, options = {}) => {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "editor-context-item nostyle" + (options.danger ? " is-danger" : "");
+    button.setAttribute("role", "menuitem");
+    button.textContent = label;
+    button.disabled = !!options.disabled;
+    button.addEventListener("click", () => {
+      closeContextMenu();
+      action();
+    }, {signal});
+    contextMenu.append(button);
+  };
+  const addMenuSeparator = () => {
+    const separator = doc.createElement("div");
+    separator.className = "editor-context-separator";
+    separator.setAttribute("role", "separator");
+    contextMenu.append(separator);
+  };
+  const showContextMenu = (event, item = null) => {
+    event.preventDefault();
+    if (item) {
+      if (!selectedIds.has(item.id)) selectItem(item);
+      else selectedId = item.id;
+      renderAll();
+    } else {
+      selectedId = null;
+      selectedIds.clear();
+      renderAll();
+    }
+    contextMenu.replaceChildren();
+    if (!item) {
+      addMenuItem("テキストを追加", () => addItem({
+        type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400
+      }));
+      addMenuItem("長方形を追加", () => addItem({
+        type:"rect",name:"長方形",x:120,y:120,width:260,height:150,color:"#16845b"
+      }));
+    } else {
+      const index = items.findIndex(layer => layer.id === item.id);
+      if (selectedIds.size > 1 && !item.groupId) addMenuItem("グループ化", groupSelected);
+      if (item.groupId) addMenuItem("グループ解除", ungroupSelected);
+      addMenuSeparator();
+      addMenuItem("複製", duplicateSelected, {disabled:item.locked});
+      addMenuSeparator();
+      addMenuItem("最前面へ移動", () => moveLayer(item.id, items.length - 1), {disabled:index === items.length - 1});
+      addMenuItem("前面へ移動", () => moveLayer(item.id, index + 1), {disabled:index === items.length - 1});
+      addMenuItem("背面へ移動", () => moveLayer(item.id, index - 1), {disabled:index === 0});
+      addMenuItem("最背面へ移動", () => moveLayer(item.id, 0), {disabled:index === 0});
+      addMenuSeparator();
+      addMenuItem(item.locked ? "ロック解除" : "ロック", () => {
+        item.locked = !item.locked;
+        saveHistory();
+        renderAll();
+      });
+      addMenuItem("プロパティを表示", () => setPanelVisible("properties", true));
+      addMenuSeparator();
+      addMenuItem("削除", deleteSelected, {danger:true,disabled:item.locked});
+    }
+    contextMenu.hidden = false;
+    const margin = 8;
+    const menuWidth = contextMenu.offsetWidth;
+    const menuHeight = contextMenu.offsetHeight;
+    contextMenu.style.left = Math.max(margin, Math.min(event.clientX, window.innerWidth - menuWidth - margin)) + "px";
+    contextMenu.style.top = Math.max(margin, Math.min(event.clientY, window.innerHeight - menuHeight - margin)) + "px";
+    contextMenu.querySelector("button:not(:disabled)")?.focus();
+  };
+  const moveLayer = (id, targetIndex) => {
+    const item=items.find(layer=>layer.id===id);
+    if(!item) return;
+    const moving=item.groupId ? items.filter(layer=>layer.groupId===item.groupId) : [item];
+    const movingIds=new Set(moving.map(layer=>layer.id));
+    const remaining=items.filter(layer=>!movingIds.has(layer.id));
+    const originalIndex=items.findIndex(layer=>layer.id===id);
+    const beforeCount=items.slice(0,originalIndex).filter(layer=>!movingIds.has(layer.id)).length;
+    let insertAt=Math.max(0,Math.min(targetIndex>=originalIndex ? targetIndex-moving.length+1 : targetIndex,remaining.length));
+    if(targetIndex===originalIndex) return;
+    remaining.splice(insertAt,0,...moving);
+    items.splice(0,items.length,...remaining);
+    selectedId=id;
+    selectedIds=new Set(moving.map(layer=>layer.id));
+    saveHistory();
+    renderAll();
+  };
+  canvas.addEventListener("contextmenu", event => {
+    const point = toPoint(event);
+    showContextMenu(event, hitTest(point));
+  }, {signal});
+  root.addEventListener("pointerdown", event => {
+    if (!contextMenu.hidden && !contextMenu.contains(event.target)) closeContextMenu();
+  }, {signal});
+  root.addEventListener("keydown", event => {
+    if (!contextMenu.hidden && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeContextMenu();
+    }
+  }, {capture:true,signal});
+
+
+  const getSelectionBounds = ids => {
+    const selectedItems = items.filter(item => ids.has(item.id) && item.visible);
+    if (!selectedItems.length) return null;
+    const rects = selectedItems.map(bounds);
+    const left = Math.min(...rects.map(rect => rect.x));
+    const top = Math.min(...rects.map(rect => rect.y));
+    const right = Math.max(...rects.map(rect => rect.x + rect.width));
+    const bottom = Math.max(...rects.map(rect => rect.y + rect.height));
+    return {x:left,y:top,width:right-left,height:bottom-top};
+  };
+
+  const unionBounds = rects => ({
+    x: Math.min(...rects.map(rect => rect.x)),
+    y: Math.min(...rects.map(rect => rect.y)),
+    width: Math.max(...rects.map(rect => rect.x + rect.width)) - Math.min(...rects.map(rect => rect.x)),
+    height: Math.max(...rects.map(rect => rect.y + rect.height)) - Math.min(...rects.map(rect => rect.y))
+  });
+
+  const findAlignment = (movingBounds, movingIds) => {
+    const rect = canvas.getBoundingClientRect();
+    const thresholdX = 8 * W / Math.max(1, rect.width);
+    const thresholdY = 8 * H / Math.max(1, rect.height);
+    const targetsX = [0, W / 2, W];
+    const targetsY = [0, H / 2, H];
+    for (const item of items) {
+      if (!item.visible || movingIds.has(item.id)) continue;
+      const b = bounds(item);
+      targetsX.push(b.x, b.x + b.width / 2, b.x + b.width);
+      targetsY.push(b.y, b.y + b.height / 2, b.y + b.height);
+    }
+    const sourceX = [movingBounds.x, movingBounds.x + movingBounds.width / 2, movingBounds.x + movingBounds.width];
+    const sourceY = [movingBounds.y, movingBounds.y + movingBounds.height / 2, movingBounds.y + movingBounds.height];
+    const best = {x: 0, y: 0, guideX: null, guideY: null, distanceX: Infinity, distanceY: Infinity};
+    for (const source of sourceX) for (const target of targetsX) {
+      const delta = target - source, distance = Math.abs(delta);
+      if (distance <= thresholdX && distance < best.distanceX) {
+        best.x = delta; best.guideX = target; best.distanceX = distance;
+      }
+    }
+    for (const source of sourceY) for (const target of targetsY) {
+      const delta = target - source, distance = Math.abs(delta);
+      if (distance <= thresholdY && distance < best.distanceY) {
+        best.y = delta; best.guideY = target; best.distanceY = distance;
+      }
+    }
+    return best;
+  };
+
+  const activePointers = new Map();
+  let pinchGesture = null;
+  canvas.addEventListener("pointerdown",event => {
+    if (event.button !== 0) return;
+    activePointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
+    if (activePointers.size === 2) {
+      gesture = null;
+      const points = [...activePointers.values()];
+      const centerX = (points[0].x+points[1].x)/2;
+      const centerY = (points[0].y+points[1].y)/2;
+      const boardRect = canvasBoard.getBoundingClientRect();
+      pinchGesture = {
+        distance: Math.hypot(points[1].x-points[0].x, points[1].y-points[0].y),
+        zoom,
+        anchorX: (centerX-boardRect.left)/zoom,
+        anchorY: (centerY-boardRect.top)/zoom
+      };
+      canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    if (pinchGesture) return;
+    const point=toPoint(event);
+    if(activeTool==="freehand"){
+      const item={type:"path",name:"フリーハンド",path:"M "+point.x+" "+point.y,color:null,stroke:"#16845b",strokeWidth:4,x:0,y:0,width:W,height:H,pathBounds:{x:0,y:0,width:W,height:H},visible:true,locked:false,opacity:1};
+      item.id=makeId();items.push(item);selectedId=item.id;selectedIds=new Set([item.id]);
+      gesture={kind:"freehand",item,points:[point]};
+      canvas.setPointerCapture(event.pointerId);renderAll();return;
+    }
+    if(activeTool==="rect" || activeTool==="ellipse"){
+      const item={
+        type:activeTool==="rect"?"rect":"ellipse",
+        name:activeTool==="rect"?"長方形":"楕円",
+        x:point.x,y:point.y,width:1,height:1,color:"#16845b",visible:true,locked:false,opacity:1
+      };
+      item.id=makeId();items.push(item);selectedId=item.id;selectedIds=new Set([item.id]);
+      gesture={kind:"shape",item,startX:point.x,startY:point.y,changed:false};
+      canvas.setPointerCapture(event.pointerId);renderAll();return;
+    }
+    const hit=hitTest(point), active=selected();
+    const selectedItems = [...selectedIds].map(id => items.find(item => item.id === id)).filter(Boolean);
+    const selectionBounds = selectedIds.size > 1 ? getSelectionBounds(selectedIds) : null;
+    if (!event.shiftKey && selectedItems.length > 1 && selectionBounds &&
+        Math.abs(point.x-(selectionBounds.x+selectionBounds.width))<16 &&
+        Math.abs(point.y-(selectionBounds.y+selectionBounds.height))<16 &&
+        selectedItems.some(item => !item.locked)) {
+      const origins = selectedItems.filter(item => !item.locked).map(item => ({
+        id:item.id,x:item.x,y:item.y,width:item.width,height:item.height,size:item.size,strokeWidth:item.strokeWidth,flipX:!!item.flipX,flipY:!!item.flipY,
+        bounds:bounds(item)
+      }));
+      gesture = {
+        kind:"resize-group",startX:point.x,startY:point.y,
+        bounds:selectionBounds,origins,
+        aspectRatio:selectionBounds.width / Math.max(1,selectionBounds.height)
+      };
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (hit && active && hit.id === active.id && !event.shiftKey && selectedIds.size <= 1 && !active.locked) {
+      const b=bounds(active);
+      if (Math.abs(point.x-(b.x+b.width))<16 && Math.abs(point.y-(b.y+b.height))<16) {
+        const width=active.width || b.width, height=active.height || b.height;
+        gesture={kind:"resize",id:active.id,startX:point.x,startY:point.y,width,height,aspectRatio:width/height,size:active.size,strokeWidth:active.strokeWidth};
+        canvas.setPointerCapture(event.pointerId); return;
+      }
+    }
+    if (hit) {
+      selectItem(hit,event.shiftKey);
+      const movable=[...selectedIds].map(id=>items.find(layer=>layer.id===id)).filter(item=>item && !item.locked);
+      gesture=!event.shiftKey && movable.length ? {kind:"move-group",startX:point.x,startY:point.y,origins:movable.map(item=>({id:item.id,x:item.x,y:item.y,bounds:bounds(item)})),changed:false} : null;
+    } else {
+      gesture={kind:"select",startX:point.x,startY:point.y,currentX:point.x,currentY:point.y,baseSelection:event.shiftKey?new Set(selectedIds):new Set()};
+      if (!event.shiftKey) { selectedIds.clear(); selectedId=null; }
+    }
+    canvas.setPointerCapture(event.pointerId);
+    renderAll();
+  },{signal});
+
+  canvas.addEventListener("pointermove",event => {
+    if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
+    if (pinchGesture && activePointers.size >= 2) {
+      const points = [...activePointers.values()];
+      const distance = Math.hypot(points[1].x-points[0].x, points[1].y-points[0].y);
+      const centerX = (points[0].x+points[1].x)/2;
+      const centerY = (points[0].y+points[1].y)/2;
+      setZoom(pinchGesture.zoom * distance / Math.max(1, pinchGesture.distance));
+
+      // Keep the canvas point initially touched by the midpoint under the moving midpoint.
+      const stageRect = canvasStage.getBoundingClientRect();
+      const stageStyle = getComputedStyle(canvasStage);
+      const paddingLeft = parseFloat(stageStyle.paddingLeft) || 0;
+      const paddingTop = parseFloat(stageStyle.paddingTop) || 0;
+      const boardX = pinchGesture.anchorX * zoom;
+      const boardY = pinchGesture.anchorY * zoom;
+      canvasStage.scrollLeft = Math.max(0, boardX - (centerX-stageRect.left-paddingLeft));
+      canvasStage.scrollTop = Math.max(0, boardY - (centerY-stageRect.top-paddingTop));
+      event.preventDefault();
+      return;
+    }
+    if (!gesture || pinchGesture) return;
+    const point=toPoint(event);
+    if(gesture.kind==="freehand"){
+      gesture.points.push(point);
+      gesture.item.path="M "+gesture.points.map(p=>p.x+" "+p.y).join(" L ");
+      draw();return;
+    }
+    if(gesture.kind==="shape"){
+      let dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      if(event.shiftKey){
+        const size=Math.max(Math.abs(dx),Math.abs(dy));
+        dx=Math.sign(dx||1)*size;dy=Math.sign(dy||1)*size;
+      }
+      gesture.item.x=Math.min(gesture.startX,gesture.startX+dx);
+      gesture.item.y=Math.min(gesture.startY,gesture.startY+dy);
+      gesture.item.width=Math.max(1,Math.abs(dx));
+      gesture.item.height=Math.max(1,Math.abs(dy));
+      gesture.changed=Math.abs(dx)>2&&Math.abs(dy)>2;
+      draw();return;
+    }
+    if (gesture.kind==="select") {
+      alignmentGuides = null;
+      gesture.currentX=point.x; gesture.currentY=point.y;
+      const left=Math.min(gesture.startX,point.x),right=Math.max(gesture.startX,point.x);
+      const top=Math.min(gesture.startY,point.y),bottom=Math.max(gesture.startY,point.y);
+      selectedIds=new Set(gesture.baseSelection);
+      for (const layer of items) {
+        if (!layer.visible) continue;
+        const b=bounds(layer);
+        if (b.x<=right && b.x+b.width>=left && b.y<=bottom && b.y+b.height>=top) {
+          if (layer.groupId) {
+            for (const member of items) {
+              if (member.groupId === layer.groupId) selectedIds.add(member.id);
+            }
+          } else {
+            selectedIds.add(layer.id);
+          }
+        }
+      }
+      selectedId=[...selectedIds].at(-1) ?? null; draw(); return;
+    }
+    if (gesture.kind==="move-group") {
+      const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      const movingIds = new Set(gesture.origins.map(origin => origin.id));
+      const initialBounds = unionBounds(gesture.origins.map(origin => origin.bounds));
+      const proposedBounds = {...initialBounds,x:initialBounds.x+dx,y:initialBounds.y+dy};
+      const alignment = event.shiftKey
+        ? {x:0,y:0,guideX:null,guideY:null}
+        : findAlignment(proposedBounds,movingIds);
+      alignmentGuides = event.shiftKey ? null : {x:alignment.guideX,y:alignment.guideY};
+      for (const origin of gesture.origins) {
+        const item=items.find(layer=>layer.id===origin.id);
+        if (item) { item.x=origin.x+dx+alignment.x; item.y=origin.y+dy+alignment.y; }
+      }
+    } else if (gesture.kind==="resize-group") {
+      alignmentGuides = null;
+      const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      let rawX=(gesture.bounds.width+dx)/Math.max(1,gesture.bounds.width);
+      let rawY=(gesture.bounds.height+dy)/Math.max(1,gesture.bounds.height);
+      const preserveAspectRatio=event.shiftKey?!preserveAspectRatioByDefault:preserveAspectRatioByDefault;
+      if (preserveAspectRatio) {
+        const raw=Math.abs(dx/Math.max(1,gesture.bounds.width)) >= Math.abs(dy/Math.max(1,gesture.bounds.height)) ? rawX : rawY;
+        rawX=rawY=raw;
+      }
+      const scaleX=Math.sign(rawX || 1)*Math.max(.02,Math.abs(rawX));
+      const scaleY=Math.sign(rawY || 1)*Math.max(.02,Math.abs(rawY));
+      for (const origin of gesture.origins) {
+        const item=items.find(layer=>layer.id===origin.id);
+        if (!item) continue;
+        const b=origin.bounds;
+        const mappedX=gesture.bounds.x+(b.x-gesture.bounds.x)*scaleX;
+        const mappedY=gesture.bounds.y+(b.y-gesture.bounds.y)*scaleY;
+        item.x=scaleX<0 ? mappedX-b.width*Math.abs(scaleX) : mappedX;
+        item.y=scaleY<0 ? mappedY-b.height*Math.abs(scaleY) : mappedY;
+        item.flipX=!!origin.flipX !== (scaleX<0);
+        item.flipY=!!origin.flipY !== (scaleY<0);
+        const strokeScale = item.type==="text"
+          ? Math.abs(scaleY)
+          : (Math.abs(scaleX)+Math.abs(scaleY))/2;
+        if (item.type==="text") {
+          item.size=Math.max(12,Math.min(180,origin.size*strokeScale));
+        } else {
+          item.width=Math.max(12,origin.width*Math.abs(scaleX));
+          item.height=Math.max(12,origin.height*Math.abs(scaleY));
+        }
+        if (origin.strokeWidth != null) item.strokeWidth=origin.strokeWidth*strokeScale;
+      }
+    } else {
+      alignmentGuides = null;
+      const item=items.find(layer=>layer.id===gesture.id);
+      if (!item) return;
+      const dx=point.x-gesture.startX,dy=point.y-gesture.startY;
+      if (item.type==="text") {
+        item.size=Math.max(12,Math.min(180,gesture.size+dy*.35));
+        if (gesture.strokeWidth != null) item.strokeWidth=gesture.strokeWidth*(item.size/Math.max(1,gesture.size));
+      } else {
+        const width=Math.max(12,gesture.width+dx),height=Math.max(12,gesture.height+dy);
+        const preserveAspectRatio=event.shiftKey?!preserveAspectRatioByDefault:preserveAspectRatioByDefault;
+        if (preserveAspectRatio) {
+          if (Math.abs(dx/gesture.width)>=Math.abs(dy/gesture.height)) { item.width=width; item.height=Math.max(12,width/gesture.aspectRatio); }
+          else { item.height=height; item.width=Math.max(12,height*gesture.aspectRatio); }
+        } else { item.width=width; item.height=height; }
+        if (gesture.strokeWidth != null) {
+          const scale=(Math.abs(item.width/gesture.width)+Math.abs(item.height/gesture.height))/2;
+          item.strokeWidth=gesture.strokeWidth*scale;
+        }
+      }
+    }
+    gesture.changed=true; draw();
+  },{signal});
+
+  const finishGesture=event=>{
+    if (event?.pointerId !== undefined) activePointers.delete(event.pointerId);
+    if (pinchGesture) {
+      if (activePointers.size < 2) pinchGesture = null;
+      gesture = null;
+      alignmentGuides = null;
+      return;
+    }
+    if (gesture?.kind==="select") { gesture=null; alignmentGuides=null; renderAll(); return; }
+    if (gesture?.kind==="freehand") {
+      const points=gesture.points;
+      if(points.length<2) items.splice(items.indexOf(gesture.item),1);
+      else {
+        const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+        const left=Math.min(...xs),top=Math.min(...ys),right=Math.max(...xs),bottom=Math.max(...ys);
+        gesture.item.path="M "+points.map(p=>(p.x-left)+" "+(p.y-top)).join(" L ");
+        gesture.item.x=left;gesture.item.y=top;
+        gesture.item.width=Math.max(1,right-left);gesture.item.height=Math.max(1,bottom-top);
+        gesture.item.pathBounds={x:0,y:0,width:gesture.item.width,height:gesture.item.height};
+      }
+      gesture=null;saveHistory();renderAll();alignmentGuides=null;return;
+    }
+    if (gesture?.kind==="shape") {
+      if(gesture.changed) saveHistory();
+      else {
+        items.splice(items.findIndex(item=>item.id===gesture.item.id),1);
+        selectedId=null;selectedIds.clear();
+      }
+      gesture=null;renderAll();alignmentGuides=null;return;
+    }
+    if (gesture?.changed) { saveHistory(); renderAll(); }
+    gesture=null;
+    alignmentGuides=null;
+    draw();
+  };
+  canvas.addEventListener("pointerup",finishGesture,{signal});
+  canvas.addEventListener("pointercancel",finishGesture,{signal});
+
+  const fileToDataURL = file => new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=reject;
+    reader.readAsDataURL(file);
+  });
+
+  $id("image-file").addEventListener("change",async event=>{
+    const file=event.target.files?.[0];
+    if(!file) return;
+    if(!file.type.startsWith("image/")&&!file.name.toLowerCase().endsWith(".svg")){setStatus("画像またはSVGファイルを選択してください");return;}
+    try{
+      if(file.type==="image/svg+xml"||file.name.toLowerCase().endsWith(".svg")) await importSvgFile(file);
+      else{
+        const src=await fileToDataURL(file),image=await getImage(src);
+        const scale=Math.min(700/image.width,500/image.height,1);
+        addItem({type:"image",name:file.name.replace(/\\.[^.]+$/,"")||"画像",src,image,x:250,y:125,width:image.width*scale,height:image.height*scale});
+        setStatus("画像を追加しました");
+      }
+    }catch{setStatus("画像またはSVGを読み込めませんでした");}
+    event.target.value="";
+  },{signal});
+
+  $id("select-tool").addEventListener("click",()=>setStatus("選択ツール：クリックで選択、ドラッグで範囲選択"),{signal});
+  $id("group-items").addEventListener("click",groupSelected,{signal});
+  $id("ungroup-items").addEventListener("click",ungroupSelected,{signal});
+  $id("add-text").addEventListener("click",()=>{
+    addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400});
+    $id("property-text").focus();
+    $id("property-text").select();
+  },{signal});
+  const toolButtons={select:$id("select-tool"),rect:$id("add-rect"),ellipse:$id("ellipse-tool"),freehand:$id("freehand-tool")};
+  $id("add-rect").addEventListener("click",()=>{activeTool="rect";updateToolButtons();setStatus("長方形：ドラッグしてサイズを指定 · Shiftで正方形");},{signal});
+  const updateToolButtons=()=>{
+    for(const [name,button] of Object.entries(toolButtons)){
+      button.classList.toggle("is-active",activeTool===name);
+      button.setAttribute("aria-pressed",String(activeTool===name));
+    }
+  };
+  $id("select-tool").addEventListener("click",()=>{activeTool="select";updateToolButtons();setStatus("選択ツール");},{signal});
+  $id("freehand-tool").addEventListener("click",()=>{activeTool="freehand";updateToolButtons();setStatus("フリーハンド：ドラッグして描画");},{signal});
+  $id("ellipse-tool").addEventListener("click",()=>{activeTool="ellipse";updateToolButtons();setStatus("楕円：ドラッグしてサイズを指定 · Shiftで正円");},{signal});
+  $id("delete-item").addEventListener("click",deleteSelected,{signal});
+
+  const bindProperty=(id,property,convert=value=>value)=>{
+    $id(id).addEventListener("input",event=>{
+      const item=selected();
+      if(!item || item.locked) return;
+      item[property]=convert(event.target.value);
+      draw();
+    },{signal});
+    $id(id).addEventListener("change",()=>saveHistory(),{signal});
+  };
+  bindProperty("property-name","name");
+  const textField=$id("property-text");
+  const selectionInfo=$id("text-selection-info");
+  const updateTextSelectionInfo=()=>{
+    const item=selected();
+    if(!item || item.type!=="text"){selectionInfo.textContent="文字を選択すると、選択範囲に書式を適用できます。";return;}
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    const chosen=item.text.slice(start,end);
+    selectionInfo.textContent=chosen
+      ? `選択中の文字: '${chosen}' - (${item.name||"テキスト"})`
+      : `選択中の文字: なし - (${item.name||"テキスト"})（書式はレイヤー全体に適用）`;
+  };
+  const applyTextFormatting=(property,value,field=textField,target=selected())=>{
+    const item=target;
+    if(!item || item.type!=="text" || item.locked) return;
+    const start=field.selectionStart||0,end=field.selectionEnd||0;
+    if(start<end) splitTextRuns(item,start,end,{[property]:value});
+    else { item[property]=value; splitTextRuns(item,0,item.text.length,{[property]:value}); }
+    saveHistory();renderAll();
+    field.focus();
+    field.setSelectionRange(start,end);
+    updateTextSelectionInfo();
+    updateProperties();
+  };
+  ["select","keyup","mouseup","click","input"].forEach(type=>textField.addEventListener(type,updateProperties,{signal}));
+  bindProperty("property-text","text");
+  textField.addEventListener("input",()=>{
+    const item=selected();
+    if(!item || item.type!=="text") return;
+    item.runs=[{text:item.text}];
+    updateTextSelectionInfo();
+  },{signal});
+  for (const [id,property] of [["property-bold","bold"],["property-italic","italic"]]) {
+    $id(id).addEventListener("change",event=>applyTextFormatting(property,event.target.checked),{signal});
+  }
+  $id("property-color").addEventListener("input",event=>{
+    const item=selected(); if(!item || item.locked || item.type==="image") return;
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text") {
+      if(start<end) splitTextRuns(item,start,end,{color:event.target.value,gradient:{enabled:false}});
+      else { item.color=event.target.value; splitTextRuns(item,0,item.text.length,{color:event.target.value,gradient:{enabled:false}}); }
+    } else item.color=event.target.value;
+    draw();
+  },{signal});
+  $id("property-color").addEventListener("change",()=>{saveHistory();renderAll();},{signal});
+  $id("property-background-color").addEventListener("input",event=>{const item=selected();if(!item||item.locked||item.type!=="text")return;item.backgroundColor=event.target.value;draw();},{signal});
+  $id("property-background-color").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-background-enabled").addEventListener("change",event=>{const item=selected();if(!item||item.locked||item.type!=="text")return;item.backgroundEnabled=event.target.checked;saveHistory();renderAll();},{signal});
+  $id("property-stroke-color").addEventListener("input",event=>{const item=selected();if(!item||item.locked)return;item.stroke=event.target.value;draw();},{signal});
+  $id("property-stroke-color").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-stroke-width").addEventListener("input",event=>{const item=selected();if(!item||item.locked)return;item.strokeWidth=Number(event.target.value);$id("property-stroke-width-value").textContent=`${item.strokeWidth} px`;draw();},{signal});
+  $id("property-stroke-width").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-gradient").addEventListener("change",event=>{
+    const item=selected(); if(!item || item.locked || item.type==="image") return;
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    const gradient={...(item.gradient||{}),enabled:event.target.checked,color:item.gradient?.color||"#ffffff",angle:item.gradient?.angle??0};
+    if(item.type==="text") {
+      if(start<end) splitTextRuns(item,start,end,{gradient});
+      else { item.gradient=gradient; splitTextRuns(item,0,item.text.length,{gradient}); }
+    } else item.gradient=gradient;
+    saveHistory(); renderAll();
+  },{signal});
+  $id("property-gradient-color").addEventListener("input",event=>{
+    const item=selected(); if(!item || item.locked) return;
+    const start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text") {
+      const gradient={...(item.gradient||{}),enabled:true,color:event.target.value,angle:item.gradient?.angle??0};
+      if(start<end) splitTextRuns(item,start,end,{gradient});
+      else { item.gradient=gradient; splitTextRuns(item,0,item.text.length,{gradient}); }
+    } else if(item.gradient?.enabled) item.gradient.color=event.target.value;
+    draw();
+  },{signal});
+  $id("property-gradient-color").addEventListener("change",()=>saveHistory(),{signal});
+  $id("property-gradient-direction").addEventListener("change",event=>{
+    const item=selected(); if(!item || item.locked || event.target.value==="custom") return;
+    const angle=Number(event.target.value),start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text") {
+      const gradient={...(item.gradient||{}),enabled:true,angle};
+      if(start<end) splitTextRuns(item,start,end,{gradient});
+      else { item.gradient=gradient; splitTextRuns(item,0,item.text.length,{gradient}); }
+    } else if(item.gradient?.enabled) item.gradient.angle=angle;
+    $id("property-gradient-angle").value=String(angle);
+    $id("property-gradient-angle-value").textContent=`${angle}°`;
+    saveHistory(); renderAll();
+  },{signal});
+  $id("property-gradient-angle").addEventListener("input",event=>{
+    const item=selected(); if(!item || item.locked) return;
+    const angle=Number(event.target.value),start=textField.selectionStart||0,end=textField.selectionEnd||0;
+    if(item.type==="text") {
+      const gradient={...(item.gradient||{}),enabled:true,angle};
+      if(start<end) splitTextRuns(item,start,end,{gradient});
+      else { item.gradient=gradient; splitTextRuns(item,0,item.text.length,{gradient}); }
+    } else if(item.gradient?.enabled) item.gradient.angle=angle;
+    $id("property-gradient-angle-value").textContent=`${angle}°`;
+    $id("property-gradient-direction").value=[0,45,90,135,180,225,270,315].includes(angle)?String(angle):"custom";
+    draw();
+  },{signal});
+  $id("property-gradient-angle").addEventListener("change",()=>saveHistory(),{signal});
+  $id("background-color").addEventListener("input",event=>{
+    backgroundColor=event.target.value; draw();
+  },{signal});
+  $id("background-color").addEventListener("change",()=>{saveHistory();renderAll();},{signal});
+  bindProperty("property-size","size",Number);
+  bindProperty("property-opacity","opacity",value=>Number(value)/100);
+
+  const fullscreenButton=$id("editor-fullscreen");
+  const syncFullscreenButton=()=>{
+    const active=doc.fullscreenElement===root;
+    fullscreenButton.innerHTML=active?'<i data-lucide="minimize-2"></i>':'<i data-lucide="maximize-2"></i>';
+    fullscreenButton.title=active?"全画面を終了":"全画面表示";
+    fullscreenButton.setAttribute("aria-label",fullscreenButton.title);
+    createIcons?.({ icons: lucideIcons, root });
+  };
+  fullscreenButton.addEventListener("click",async()=>{
+    try {
+      if(doc.fullscreenElement===root) await doc.exitFullscreen();
+      else if(!doc.fullscreenElement) await root.requestFullscreen();
+    } catch { setStatus("全画面表示に切り替えられませんでした"); }
+  },{signal});
+  doc.addEventListener("fullscreenchange",syncFullscreenButton,{signal});
+  $id("editor-undo").addEventListener("click",()=>restore(historyIndex-1),{signal});
+  $id("editor-redo").addEventListener("click",()=>restore(historyIndex+1),{signal});
+  const isEditingField = target => target?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target?.tagName);
+  function groupSelected() {
+    const selectedLayers = items.filter(item => selectedIds.has(item.id));
+    if (selectedLayers.length < 2 || selectedLayers.some(item => item.groupId)) return;
+    const groupId = "group-" + nextId++;
+    for (const item of selectedLayers) item.groupId = groupId;
+    selectedId = selectedLayers[0].id;
+    selectedIds = new Set(selectedLayers.map(item => item.id));
+    saveHistory(); renderAll(); setStatus(`${selectedLayers.length}個のレイヤーをグループ化しました`);
+  }
+  function ungroupSelected() {
+    const groupIds = new Set([...selectedIds].map(id => items.find(item => item.id === id)?.groupId).filter(Boolean));
+    if (!groupIds.size) return;
+    for (const item of items) if (groupIds.has(item.groupId)) delete item.groupId;
+    saveHistory(); renderAll(); setStatus("グループを解除しました");
+  }
+  function deleteSelected() {
+    const targets=selectedIds.size?selectedIds:new Set(selectedId?[selectedId]:[]);
+    if (!targets.size) return;
+    for (let i=items.length-1;i>=0;i--) if (targets.has(items[i].id) && !items[i].locked) items.splice(i,1);
+    selectedIds.clear(); selectedId=null; saveHistory(); renderAll();
+  }
+  const duplicateSelected = () => {
+    const originals=items.filter(item=>selectedIds.has(item.id));
+    if(!originals.length || originals.some(item=>item.locked)) return;
+    const groupIds=new Map();
+    const copies=originals.map(item=>{
+      const copy={...item,id:makeId(),x:item.x+24,y:item.y+24,name:(item.name || labelFor(item))+" のコピー"};
+      if(item.groupId) {
+        if(!groupIds.has(item.groupId)) groupIds.set(item.groupId,"group-"+nextId++);
+        copy.groupId=groupIds.get(item.groupId);
+      }
+      return copy;
+    });
+    items.push(...copies);
+    selectedIds=new Set(copies.map(item=>item.id));
+    selectedId=copies[0].id;
+    saveHistory(); renderAll();
+  };
+
+  let clipboardLayers = [];
+  root.addEventListener("copy",event=>{
+    if(isEditingField(event.target)) return;
+    const originals=items.filter(item=>selectedIds.has(item.id));
+    if(!originals.length) return;
+    clipboardLayers=originals.map(item=>({...item}));
+    const payload=originals.map(({image,...item})=>item);
+    try { event.clipboardData?.setData("application/x-usefultools-image-editor",JSON.stringify(payload)); } catch {}
+    try { event.clipboardData?.setData("text/plain","UsefulTools Image Editor layers"); } catch {}
+    event.preventDefault();
+    setStatus(`${originals.length}個のレイヤーをコピーしました`);
+  },{signal});
+  const pasteLayerData = async layers => {
+    if(!Array.isArray(layers) || !layers.length) return false;
+    const groupIds=new Map(), copies=[];
+    for(const source of layers) {
+      const {image,...data}=source;
+      const copy={...data,id:makeId(),x:(Number(data.x)||0)+24,y:(Number(data.y)||0)+24,locked:false,name:(data.name || labelFor(data))+" のコピー"};
+      if(data.groupId) {
+        if(!groupIds.has(data.groupId)) groupIds.set(data.groupId,"group-"+nextId++);
+        copy.groupId=groupIds.get(data.groupId);
+      }
+      if(copy.src) {
+        try { copy.image=image || await getImage(copy.src); } catch { continue; }
+      } else if(image) copy.image=image;
+      copies.push(copy);
+    }
+    if(!copies.length) return false;
+    items.push(...copies);
+    selectedIds=new Set(copies.map(item=>item.id));
+    selectedId=copies[0].id;
+    saveHistory(); renderAll();
+    setStatus(`${copies.length}個のレイヤーを貼り付けました`);
+    return true;
+  };
+  root.addEventListener("paste",async event=>{
+    if(isEditingField(event.target)) return;
+    const custom=event.clipboardData?.getData("application/x-usefultools-image-editor");
+    if(custom) {
+      event.preventDefault();
+      try { await pasteLayerData(JSON.parse(custom)); } catch { setStatus("クリップボードのレイヤーを読み込めませんでした"); }
+      return;
+    }
+    if(clipboardLayers.length && event.clipboardData?.getData("text/plain")==="UsefulTools Image Editor layers") {
+      event.preventDefault();
+      await pasteLayerData(clipboardLayers);
+      return;
+    }
+    const imageItem=[...(event.clipboardData?.items || [])].find(item=>item.kind==="file" && item.type.startsWith("image/"));
+    if(imageItem) {
+      event.preventDefault();
+      const file=imageItem.getAsFile();
+      if(!file) return;
+      const reader=new FileReader();
+      reader.onload=async()=>{
+        try {
+          const src=String(reader.result), image=await getImage(src);
+          const scale=Math.min(900/image.width,600/image.height,1);
+          addItem({type:"image",name:"貼り付けた画像",src,image,x:(W-image.width*scale)/2,y:(H-image.height*scale)/2,width:image.width*scale,height:image.height*scale});
+          setStatus("画像を貼り付けました");
+        } catch { setStatus("クリップボードの画像を読み込めませんでした"); }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+    const text=event.clipboardData?.getData("text/plain")?.trim();
+    if(text) {
+      event.preventDefault();
+      addItem({type:"text",name:"貼り付けたテキスト",text,x:80,y:80,size:48,color:"#16845b",weight:400});
+    }
+  },{signal});
+  window.addEventListener("keydown",event=>{
+    if (!root.isConnected) return;
+    const eventPath = event.composedPath?.() || [];
+    const target = eventPath[0] || event.target;
+    const key=event.key.toLowerCase();
+    const command=event.ctrlKey||event.metaKey;
+    if(command && inlineTextEditor?.element===target && (key==="b" || key==="i")) {
+      event.preventDefault();
+      event.stopPropagation();
+      doc.execCommand(key==="b"?"bold":"italic",false);
+      inlineTextEditor.sync();
+      return;
+    }
+    if (isEditingField(target)) return;
+    if (command && key==="a") {
+      event.preventDefault();
+      selectedIds=new Set(items.filter(item=>item.visible).map(item=>item.id));
+      selectedId=[...selectedIds].at(-1) ?? null;
+      renderAll();
+      return;
+    }
+    if (command && key==="z") {
+      event.preventDefault();
+      restore(event.shiftKey?historyIndex+1:historyIndex-1);
+      return;
+    }
+    if (command && key==="s") {
+      event.preventDefault();
+      const link=doc.createElement("a");
+      link.download="image.png"; link.href=exportPng(); link.click();
+      setStatus("PNGを書き出しました");
+      return;
+    }
+    if (command && key==="d") {
+      event.preventDefault();
+      duplicateSelected();
+      return;
+    }
+    if (command && key==="g") {
+      event.preventDefault();
+      if (event.shiftKey) ungroupSelected(); else groupSelected();
+      return;
+    }
+    if (command || event.altKey) return;
+    if (["arrowup","arrowdown","arrowleft","arrowright"].includes(key)) {
+      const movable=[...selectedIds]
+        .map(id=>items.find(item=>item.id===id))
+        .filter(item=>item && item.visible && !item.locked);
+      if (!movable.length) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      const step=event.shiftKey?10:1;
+      const dx=key==="arrowleft"?-step:key==="arrowright"?step:0;
+      const dy=key==="arrowup"?-step:key==="arrowdown"?step:0;
+      for (const item of movable) { item.x+=dx; item.y+=dy; }
+      alignmentGuides=null;
+      saveHistory();
+      renderAll();
+      return;
+    }
+    if (key==="delete" || key==="backspace") {
+      event.preventDefault();
+      deleteSelected();
+    } else if (key==="escape") {
+      if(gesture?.kind==="shape" || gesture?.kind==="freehand"){
+        items.splice(items.findIndex(item=>item.id===gesture.item.id),1);
+        gesture=null;alignmentGuides=null;renderAll();
+        setStatus("描画をキャンセルしました");
+      } else {
+        selectedId=null; selectedIds.clear(); renderAll();
+      }
+    } else if (key==="v") {
+      event.preventDefault();
+      activeTool="select";
+      updateToolButtons();
+      setStatus("選択：クリックして選択、ドラッグして移動");
+    } else if (key==="t") {
+      event.preventDefault();
+      addItem({type:"text",name:"テキスト",text:"テキスト",x:100,y:100,size:54,color:"#17212b",weight:400});
+    } else if (key==="r") {
+      event.preventDefault();
+      activeTool="rect";updateToolButtons();
+      setStatus("長方形：ドラッグしてサイズを指定 · Shiftで正方形");
+    }
+  },{signal});
+
+
+  const escapeXml=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[char]));
+  const exportSvg=()=>{
+    const gradients=[];
+    const content=items.filter(item=>item.visible).map((item,index)=>{
+      const opacity=item.opacity??1;
+      let fill=escapeXml(item.color||"#16845b");
+      if(item.gradient?.enabled){
+        const id="gradient-"+index,angle=(Number(item.gradient.angle)||0)*Math.PI/180,dx=Math.cos(angle)*50,dy=Math.sin(angle)*50;
+        gradients.push(`<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%"><stop offset="0%" stop-color="${escapeXml(item.color||"#16845b")}"/><stop offset="100%" stop-color="${escapeXml(item.gradient.color||"#ffffff")}"/></linearGradient>`);
+        fill=`url(#${id})`;
+      }
+      const group=item.groupId?` data-group="${escapeXml(item.groupId)}"`:"";
+      const transform=item.flipX||item.flipY?` transform="translate(${item.x+(item.flipX?item.width:0)} ${item.y+(item.flipY?item.height:0)}) scale(${item.flipX?-1:1} ${item.flipY?-1:1}) translate(${item.flipX?-item.x:0} ${item.flipY?-item.y:0})"`:"";
+      const common=`opacity="${opacity}"${group}${transform}`;
+      const stroke=item.stroke&&item.strokeWidth>0?` stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth}"`:"";
+      if(item.type==="text"){
+        const b=bounds(item),layout=textLayout(item);
+        const bg=item.backgroundEnabled&&item.backgroundColor?`<rect x="${item.x}" y="${item.y}" width="${b.width}" height="${b.height}" fill="${escapeXml(item.backgroundColor)}" opacity="${opacity}"${group}/>`:"";
+        const spans=layout.lines.map((line,lineIndex)=>{
+          const runs=line.map((run,runIndex)=>{
+            let runFill=escapeXml(run.color||item.color||"#16845b");
+            if(run.gradient?.enabled){
+              const id=`text-gradient-${index}-${lineIndex}-${runIndex}`;
+              const angle=(Number(run.gradient.angle)||0)*Math.PI/180,dx=Math.cos(angle)*50,dy=Math.sin(angle)*50;
+              gradients.push(`<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%"><stop offset="0%" stop-color="${escapeXml(run.color||item.color||"#16845b")}"/><stop offset="100%" stop-color="${escapeXml(run.gradient.color||"#ffffff")}"/></linearGradient>`);
+              runFill=`url(#${id})`;
+            }
+            return `<tspan font-weight="${run.bold===undefined?textFontWeight(item):(run.bold?700:400)}" font-style="${run.italic===undefined?textFontStyle(item):(run.italic?"italic":"normal")}" fill="${runFill}">${escapeXml(run.text)}</tspan>`;
+          }).join("");
+          return `<tspan x="${item.x}" dy="${lineIndex===0?0:layout.lineHeight}">${runs}</tspan>`;
+        }).join("");
+        return bg+`<text x="${item.x}" y="${item.y+layout.ascent}" font-size="${item.size}" font-family="${escapeXml(item.fontFamily||"system-ui, sans-serif")}" ${stroke} xml:space="preserve" ${common}>${spans}</text>`;
+      }
+      if(item.type==="rect") return `<rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" fill="${fill}"${stroke} ${common}/>`;
+      if(item.type==="ellipse") return `<ellipse cx="${item.x+item.width/2}" cy="${item.y+item.height/2}" rx="${item.width/2}" ry="${item.height/2}" fill="${fill}"${stroke} ${common}/>`;
+      if(item.type==="path"&&item.path){const b=item.pathBounds||{x:0,y:0,width:item.width,height:item.height};return `<g transform="translate(${item.x} ${item.y}) scale(${item.width/Math.max(1,b.width)} ${item.height/Math.max(1,b.height)}) translate(${-b.x} ${-b.y})" opacity="${opacity}"${group}><path d="${escapeXml(item.path)}" fill="${item.color?fill:"none"}" fill-rule="${escapeXml(item.fillRule||"nonzero")}" ${item.stroke?`stroke="${escapeXml(item.stroke)}" stroke-width="${item.strokeWidth||1}" vector-effect="non-scaling-stroke"`:""}/></g>`;}
+      if(item.type==="image"&&item.src) return `<image x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" href="${escapeXml(item.src)}" opacity="${opacity}"${group}${transform}/>`;
+      return "";
+    }).join("");
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${gradients.join("")}</defs><rect width="100%" height="100%" fill="${escapeXml(backgroundColor)}"/>${content}</svg>`;
+  };
+  const exportMenu=$id("editor-export-options");
+  const exportMenuComponent=$(".editor-export-menu",root);
+  const closeExportMenu=()=>exportMenuComponent.close();
+
+  $id("editor-export-svg").addEventListener("click",()=>{
+    const url=URL.createObjectURL(new Blob([exportSvg()],{type:"image/svg+xml;charset=utf-8"}));
+    const link=doc.createElement("a");link.download="image.svg";link.href=url;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    closeExportMenu();setStatus("SVGを書き出しました");
+  },{signal});
+
+  const exportPng=()=>{
+    const old=selectedId;
+    selectedId=null; draw();
+    const data=canvas.toDataURL("image/png");
+    selectedId=old; draw();
+    return data;
+  };
+  $id("editor-export-png").addEventListener("click",()=>{
+    const link=doc.createElement("a");
+    link.download="image.png"; link.href=exportPng(); link.click();
+    closeExportMenu();setStatus("PNGを書き出しました");
+  },{signal});
+  $id("editor-apply").addEventListener("click", async () => {
+    if (!handoff) return;
+
+    const result = {
+      target: handoff.target || "image-editor",
+      dataUrl: exportPng(),
+      svg: handoff.target?.path?.toLowerCase().endsWith(".svg") ? exportSvg() : null,
+      document: handoff.target?.type === "web-playground" ? null : snapshot(),
+      playgroundState: handoff.playgroundState || null,
+      createdAt: Date.now()
+    };
+
+    if (mode === "virtual") {
+      if (typeof context.complete !== "function") return;
+      const button = $id("editor-apply");
+      button.disabled = true;
+      try {
+        await context.complete(result);
+        cleanSnapshot = JSON.stringify(snapshot());
+        setStatus("編集結果を元のツールに返しました");
+      } catch (error) {
+        button.disabled = false;
+        setStatus("編集結果を返せませんでした: " + error.message);
+      }
+      return;
+    }
+
+    if (!handoff.returnTo || !storage) return;
+    storage.set("imageEditor:result", result);
+    storage.delete("imageEditor:handoff");
+    const returnTo = handoff.returnTo;
+    handoff = null;
+    cleanSnapshot = JSON.stringify(snapshot());
+    setStatus("編集結果を元のツールに返しています");
+    window.spaRouter?.navigate(returnTo);
+  }, { signal });
+  $id("editor-reset").addEventListener("click",()=>{
+    items.length=0; selectedId=null; selectedIds.clear(); saveHistory(); renderAll(); setStatus("キャンバスをリセットしました");
+  },{signal});
+
+  const loadDocument=async documentData=>{
+    if(!documentData?.layers) return false;
+    items.length=0;
+    W = Math.max(1, Math.min(10000, Number(documentData.width) || W));
+    H = Math.max(1, Math.min(10000, Number(documentData.height) || H));
+    canvas.width = W;
+    canvas.height = H;
+    updateCanvasSizeUI();
+    backgroundColor=documentData.background || "#ffffff";
+    $id("background-color").value=backgroundColor;
+    for(const layer of documentData.layers){
+      const item={...layer};
+      if(item.src) item.image=await getImage(item.src);
+      items.push(item);
+    }
+    selectedId=null;
+    selectedIds.clear();
+    nextId = Math.max(0,...items.flatMap(item => [Number(String(item.id).split("-").pop()) || 0, Number(String(item.groupId || "").split("-").pop()) || 0])) + 1;
+    saveHistory();
+    renderAll();
+    return true;
+  };
+
+  await (async()=>{
+    if(handoff){
+      $id("canvas-size-controls").hidden = true;
+      $id("editor-apply").hidden = !(mode === "virtual" ? typeof context.complete === "function" : !!handoff.returnTo);
+      if (handoff.target?.type === "web-playground") {
+        $id("editor-apply").innerHTML = '<i data-lucide="check"></i> Playgroundに保存';
+      }
+      if(handoff.document) await loadDocument(handoff.document);
+      else if (handoff.svgSource) {
+        try {
+          await importSvgFile(new File([handoff.svgSource], handoff.fileName || "image.svg", { type: "image/svg+xml" }));
+        } catch { setStatus("連携元のSVGを読み込めませんでした"); }
+      } else if(handoff.source){
+        try {
+          const image=await getImage(handoff.source);
+          const scale=Math.min(1100/image.width,650/image.height,1);
+          addItem({type:"image",name:handoff.fileName || "元画像",src:handoff.source,image,x:(W-image.width*scale)/2,y:(H-image.height*scale)/2,width:image.width*scale,height:image.height*scale});
+        } catch { setStatus("連携元の画像を読み込めませんでした"); }
+      }
+    } else {
+      $id("canvas-size-controls").hidden = false;
+      $id("editor-apply").hidden=true;
+      setStatus("画像やテキストを追加して編集を始めましょう");
+    }
+    updateCanvasSizeUI();
+    if(!history.length) saveHistory();
+    cleanSnapshot = JSON.stringify(snapshot());
+    renderAll();
+  })();
+
+  const isDirty = () => cleanSnapshot !== null && JSON.stringify(snapshot()) !== cleanSnapshot;
+  const beforeNavigate = () => {
+    if (!isDirty()) return true;
+    const overlay = $id("unsaved-changes-overlay");
+    return new Promise(resolve => {
+      const handleClose = event => {
+        overlay.removeEventListener("close", handleClose);
+        resolve(event.detail?.reason === "confirm");
+      };
+      overlay.addEventListener("close", handleClose);
+      overlay.open();
+    });
+  };
+  $id("leave-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close("confirm"));
+  $id("stay-editor").addEventListener("click", () => $id("unsaved-changes-overlay").close());
+  if (mode === "normal") {
+    unregisterBeforeLeave = window.spaRouter?.beforeLeave({
+      beforeNavigate,
+      beforeUnload: isDirty,
+    }) || null;
+  }
+
+  return () => {
+    zoomObserver.disconnect();
+    closeContextMenu();
+    contextMenu.remove();
+    unregisterBeforeLeave?.();
+    unregisterBeforeLeave = null;
+  };
+};
+
+export { mount };

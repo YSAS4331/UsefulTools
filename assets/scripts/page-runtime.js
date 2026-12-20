@@ -1,1 +1,205 @@
-const moduleCache=new Map,executedOnceScripts=new Set;function resolveScriptUrl(e,t){const n=e.getAttribute("src");if(!n)throw new TypeError("page-script requires a src attribute.");return new URL(n,t).href}function getOnceKey(e){const t=new URL(e);return t.search="",t.hash="",t.origin+t.pathname}async function loadModule(e){let t=moduleCache.get(e);return t||(t=import(e).catch(n=>{throw moduleCache.get(e)===t&&moduleCache.delete(e),n}),moduleCache.set(e,t)),t}async function runCleanup(e,t){try{await e()}catch(e){console.error("[page-runtime] Cleanup failed:",t,e)}}export function createPageInstance({scripts:e=[],root:t,url:n,baseUrl:o=n,mode:r="normal",data:a,complete:i,signal:c}={}){if(!t)throw new TypeError("A page root is required.");if(!n)throw new TypeError("A page URL is required.");if("normal"!==r&&"virtual"!==r)throw new TypeError('mode must be "normal" or "virtual".');const u=[...e],s=new AbortController,l=[],p=()=>s.abort(c?.reason);c?.aborted?p():c?.addEventListener("abort",p,{once:!0});const d=Object.freeze({root:t,url:new URL(n,o),signal:s.signal,mode:r,data:a,complete:"function"==typeof i?i:void 0});let f="new",m=null,g=null;const w={context:d,mount:()=>m||("new"!==f?Promise.resolve(w):(f="mounting",m=(async()=>{for(const e of u){if(s.signal.aborted)break;let t;try{t=resolveScriptUrl(e,o)}catch(e){console.error("[page-runtime] Invalid page-script:",e);continue}const n=e.hasAttribute("once"),a=getOnceKey(t);try{const e=await loadModule(t);if(s.signal.aborted)break;let o=null;if("function"==typeof e.mount){const t=await e.mount(d);"function"==typeof t?o=t:"function"==typeof t?.unmount&&(o=()=>t.unmount())}else if("normal"===r&&"function"==typeof e.init)n&&executedOnceScripts.has(a)||(await e.init(),"function"==typeof e.unmount&&(o=()=>e.unmount()),n&&executedOnceScripts.add(a));else{if("virtual"===r)continue;console.warn("[page-runtime] Module has no usable mount(context) export:",t)}o&&(s.signal.aborted||"disposing"===f?await runCleanup(o,t):l.push({cleanup:o,url:t}))}catch(e){console.error("[page-runtime] Script execution failed:",t,e)}}return"disposing"!==f&&"disposed"!==f&&(f="mounted"),w})(),m)),unmount:async()=>g||("disposed"!==f?(f="disposing",s.abort(),c?.removeEventListener("abort",p),g=(async()=>{if(m)try{await m}catch(e){console.error("[page-runtime] Mount shutdown failed:",e)}for(const e of l.splice(0).reverse())await runCleanup(e.cleanup,e.url);f="disposed"})(),g):void 0),get state(){return f}};return w}
+const moduleCache = new Map();
+const executedOnceScripts = new Set();
+
+function resolveScriptUrl(element, baseUrl) {
+  const source = element.getAttribute("src");
+  if (!source) throw new TypeError("page-script requires a src attribute.");
+  return new URL(source, baseUrl).href;
+}
+
+function getOnceKey(url) {
+  const parsed = new URL(url);
+  parsed.search = "";
+  parsed.hash = "";
+  return parsed.origin + parsed.pathname;
+}
+
+async function loadModule(url) {
+  let promise = moduleCache.get(url);
+
+  if (!promise) {
+    promise = import(url).catch((error) => {
+      if (moduleCache.get(url) === promise) moduleCache.delete(url);
+      throw error;
+    });
+    moduleCache.set(url, promise);
+  }
+
+  return promise;
+}
+
+async function runCleanup(cleanup, url) {
+  try {
+    await cleanup();
+  } catch (error) {
+    console.error("[page-runtime] Cleanup failed:", url, error);
+  }
+}
+
+/**
+ * Creates an independently managed page-script lifecycle.
+ *
+ * @param {object} options
+ * @param {Iterable<Element>} options.scripts page-script elements, in document order.
+ * @param {Document|Element|ShadowRoot} options.root DOM scope exposed to page scripts.
+ * @param {string|URL} options.url The page URL.
+ * @param {string|URL} options.baseUrl Base URL used to resolve script sources.
+ * @param {"normal"|"virtual"} [options.mode="normal"] Execution mode.
+ * @param {*} [options.data] Caller-provided page data.
+ * @param {(value: *) => (void|Promise<void>)} [options.complete] Generic completion callback.
+ * @param {AbortSignal} [options.signal] Optional parent cancellation signal.
+ */
+export function createPageInstance({
+  scripts = [],
+  root,
+  url,
+  baseUrl = url,
+  mode = "normal",
+  data,
+  complete,
+  signal: parentSignal
+} = {}) {
+  if (!root) throw new TypeError("A page root is required.");
+  if (!url) throw new TypeError("A page URL is required.");
+  if (mode !== "normal" && mode !== "virtual") {
+    throw new TypeError('mode must be "normal" or "virtual".');
+  }
+
+  const scriptList = [...scripts];
+  const controller = new AbortController();
+  const cleanups = [];
+  const abortFromParent = () => controller.abort(parentSignal?.reason);
+  if (parentSignal?.aborted) abortFromParent();
+  else parentSignal?.addEventListener("abort", abortFromParent, { once: true });
+
+  const context = Object.freeze({
+    root,
+    url: new URL(url, baseUrl),
+    signal: controller.signal,
+    mode,
+    data,
+    complete: typeof complete === "function" ? complete : undefined
+  });
+
+  let state = "new";
+  let mountPromise = null;
+  let unmountPromise = null;
+
+  const instance = {
+    context,
+
+    mount() {
+      if (mountPromise) return mountPromise;
+      if (state !== "new") return Promise.resolve(instance);
+
+      state = "mounting";
+      mountPromise = (async () => {
+        for (const element of scriptList) {
+          if (controller.signal.aborted) break;
+
+          let scriptUrl;
+          try {
+            scriptUrl = resolveScriptUrl(element, baseUrl);
+          } catch (error) {
+            console.error("[page-runtime] Invalid page-script:", error);
+            continue;
+          }
+
+          const once = element.hasAttribute("once");
+          const onceKey = getOnceKey(scriptUrl);
+
+          try {
+            const module = await loadModule(scriptUrl);
+            if (controller.signal.aborted) break;
+
+            let cleanup = null;
+
+            if (typeof module.mount === "function") {
+              const result = await module.mount(context);
+
+              if (typeof result === "function") {
+                cleanup = result;
+              } else if (typeof result?.unmount === "function") {
+                cleanup = () => result.unmount();
+              }
+            } else if (mode === "normal" && typeof module.init === "function") {
+              // Compatibility bridge for existing pages. Legacy modules remain
+              // normal-navigation-only until they implement mount(context).
+              if (!(once && executedOnceScripts.has(onceKey))) {
+                await module.init();
+
+                if (typeof module.unmount === "function") {
+                  cleanup = () => module.unmount();
+                }
+
+                if (once) executedOnceScripts.add(onceKey);
+              }
+            } else if (mode === "virtual") {
+              // Legacy page scripts are intentionally ignored for virtual instances.
+              continue;
+            } else {
+              console.warn(
+                "[page-runtime] Module has no usable mount(context) export:",
+                scriptUrl
+              );
+            }
+
+            if (cleanup) {
+              if (controller.signal.aborted || state === "disposing") {
+                await runCleanup(cleanup, scriptUrl);
+              } else {
+                cleanups.push({ cleanup, url: scriptUrl });
+              }
+            }
+
+          } catch (error) {
+            console.error("[page-runtime] Script execution failed:", scriptUrl, error);
+          }
+        }
+
+        if (state !== "disposing" && state !== "disposed") {
+          state = "mounted";
+        }
+
+        return instance;
+      })();
+
+      return mountPromise;
+    },
+
+    async unmount() {
+      if (unmountPromise) return unmountPromise;
+      if (state === "disposed") return;
+
+      state = "disposing";
+      controller.abort();
+      parentSignal?.removeEventListener("abort", abortFromParent);
+
+      unmountPromise = (async () => {
+        // Wait for an in-flight mount to settle. Any disposer returned after
+        // abort is executed immediately by mount(), before it completes.
+        if (mountPromise) {
+          try {
+            await mountPromise;
+          } catch (error) {
+            console.error("[page-runtime] Mount shutdown failed:", error);
+          }
+        }
+
+        for (const entry of cleanups.splice(0).reverse()) {
+          await runCleanup(entry.cleanup, entry.url);
+        }
+
+        state = "disposed";
+      })();
+
+      return unmountPromise;
+    },
+
+    get state() {
+      return state;
+    }
+  };
+
+  return instance;
+}

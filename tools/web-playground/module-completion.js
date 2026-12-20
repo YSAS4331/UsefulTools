@@ -1,1 +1,314 @@
-const normalizePath=(e,t="")=>{const n=t?t.split("/").slice(0,-1):[];for(const t of String(e).split("/"))if(t&&"."!==t)if(".."===t){if(!n.length)return null;n.pop()}else n.push(t);return n.join("/")},nodeName=e=>"string"==typeof e?e:e?.name??e?.value??null,declarationNames=e=>e?"VariableDeclaration"===e.type?(e.declarations??[]).filter(e=>"Identifier"===e.id?.type).map(e=>e.id.name):["FunctionDeclaration","ClassDeclaration"].includes(e.type)&&e.id?.name?[e.id.name]:[]:[],createModuleCompletionContext=(e,t,n,s,o=new Map)=>{const{JavaScriptLexer:a,JavaScriptParser:r,ScopeAnalyzer:c}=s,l=new Map,i="web-playground:project";let p=!1,f=!1;const u=(e,t)=>{const n=l.get(e);if(n?.source===t)return n.result;const s=a.tokenize(t),o=r.parse(s,t,{sourceType:"module"}),i=c.analyze(o.ast,t),p={...o,...i};return l.set(e,{source:t,result:p}),p},m=(e,t)=>{if("string"!=typeof e||!e||/^[a-z][a-z\d+.-]*:/i.test(e)||e.startsWith("//"))return null;const s=normalizePath(e,t);if(!s)return null;const o=[s];return/\.[a-z\d]+$/i.test(s)||o.push(s+".js",s+".mjs",s+"/index.js"),o.find(e=>{const t=n.get(e);return t&&!t.binary&&"string"==typeof t.content})??null},d=e=>nodeName(e?.source),y=()=>{if(p)return;const s=new Map,o=[t],a=new Set(o);for(;o.length;){const e=o.shift(),t=n.get(e);if(t&&!t.binary&&"string"==typeof t.content)try{const n=u(e,t.content),r={name:e,parsed:n,symbols:new Map((n.symbols??[]).map(e=>[e.name,e])),classes:new Map((n.memberIndex?.classes??[]).map(e=>[e.name,e])),objects:n.memberIndex?.objects??{},instances:n.memberIndex?.instances??{},imports:new Map,exports:new Map};s.set(e,r);for(const t of n.ast?.body??[])if("ImportDeclaration"===t.type){const n=m(d(t),e);if(!n)continue;for(const e of t.specifiers??[]){const t=nodeName(e.local);t&&("ImportNamespaceSpecifier"===e.type?r.imports.set(t,{type:"namespace",target:n}):"ImportDefaultSpecifier"===e.type?r.imports.set(t,{type:"named",target:n,imported:"default"}):r.imports.set(t,{type:"named",target:n,imported:nodeName(e.imported)}))}}else if("ExportNamedDeclaration"===t.type){const n=t.source?m(d(t),e):null;if(t.declaration)for(const e of declarationNames(t.declaration))r.exports.set(e,{type:"local",local:e});for(const e of t.specifiers??[]){const t=nodeName(e.local),s=nodeName(e.exported);s&&t&&r.exports.set(s,n?{type:"remote",target:n,imported:t}:{type:"local",local:t})}n&&o.push(n)}else if("ExportDefaultDeclaration"===t.type)r.exports.set("default",{type:"default",declaration:t.declaration});else if("ExportAllDeclaration"===t.type){const n=m(d(t),e);if(n){const e=t.specifiers?.find(e=>"ExportNamespaceSpecifier"===e.type);e?r.exports.set(nodeName(e.exported),{type:"namespace",target:n}):r.exports.set("*",{type:"star",target:n}),o.push(n)}}for(const t of n.ast?.body??[]){if(!["ImportDeclaration","ExportNamedDeclaration","ExportAllDeclaration"].includes(t.type))continue;const n=m(d(t),e);n&&!a.has(n)&&(a.add(n),o.push(n))}}catch(t){console.warn("[web-playground] Module analysis failed:",e,t)}}const r=(e,t,n=new Set)=>{const o=s.get(e);if(!o)return null;const a=e+"::local::"+t;if(n.has(a))return null;const l=new Set(n).add(a),i=o.imports.get(t);if(i)return"namespace"===i.type?c(i.target,l):f(i.target,i.imported,l);const p=o.symbols.get(t);if(!p)return null;const u=p.initializer;if("Identifier"===u?.type){const n=r(e,u.name,l);if(n)return{...n,symbol:{...p,name:t}}}const m=o.classes.get(t)??null,d=o.objects[t]??null,y=o.instances[t]??null;return{symbol:p,classInfo:m,objectInfo:d,instanceClass:y?o.classes.get(y)??null:null,instanceClassName:y}},c=(e,t=new Set)=>{if(!s.get(e))return null;const n=[];for(const s of l(e,new Set)){const o=f(e,s,t);o&&n.push({name:s,kind:(o.objectInfo||o.classInfo||o.instanceClass,"property"),object:o.objectInfo??null,returnsThis:!1,className:o.classInfo?.name??o.instanceClass?.name??null})}return{namespace:!0,objectInfo:n}},l=(e,t=new Set)=>{if(t.has(e))return[];const n=s.get(e);if(!n)return[];const o=new Set(t).add(e),a=new Set([...n.exports.keys()].filter(e=>"*"!==e));for(const e of n.exports.values())if("star"===e.type)for(const t of l(e.target,o))"default"!==t&&a.add(t);return[...a]},f=(e,t,n=new Set)=>{const o=s.get(e);if(!o)return null;const a=e+"::export::"+t;if(n.has(a))return null;const l=new Set(n).add(a),i=o.exports.get(t);if(i){if("local"===i.type)return r(e,i.local,l);if("remote"===i.type)return f(i.target,i.imported,l);if("namespace"===i.type)return c(i.target,l);if("default"===i.type){const t=i.declaration,n=t?.id?.name;return n?r(e,n,l):null}}for(const e of o.exports.values()){if("star"!==e.type)continue;const n=f(e.target,t,l);if(n)return n}return null},y=[],g=[],b={},x={},h=s.get(t);if(h)for(const[e,t]of h.imports){if("namespace"===t.type){const n=c(t.target);n?.objectInfo&&(b[e]=n.objectInfo);continue}const n=f(t.target,t.imported);if(n){if(n.symbol&&y.push({...n.symbol,name:e}),n.classInfo)g.push({...n.classInfo,name:e});else if(n.instanceClass){const t=e+"$class";g.push({...n.instanceClass,name:t}),x[e]=t}if(n.objectInfo&&(b[e]=n.objectInfo),n.instanceClass&&!n.classInfo){const t=e+"$class";x[e]=t}}}e.completion.addContext(i,{javascript:{symbols:y,memberIndex:{classes:g,objects:b,instances:x}}})},g=()=>{f||p||(f=!0,queueMicrotask(()=>{f=!1,y()}))},b=new Set(o.values());b.add(e);for(const e of b)e.addEventListener("input",g);return y(),{refresh:y,dispose(){if(!p){p=!0;for(const e of b)e.removeEventListener("input",g);e.completion.removeContext(i)}}}};export const enableModuleCompletionContext=async(e,t,n,s,o)=>{const a=createModuleCompletionContext(e,t,n,s,o),r=async()=>a.dispose();return r.refresh=()=>a.refresh(),r};
+// Resolve project-local ES modules and expose only imported bindings to Editor2.
+// Editor2 remains independent of the VFS and keeps ownership of language completion.
+const normalizePath = (value, from = "") => {
+  const parts = from ? from.split("/").slice(0, -1) : [];
+  for (const part of String(value).split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!parts.length) return null;
+      parts.pop();
+    } else parts.push(part);
+  }
+  return parts.join("/");
+};
+
+const nodeName = node => {
+  if (typeof node === "string") return node;
+  return node?.name ?? node?.value ?? null;
+};
+
+const declarationNames = declaration => {
+  if (!declaration) return [];
+  if (declaration.type === "VariableDeclaration") {
+    return (declaration.declarations ?? [])
+      .filter(item => item.id?.type === "Identifier")
+      .map(item => item.id.name);
+  }
+  if (["FunctionDeclaration", "ClassDeclaration"].includes(declaration.type) && declaration.id?.name) {
+    return [declaration.id.name];
+  }
+  return [];
+};
+
+const createModuleCompletionContext = (editor, activeName, files, parserTools, editorInstances = new Map()) => {
+  const { JavaScriptLexer, JavaScriptParser, ScopeAnalyzer } = parserTools;
+  const cache = new Map();
+  const contextId = "web-playground:project";
+  let disposed = false;
+  let refreshQueued = false;
+
+  const parse = (name, source) => {
+    const cached = cache.get(name);
+    if (cached?.source === source) return cached.result;
+    const tokens = JavaScriptLexer.tokenize(source);
+    const parsed = JavaScriptParser.parse(tokens, source, { sourceType: "module" });
+    const analysis = ScopeAnalyzer.analyze(parsed.ast, source);
+    const result = { ...parsed, ...analysis };
+    cache.set(name, { source, result });
+    return result;
+  };
+
+  const resolveFile = (raw, fromName) => {
+    if (typeof raw !== "string" || !raw || /^[a-z][a-z\d+.-]*:/i.test(raw) || raw.startsWith("//")) return null;
+    const normalized = normalizePath(raw, fromName);
+    if (!normalized) return null;
+    const candidates = [normalized];
+    if (!/\.[a-z\d]+$/i.test(normalized)) {
+      candidates.push(normalized + ".js", normalized + ".mjs", normalized + "/index.js");
+    }
+    return candidates.find(name => {
+      const file = files.get(name);
+      return file && !file.binary && typeof file.content === "string";
+    }) ?? null;
+  };
+
+  const sourceOf = statement => nodeName(statement?.source);
+  const refresh = () => {
+    if (disposed) return;
+    const modules = new Map();
+    const pending = [activeName];
+    const queued = new Set(pending);
+
+    while (pending.length) {
+      const name = pending.shift();
+      const file = files.get(name);
+      if (!file || file.binary || typeof file.content !== "string") continue;
+      try {
+        const parsed = parse(name, file.content);
+        const record = {
+          name,
+          parsed,
+          symbols: new Map((parsed.symbols ?? []).map(symbol => [symbol.name, symbol])),
+          classes: new Map((parsed.memberIndex?.classes ?? []).map(item => [item.name, item])),
+          objects: parsed.memberIndex?.objects ?? {},
+          instances: parsed.memberIndex?.instances ?? {},
+          imports: new Map(),
+          exports: new Map()
+        };
+        modules.set(name, record);
+
+        for (const statement of parsed.ast?.body ?? []) {
+          if (statement.type === "ImportDeclaration") {
+            const target = resolveFile(sourceOf(statement), name);
+            if (!target) continue;
+            for (const specifier of statement.specifiers ?? []) {
+              const local = nodeName(specifier.local);
+              if (!local) continue;
+              if (specifier.type === "ImportNamespaceSpecifier") {
+                record.imports.set(local, { type: "namespace", target });
+              } else if (specifier.type === "ImportDefaultSpecifier") {
+                record.imports.set(local, { type: "named", target, imported: "default" });
+              } else {
+                record.imports.set(local, {
+                  type: "named",
+                  target,
+                  imported: nodeName(specifier.imported)
+                });
+              }
+            }
+          } else if (statement.type === "ExportNamedDeclaration") {
+            const target = statement.source ? resolveFile(sourceOf(statement), name) : null;
+            if (statement.declaration) {
+              for (const local of declarationNames(statement.declaration)) {
+                record.exports.set(local, { type: "local", local });
+              }
+            }
+            for (const specifier of statement.specifiers ?? []) {
+              const local = nodeName(specifier.local);
+              const exported = nodeName(specifier.exported);
+              if (!exported || !local) continue;
+              record.exports.set(exported, target
+                ? { type: "remote", target, imported: local }
+                : { type: "local", local });
+            }
+            if (target) pending.push(target);
+          } else if (statement.type === "ExportDefaultDeclaration") {
+            record.exports.set("default", {
+              type: "default",
+              declaration: statement.declaration
+            });
+          } else if (statement.type === "ExportAllDeclaration") {
+            const target = resolveFile(sourceOf(statement), name);
+            if (target) {
+              const namespaceSpecifier = statement.specifiers?.find(item => item.type === "ExportNamespaceSpecifier");
+              if (namespaceSpecifier) {
+                record.exports.set(nodeName(namespaceSpecifier.exported), { type: "namespace", target });
+              } else {
+                record.exports.set("*", { type: "star", target });
+              }
+              pending.push(target);
+            }
+          }
+        }
+
+        // Include dependencies referenced by any import/re-export, including
+        // declarations whose source nodes are represented differently by the parser.
+        for (const statement of parsed.ast?.body ?? []) {
+          if (!["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration"].includes(statement.type)) continue;
+          const target = resolveFile(sourceOf(statement), name);
+          if (target && !queued.has(target)) {
+            queued.add(target);
+            pending.push(target);
+          }
+        }
+      } catch (error) {
+        console.warn("[web-playground] Module analysis failed:", name, error);
+      }
+    }
+
+    const resolveLocal = (moduleName, localName, stack = new Set()) => {
+      const record = modules.get(moduleName);
+      if (!record) return null;
+      const key = moduleName + "::local::" + localName;
+      if (stack.has(key)) return null;
+      const nextStack = new Set(stack).add(key);
+
+      const imported = record.imports.get(localName);
+      if (imported) {
+        if (imported.type === "namespace") return makeNamespace(imported.target, nextStack);
+        return resolveExport(imported.target, imported.imported, nextStack);
+      }
+
+      const symbol = record.symbols.get(localName);
+      if (!symbol) return null;
+      const initializer = symbol.initializer;
+      if (initializer?.type === "Identifier") {
+        const alias = resolveLocal(moduleName, initializer.name, nextStack);
+        if (alias) return { ...alias, symbol: { ...symbol, name: localName } };
+      }
+      const classInfo = record.classes.get(localName) ?? null;
+      const objectInfo = record.objects[localName] ?? null;
+      const instanceClassName = record.instances[localName] ?? null;
+      const instanceClass = instanceClassName ? record.classes.get(instanceClassName) ?? null : null;
+      return { symbol, classInfo, objectInfo, instanceClass, instanceClassName };
+    };
+
+    const makeNamespace = (moduleName, stack = new Set()) => {
+      const record = modules.get(moduleName);
+      if (!record) return null;
+      const members = [];
+      for (const exportName of listExportNames(moduleName, new Set())) {
+        const entity = resolveExport(moduleName, exportName, stack);
+        if (!entity) continue;
+        members.push({
+          name: exportName,
+          kind: entity.objectInfo || entity.classInfo || entity.instanceClass ? "property" : "property",
+          object: entity.objectInfo ?? null,
+          returnsThis: false,
+          className: entity.classInfo?.name ?? entity.instanceClass?.name ?? null
+        });
+      }
+      return { namespace: true, objectInfo: members };
+    };
+
+    const listExportNames = (moduleName, seen = new Set()) => {
+      if (seen.has(moduleName)) return [];
+      const record = modules.get(moduleName);
+      if (!record) return [];
+      const nextSeen = new Set(seen).add(moduleName);
+      const names = new Set([...record.exports.keys()].filter(name => name !== "*"));
+      for (const descriptor of record.exports.values()) {
+        if (descriptor.type === "star") {
+          for (const name of listExportNames(descriptor.target, nextSeen)) {
+            if (name !== "default") names.add(name);
+          }
+        }
+      }
+      return [...names];
+    };
+
+    const resolveExport = (moduleName, exportName, stack = new Set()) => {
+      const record = modules.get(moduleName);
+      if (!record) return null;
+      const key = moduleName + "::export::" + exportName;
+      if (stack.has(key)) return null;
+      const nextStack = new Set(stack).add(key);
+      const direct = record.exports.get(exportName);
+      if (direct) {
+        if (direct.type === "local") return resolveLocal(moduleName, direct.local, nextStack);
+        if (direct.type === "remote") return resolveExport(direct.target, direct.imported, nextStack);
+        if (direct.type === "namespace") return makeNamespace(direct.target, nextStack);
+        if (direct.type === "default") {
+          const declaration = direct.declaration;
+          const localName = declaration?.id?.name;
+          if (localName) return resolveLocal(moduleName, localName, nextStack);
+          return null;
+        }
+      }
+      for (const descriptor of record.exports.values()) {
+        if (descriptor.type !== "star") continue;
+        const entity = resolveExport(descriptor.target, exportName, nextStack);
+        if (entity) return entity;
+      }
+      return null;
+    };
+
+    const symbols = [];
+    const classes = [];
+    const objects = {};
+    const instances = {};
+    const active = modules.get(activeName);
+    if (active) {
+      for (const [localName, imported] of active.imports) {
+        if (imported.type === "namespace") {
+          const namespace = makeNamespace(imported.target);
+          if (namespace?.objectInfo) objects[localName] = namespace.objectInfo;
+          continue;
+        }
+        const entity = resolveExport(imported.target, imported.imported);
+        if (!entity) continue;
+        if (entity.symbol) symbols.push({ ...entity.symbol, name: localName });
+        if (entity.classInfo) {
+          classes.push({ ...entity.classInfo, name: localName });
+        } else if (entity.instanceClass) {
+          const className = localName + "$class";
+          classes.push({ ...entity.instanceClass, name: className });
+          instances[localName] = className;
+        }
+        if (entity.objectInfo) objects[localName] = entity.objectInfo;
+        if (entity.instanceClass && !entity.classInfo) {
+          const className = localName + "$class";
+          instances[localName] = className;
+        }
+      }
+    }
+
+    editor.completion.addContext(contextId, {
+      javascript: {
+        symbols,
+        memberIndex: { classes, objects, instances }
+      }
+    });
+  };
+
+  const queueRefresh = () => {
+    if (refreshQueued || disposed) return;
+    refreshQueued = true;
+    queueMicrotask(() => {
+      refreshQueued = false;
+      refresh();
+    });
+  };
+
+  const observedEditors = new Set(editorInstances.values());
+  observedEditors.add(editor);
+  for (const instance of observedEditors) instance.addEventListener("input", queueRefresh);
+  refresh();
+
+  return {
+    refresh,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const instance of observedEditors) instance.removeEventListener("input", queueRefresh);
+      editor.completion.removeContext(contextId);
+    }
+  };
+};
+
+export const enableModuleCompletionContext = async (editor, activeName, files, parserTools, editorInstances) => {
+  const context = createModuleCompletionContext(editor, activeName, files, parserTools, editorInstances);
+  const cleanup = async () => context.dispose();
+  cleanup.refresh = () => context.refresh();
+  return cleanup;
+};

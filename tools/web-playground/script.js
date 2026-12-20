@@ -1,1 +1,2138 @@
-import{initEditors,loadEditor2,loadEditor2Modules}from"/assets/scripts/editor2.js";import{enableModuleCompletionContext}from"./module-completion.js";import{loadToolComponents}from"/tools/components/loader.js";import{VFS}from"https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";const $=(e,t=document)=>t.querySelector(e);let cleanup=null;const DEFAULT_FILES={"index.html":{lang:"html",content:'<main class="app">\n  <h1>Hello, Playground!</h1>\n  <p>HTML・CSS・JavaScriptを自由に追加して試してみよう。</p>\n</main>'}},isValidProjectPath=e=>"string"==typeof e&&e.length>0&&!e.startsWith("/")&&!e.includes("\\")&&!/[\u0000-\u001f\u007f]/.test(e)&&e.split("/").every(e=>e&&"."!==e&&".."!==e&&!/[<>:"|?*]/.test(e)&&!e.startsWith(".")),getEditorLanguage=e=>({html:"html",htm:"html",js:"javascript",mjs:"javascript",css:"css",json:"json",snippets:"json"}[String(e).split(".").pop().toLowerCase()]||"plain"),pathNormalize=(e,t="")=>{const n=t?t.split("/").slice(0,-1):[];for(const t of e.split("/"))if(t&&"."!==t)if(".."===t){if(!n.length)throw new Error(`Import path escapes project root: ${e}`);n.pop()}else n.push(t);return n.join("/")},resolveVfsUrl=(e,{root:t="",from:n="index.html"}={})=>{const a=String(e??"").trim();if(!a||/^(?:data:|blob:|https?:|mailto:|tel:|javascript:|#|\/\/)/i.test(a))return null;try{if(/^vfs:\/\//i.test(a)){const e=new URL(a);if("vfs:"!==e.protocol||!e.hostname||e.username||e.password||e.port)return null;const t=pathNormalize(decodeURIComponent(e.pathname).replace(/^\/+/,""),"index.html");return{root:e.hostname,path:t,search:e.search,hash:e.hash}}if(/^[a-z][a-z\d+.-]*:/i.test(a))return null;const e=new URL(a,"https://playground.local/"+n);if("https://playground.local"!==e.origin||e.username||e.password)return null;const o=decodeURIComponent(e.pathname).replace(/^\/+/,"");return{root:t,path:pathNormalize(o,"index.html"),search:e.search,hash:e.hash}}catch{return null}},toDataUrl=(e,t)=>`data:${t};charset=utf-8,${encodeURIComponent(e)}`,collectImportNodes=(e,t=[],n=new Set)=>{if(!e||"object"!=typeof e||n.has(e))return t;if(n.add(e),Array.isArray(e)){for(const a of e)collectImportNodes(a,t,n);return t}(["ImportDeclaration","ExportNamedDeclaration","ExportAllDeclaration"].includes(e.type)&&e.source&&Number.isInteger(e.source.start)&&Number.isInteger(e.source.end)||"ImportExpression"===e.type&&"Literal"===e.source?.type&&Number.isInteger(e.source.start)&&Number.isInteger(e.source.end))&&t.push(e.source);for(const[a,o]of Object.entries(e))["parent","scope","analysis"].includes(a)||o&&"object"==typeof o&&collectImportNodes(o,t,n);return t},createProjectRuntime=async(e,t,n=[],a="")=>{const{JavaScriptLexer:o,JavaScriptParser:s}=t,r=new Map,i=[],l=[...n],c=new Set,d=(e,t)=>`__playground__/${e||"root"}/${t}`;for(;l.length;){const t=l.shift(),n=t.root||"",a=t.path,p=d(n,a);if(c.has(p))continue;c.add(p);const u=e.get(n)?.[a];if(!u||!/\.(?:m?js)$/i.test(a))continue;const m=u.content??"",f=o.tokenize(m),h=s.parse(f,m,{sourceType:"module"});h.diagnostics?.length&&i.push(...h.diagnostics.map(e=>`${n?n+"/":""}${a}: ${e.message}`));const g=collectImportNodes(h.ast),w=[];for(const t of g){const o=t.value;if("string"!=typeof o||!o.startsWith("./")&&!o.startsWith("../")&&!o.startsWith("/")&&!/^vfs:\/\//i.test(o))continue;const s=resolveVfsUrl(o,{root:n,from:a});if(!s)continue;const r=s.path,c=e.get(s.root)?.[r];if(!c){i.push(`${n?n+"/":""}${a}: module not found: ${o}`);continue}if(!/\.(?:m?js)$/i.test(r)){i.push(`${n?n+"/":""}${a}: JavaScript module以外はimportできません: ${o}`);continue}const p=d(s.root,r);l.push({root:s.root,path:r}),w.push({start:t.start,end:t.end,value:JSON.stringify(p)})}let v=m;for(const e of w.sort((e,t)=>t.start-e.start))v=v.slice(0,e.start)+e.value+v.slice(e.end);r.set(p,v)}const p={imports:{}};for(const[e,t]of r)p.imports[e]=toDataUrl(t,"text/javascript");return{importMap:p,parseErrors:i}},readScriptEntries=e=>{const t=[],n=/<script\b([^>]*)>(?:[\s\S]*?<\/script\s*>|)/gi;for(const a of e.matchAll(n)){const e=a[1],n=e.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);if(!n)continue;const o=e.match(/\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);t.push({raw:n[1]??n[2]??n[3],module:"module"===(o?.[1]??o?.[2]??o?.[3]??"").toLowerCase(),start:a.index,end:a.index+a[0].length})}return t},readStyleEntries=e=>{const t=[],n=/<link\b([^>]*)>/gi;for(const a of e.matchAll(n)){const e=a[1],n=e.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);if(!(n?.[1]??n?.[2]??n?.[3]??"").toLowerCase().split(/\s+/).includes("stylesheet"))continue;const o=e.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);o&&t.push({raw:o[1]??o[2]??o[3],start:a.index,end:a.index+a[0].length})}return t},collectAstNodes=(e,t)=>{const n=[],a=new Set,o=e=>{if(e&&"object"==typeof e&&!a.has(e))if(a.add(e),Array.isArray(e))for(const t of e)o(t);else{"string"==typeof e.type&&t(e)&&n.push(e);for(const[t,n]of Object.entries(e))["parent","scope","analysis"].includes(t)||n&&"object"==typeof n&&o(n)}};return o(e),n},init=async(e={})=>{await(cleanup?.());const t=e?.root||document,n=$("#tool.web-playground",t);if(!n)return;const a=new AbortController,{signal:o}=a,s=!0===e?.data?.restricted,r=e?.data?.initialFiles&&"object"==typeof e.data.initialFiles?e.data.initialFiles:DEFAULT_FILES,i=[],l=new VFS;await l.ready;const c=new Map,d=new Set(i);let p="";const u=new Map,m=e=>[p,e].filter(Boolean).join("/"),f=async(e,t=p)=>{let n=t?"/"+t:"",a="";for(const o of e.split("/").filter(Boolean))n+="/"+o,a=a?a+"/"+o:o,t===p&&d.add(a),await l.exists(n)||await l.mkdir(n)};for(const e of i)await f(e);for(const[e,t]of Object.entries(r)){if(!isValidProjectPath(e))continue;const n=e.includes("/")?e.slice(0,e.lastIndexOf("/")):"";n&&await f(n),await l.writeTextFile("/"+e,t.content),c.set(e,{...t})}let h=Promise.resolve();const g=(e,t)=>(h=h.catch(()=>{}).then(async()=>{const n=e.includes("/")?e.slice(0,e.lastIndexOf("/")):"";n&&await f(n),await l.writeTextFile("/"+m(e),t)}),h),w=async e=>l.readTextFile("/"+m(e)),v=async()=>{await h;const e=Object.create(null);for(const[t,n]of c){if(n.binary)continue;const a=await w(t);n.content=a,e[t]={lang:n.lang,content:a}}return e},y=$("#editor-host",n);if(s){for(const e of["#add-project-root","#add-folder","#upload-files","#download-project"]){const t=$(e,n);t&&(t.hidden=!0)}const e=$("#upload-file-input",n);e&&(e.disabled=!0);const t=$(".playground-project-label",n);t&&(t.hidden=!0);const a=$("#add-file",n),o=$(".playground-workspace",n);if(a&&o){o.style.position="relative",a.classList.add("snippet-add-file"),a.innerHTML='<i data-lucide="file-plus-2" aria-hidden="true"></i><span>ファイルを追加</span>',o.append(a),Object.assign(a.style,{position:"absolute",right:"1em",bottom:"1em",zIndex:"5",minHeight:"2.5em",padding:".55em .85em",borderRadius:"999px",background:"var(--accent)",color:"#fff",boxShadow:"0 2px 10px #0002"});const e=window.spaRouter?.commonStorage;e?.get("createIcons")?.({icons:e.get("lucideIcons"),root:a})}}const b=$("#svg-view-tabs",n),E=$("#file-tabs",n),x=$("#project-status",n),j=$("#active-file-name",n),S=$("#project-root-select",n),L=$("#add-project-root",n),A=$("#editor-status-message",n),C=$("#playground-preview",n),P=$("#console-output",n),R=$(".console-pane",n),I=$("#toggle-console",n);let U=Object.keys(r)[0]||"index.html";u.set("",{files:new Map(c),folders:new Set(d)});let T=null;const N=new Map;let _=null,k=null,F=0,M=[],O=null,V=null,W="code",q=!1,z=null,D=!1;const H=(e,t=!1)=>{x.textContent=e,t?x.setAttribute("state","error"):x.removeAttribute("state")},B=(e,t=!0)=>{n.querySelectorAll(".view-tab").forEach(t=>{const n=t.dataset.view===e;t.classList.toggle("is-active",n),t.setAttribute("aria-selected",String(n))}),n.querySelectorAll("[data-panel]").forEach(t=>{t.hidden=t.dataset.panel!==e}),"preview"===e&&D&&(D=!1,t&&re())},J=(e,t)=>{const n=document.createElement("div");n.className=`console-line ${e}`,n.textContent=t.map(e=>{if("string"==typeof e)return e;try{return JSON.stringify(e)}catch{return String(e)}}).join(" "),P.querySelector(".console-empty")?.remove(),P.append(n),P.scrollTop=P.scrollHeight},X=new Set([""]),Z=e=>{let t="";for(const n of e.split("/").filter(Boolean))t=t?t+"/"+n:n,X.add(t)},G=()=>{E.replaceChildren();const e={folders:new Map,files:[],path:""},t=(e,t,n)=>(e.folders.has(t)||e.folders.set(t,{folders:new Map,files:[],path:n}),e.folders.get(t));for(const n of d){let a=e,o="";for(const e of n.split("/").filter(Boolean))o=o?o+"/"+e:e,a=t(a,e,o)}for(const n of c.keys()){const a=n.split("/");let o=e,s="";for(const e of a.slice(0,-1))s=s?s+"/"+e:e,o=t(o,e,s);o.files.push({name:n,label:a.at(-1)})}const n=(e,t,n)=>{const a=document.createElement("div");a.className="file-tree-row",a.dataset.treePath=e,a.dataset.treeType=t,a.draggable=!s;const r=document.createElement("button");r.type="button",r.className="file-tree-item "+n,r.setAttribute("role","treeitem"),r.title=e,r.dataset.treePath=e,r.dataset.treeType=t;const i=document.createElement("ui-menu");i.className="file-tree-menu";const l=document.createElement("button");l.slot="trigger",l.type="button",l.className="file-tree-menu-button",l.title="ファイル操作",l.setAttribute("aria-label",e+" の操作"),l.innerHTML='<i data-lucide="ellipsis"></i>';const d=document.createElement("div");d.slot="menu",d.className="file-tree-menu-items";const p=(e,t,n)=>{const a=document.createElement("button");a.type="button",a.className="file-tree-menu-item",a.setAttribute("role","menuitem"),a.dataset.fileAction=t,a.innerHTML='<i data-lucide="'+n+'"></i><span></span>',a.querySelector("span").textContent=e,d.append(a)};if(s||"folder"!==t||(p("ファイルを追加","add-file-here","file-plus-2"),p("フォルダを追加","add-folder-here","folder-plus")),s||p("名前を変更","rename","pencil"),p("パスをコピー","copy","copy"),"file"===t){const t=c.get(e);(t?.mime?.startsWith("image/")||/\.(?:png|apng|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)$/i.test(e))&&p("Image Editorで編集","edit-image","image"),p("ダウンロード","download","download")}s||p("削除","delete","trash-2"),i.append(l,d),i.addEventListener("ui-menu-close",()=>{i.style.removeProperty("position"),i.style.removeProperty("left"),i.style.removeProperty("top"),i.style.removeProperty("width"),i.style.removeProperty("height"),i.style.removeProperty("z-index"),d.style.removeProperty("top"),d.style.removeProperty("left"),d.style.removeProperty("right")},{signal:o}),l.addEventListener("click",e=>{e.stopPropagation(),E.querySelectorAll(".file-tree-menu").forEach(e=>{e!==i&&e.close()})},{signal:o});const u=window.spaRouter?.commonStorage;return u?.get("createIcons")?.({icons:u.get("lucideIcons"),root:i}),a.append(r,i),{row:a,button:r}},a=(e,t)=>{const s=[...e.folders].sort(([e],[t])=>e.localeCompare(t,"ja"));for(const[e,r]of s){const s=document.createElement("div");s.className="file-tree-group";const{row:i,button:l}=n(r.path,"folder","file-tree-folder"),c=X.has(r.path);l.setAttribute("aria-expanded",String(c));const d=document.createElement("i");d.setAttribute("data-lucide",c?"chevron-down":"chevron-right");const p=document.createElement("i");p.setAttribute("data-lucide",c?"folder-open":"folder");const u=document.createElement("span");if(u.textContent=e,l.append(d,p,u),l.addEventListener("click",()=>{X.has(r.path)?X.delete(r.path):X.add(r.path),G()},{signal:o}),s.append(i),c){const e=document.createElement("div");e.className="file-tree-children",e.setAttribute("role","group"),a(r,e),s.append(e)}t.append(s)}for(const a of e.files.sort((e,t)=>e.label.localeCompare(t.label,"ja"))){const{row:e,button:s}=n(a.name,"file","file-tree-file");s.setAttribute("aria-selected",String(a.name===U));const r=document.createElement("span");r.className="file-tree-chevron-spacer";const i=a.label.split(".").pop().toLowerCase(),l={html:"file-code",htm:"file-code",css:"palette",js:"file-json",mjs:"file-json",json:"braces"},c=document.createElement("i");c.setAttribute("data-lucide",l[i]||"file");const d=document.createElement("span");d.textContent=a.label,s.append(r,c,d),s.addEventListener("click",()=>{se(a.name).catch(e=>H("ファイルを開けませんでした: "+e.message,!0))},{signal:o}),t.append(e)}};a(e,E);const r=window.spaRouter?.commonStorage;r?.get("createIcons")?.({icons:r.get("lucideIcons"),root:E})},Y=()=>{u.set(p,{files:new Map(c),folders:new Set(d)})},K=window.spaRouter?.commonStorage,Q=K?.get("imageEditor:result")||null,ee=K?.get("imageEditor:handoff")||null,te=Q?.playgroundState||ee?.playgroundState;te&&(await(async e=>{if(!e?.roots?.length)return!1;u.clear();for(const t of e.roots){const e=t.name||"";e&&!await l.exists("/"+e)&&await l.mkdir("/"+e);const n=new Map,a=new Set(t.folders||[]);for(const t of a){let n=e?"/"+e:"";for(const e of t.split("/").filter(Boolean))n+="/"+e,await l.exists(n)||await l.mkdir(n)}for(const a of t.files||[]){const t={...a.metadata},o=[e,a.name].filter(Boolean).join("/"),s=o.includes("/")?o.slice(0,o.lastIndexOf("/")):"";if(s){let e="";for(const t of s.split("/"))e+="/"+t,await l.exists(e)||await l.mkdir(e)}t.binary?await l.writeFile("/"+o,new Uint8Array(a.data)):(t.content=String(a.data??""),await l.writeTextFile("/"+o,t.content)),n.set(a.name,t)}u.set(e,{files:n,folders:a})}p=u.has(e.activeRoot)?e.activeRoot:"";const t=u.get(p)||u.get("");c.clear(),d.clear();for(const[e,n]of t?.files||[])c.set(e,{...n});for(const e of t?.folders||[])d.add(e);return U=c.has(e.activeFile)?e.activeFile:[...c].find(([,e])=>!e.binary)?.[0]||"",!0})(te),Q||"web-playground"!==ee?.target?.type||K?.delete("imageEditor:handoff"));const ne=()=>{if(S){S.replaceChildren();for(const e of u.keys()){const t=document.createElement("option");t.value=e,t.textContent=e||"root",t.selected=e===p,S.append(t)}}},ae=async e=>{if(!u.has(e)||e===p)return;oe(),await h,Y(),await(_?.()),_=null,T=null,N.clear(),y.replaceChildren(),p=e;const t=u.get(e);c.clear(),d.clear();for(const[e,n]of t.files)c.set(e,{...n});for(const e of t.folders)d.add(e);U=c.has("index.html")&&!c.get("index.html").binary?"index.html":[...c].find(([,e])=>!e.binary)?.[0]||"",U?await se(U):(await(_?.()),_=null,T=null,y.replaceChildren(),j.textContent="No editable files",G()),ne(),H(`ルート「${p||"root"}」に切り替えました`),D=!0},oe=()=>{if(!T||!c.has(U))return;const e=T.value,t=c.get(U);t.content!==e&&(t.content=e,g(U,e).catch(e=>{console.warn("[web-playground] VFSへの保存に失敗しました。",e),H("ファイルの保存に失敗しました",!0)}),q=!0,A.textContent="未保存の変更")},se=async e=>{if(!e||!c.has(e))return;oe(),await(_?.()),_=null,T=null,V&&(URL.revokeObjectURL(V),V=null),W="code",b.hidden=!/\.svg$/i.test(e),b.querySelectorAll("[data-svg-view]").forEach(e=>{const t="code"===e.dataset.svgView;e.classList.toggle("is-active",t),e.setAttribute("aria-selected",String(t))}),O&&(URL.revokeObjectURL(O),O=null),U=e;const t=c.get(e);if(t.lang=getEditorLanguage(e),await h,t.binary){const n=e.split(".").pop().toLowerCase(),a={png:"image/png",apng:"image/apng",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",avif:"image/avif",bmp:"image/bmp",svg:"image/svg+xml",ico:"image/x-icon",tif:"image/tiff",tiff:"image/tiff"},o={mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",wave:"audio/wav",ogg:"audio/ogg",oga:"audio/ogg",opus:"audio/opus",flac:"audio/flac",aif:"audio/aiff",aiff:"audio/aiff",mid:"audio/midi",midi:"audio/midi",weba:"audio/webm"},s=t.mime?.startsWith("image/")?t.mime:a[n],r=t.mime?.startsWith("audio/")?t.mime:o[n],i=await l.readFile("/"+m(e)),c=document.createElement("div"),d=document.createElement("div");if(d.className="file-image-preview-caption",d.textContent=e,r){O=URL.createObjectURL(new Blob([i],{type:r})),c.className="file-audio-preview";const t=document.createElement("audio");return t.controls=!0,t.preload="metadata",t.src=O,t.setAttribute("aria-label",e),t.addEventListener("error",()=>H("この音声形式をブラウザで再生できませんでした",!0),{once:!0}),c.append(t,d),y.replaceChildren(c),j.textContent=e,A.textContent="音声プレビュー",G(),void H("音声を再生できます")}if(!s)return y.replaceChildren(),j.textContent=e,A.textContent="バイナリファイル",G(),void H("このファイル形式はエディターで表示できません");O=URL.createObjectURL(new Blob([i],{type:s})),c.className="file-image-preview";const p=document.createElement("img");return p.src=O,p.alt=e,p.addEventListener("error",()=>H("画像を表示できませんでした",!0),{once:!0}),c.append(p,d),y.replaceChildren(c),j.textContent=e,A.textContent="画像プレビュー",G(),void H("画像をプレビューしています")}t.content=await w(e);let n=N.get(e);n?(n.setAttribute("aria-label",e),n.setAttribute("lang",t.lang)):(n=document.createElement("com-editor"),n.setAttribute("lang",t.lang),n.setAttribute("tab","2"),n.setAttribute("aria-label",e),n.setAttribute("lang",t.lang),n.value=t.content,n.addEventListener("input",()=>{const t=[...N].find(([,e])=>e===n)?.[0]??(c.has(e)?e:null);if(!t)return;const a=c.get(t);a&&(a.content=n.value,g(t,n.value).catch(e=>{console.warn("[web-playground] VFSへの保存に失敗しました。",e),H("ファイルの保存に失敗しました",!0)}),q=!0,A.textContent="未保存の変更")},{signal:o}),N.set(e,n)),y.replaceChildren(n),T=n;const a=c.has("index.html")?await w("index.html"):"",s=readScriptEntries(a).find(t=>{if(!t.module)return!1;try{return pathNormalize(t.raw,"index.html")===e}catch{return!1}});_=await initEditors([n]),n.sourceType=s?"module":"script";const r=await enableModuleCompletionContext(n,e,c,k,N);n.refreshModuleCompletion=r.refresh;const i=_;_=async()=>{await r(),await(i?.())},j.textContent=e,G()},re=async()=>{oe();const e=++F;P.replaceChildren(),H("依存関係を解析しています…");try{const t=await v(),n=new Map([[p,t]]);for(const[e,t]of u){if(e===p)continue;const a=Object.create(null);for(const[n,o]of t.files){if(o.binary)continue;const t=[e,n].filter(Boolean).join("/");a[n]={lang:o.lang,content:await l.readTextFile("/"+t)}}n.set(e,a)}const a=t["index.html"]?.content??"",o=readScriptEntries(a),s=readStyleEntries(a),r=[],i=[],d=[],m={html:"text/html",htm:"text/html",css:"text/css",js:"text/javascript",mjs:"text/javascript",json:"application/json",txt:"text/plain",svg:"image/svg+xml",png:"image/png",apng:"image/apng",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",avif:"image/avif",bmp:"image/bmp",ico:"image/x-icon",tif:"image/tiff",tiff:"image/tiff",woff:"font/woff",woff2:"font/woff2",mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",wave:"audio/wav",ogg:"audio/ogg",oga:"audio/ogg",opus:"audio/opus",flac:"audio/flac",aif:"audio/aiff",aiff:"audio/aiff",mid:"audio/midi",midi:"audio/midi",weba:"audio/webm",mp4:"video/mp4",pdf:"application/pdf"},f=async(e,t,n=p)=>{const a=resolveVfsUrl(e,{root:n,from:t});if(!a)return null;const o=a.root===p?{files:c}:u.get(a.root),s=o?.files.get(a.path);if(!s)return null;try{const e=[a.root,a.path].filter(Boolean).join("/"),t=await l.readFile("/"+e),n=a.path.split(".").pop().toLowerCase(),o=s.mime&&"application/octet-stream"!==s.mime?s.mime:m[n]||s.mime||"application/octet-stream";let r="";for(let e=0;e<t.length;e+=32768)r+=String.fromCharCode(...t.subarray(e,e+32768));return`data:${o};base64,${btoa(r)}${a.hash||""}`}catch{return null}},h=async(e,t,n=p)=>{let a=e;const o=[...e.matchAll(/url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi)];for(const e of o.reverse()){const o=(e[2]??e[3]??"").trim(),s=await f(o,t,n);s&&(a=a.slice(0,e.index)+'url("'+s+'")'+a.slice(e.index+e[0].length))}const s=[...a.matchAll(/@import\s+(["'])(.*?)\1/gi)];for(const e of s.reverse()){const o=await f(e[2],t,n);o&&(a=a.slice(0,e.index)+'@import "'+o+'"'+a.slice(e.index+e[0].length))}return a};for(const e of o){const t=resolveVfsUrl(e.raw,{root:p,from:"index.html"});if(!t)continue;const a=t.path,o=n.get(t.root)?.[a];if(o&&/\.(?:m?js)$/i.test(a))if(e.module){const n=`__playground__/${t.root||"root"}/${a}`;r.push({root:t.root,path:a}),i.push({start:e.start,end:e.end,value:`<script type="module">import ${JSON.stringify(n)};<\/script>`})}else{const t=(o.content??"").replace(/<\/script/gi,"<\\/script");i.push({start:e.start,end:e.end,value:`<script>${t}<\/script>`})}}for(const e of s){const t=resolveVfsUrl(e.raw,{root:p,from:"index.html"});if(!t)continue;const a=t.path,o=n.get(t.root)?.[a];if(!o||!/\.css$/i.test(a))continue;const s=(await h(o.content??"",a,t.root)).replace(/<\/style/gi,"<\\/style");i.push({start:e.start,end:e.end,value:`<style>\n${s}\n</style>`})}const g=await createProjectRuntime(n,k,r,p);g.parseErrors.length&&(g.parseErrors.forEach(e=>J("error",[e])),H("Import解析に問題があります",!0));let w=a;for(const e of i.sort((e,t)=>t.start-e.start))w=w.slice(0,e.start)+e.value+w.slice(e.end);const y=(new DOMParser).parseFromString(w,"text/html"),b={src:"single",poster:"single",data:"single",background:"single",srcset:"srcset",imagesrcset:"srcset","xlink:href":"single",href:"href"},E=new Set(["stylesheet","icon","apple-touch-icon","mask-icon","preload","modulepreload","prefetch","manifest","apple-touch-startup-image"]),x=async e=>{const t=[];let n=0,a=!1;for(let o=0;o<=e.length;o++){const s=e[o];if(o===n&&"data:"===e.slice(o,o+5).toLowerCase()&&(a=!0),o===e.length||","===s&&!a){const s=e.slice(n,o).trim();if(s){const e=s.match(/^(\\S+)([\\s\\S]*)$/),n=e?.[1]||s,a=await f(n,"index.html");t.push((a||n)+(e?.[2]||""))}n=o+1,a=!1}}return t.join(", ")};for(const e of y.querySelectorAll("*")){for(const t of[...e.attributes]){const n=t.name.toLowerCase(),a=b[n];if(!a)continue;if("href"===n){const t=e.tagName.toLowerCase(),n=(e.getAttribute("rel")||"").toLowerCase().split(/\\s+/);if(!(["use","image","feimage"].includes(t)&&e.namespaceURI?.includes("svg")||"link"===t&&n.some(e=>E.has(e))))continue}if("srcset"===a){e.setAttribute(t.name,await x(t.value));continue}const o=await f(t.value,"index.html");o&&e.setAttribute(t.name,o)}e.hasAttribute("style")&&e.setAttribute("style",await h(e.getAttribute("style"),"index.html")),"STYLE"===e.tagName&&(e.textContent=await h(e.textContent,"index.html"))}w="<!doctype html>\n"+y.documentElement.outerHTML;const j=r.length>0,S=JSON.stringify(g.importMap).replace(/</g,"\\u003c"),L=j?`<script type="importmap">${S}<\/script>`:"",P=`<style>html,body{background-color:#fff;color:#000;}</style>${`<script>\n        const playgroundRunId = ${e};\n        const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {\n          try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }\n          catch { return String(value); }\n        }) }, "*");\n        for (const level of ["log", "info", "warn", "error"]) {\n          const original = console[level].bind(console);\n          console[level] = (...args) => { original(...args); send(level, args); };\n        }\n        addEventListener("error", event => send("error", [event.message]));\n        addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));\n\n        const nativeFetch = window.fetch.bind(window);\n        const pendingVfsFetches = new Map();\n        let nextVfsFetchId = 0;\n        addEventListener("message", event => {\n          const data = event.data;\n          if (event.source !== parent || !data?.__webPlaygroundFetch || data.runId !== playgroundRunId) return;\n          const pending = pendingVfsFetches.get(data.id);\n          if (!pending) return;\n          pendingVfsFetches.delete(data.id);\n          if (data.error) {\n            pending.reject(new TypeError(data.error));\n            return;\n          }\n          pending.resolve(new Response(data.body ?? null, {\n            status: data.status,\n            headers: data.headers\n          }));\n        });\n        window.fetch = (input, init) => {\n          const raw = input instanceof Request ? input.url : String(input);\n          const isNamedRoot = /^vfs:\\/\\//i.test(raw);\n          if (!isNamedRoot && /^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(raw)) return nativeFetch(input, init);\n          const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();\n          if (method !== "GET" && method !== "HEAD") return isNamedRoot ? Promise.resolve(new Response(null, { status: 405 })) : nativeFetch(input, init);\n          const id = ++nextVfsFetchId;\n          return new Promise((resolve, reject) => {\n            pendingVfsFetches.set(id, { resolve, reject });\n            parent.postMessage({ __webPlaygroundFetch: true, runId: playgroundRunId, id, path: raw, method }, "*");\n          });\n        };\n        const NativeXHR = window.XMLHttpRequest;\n        window.XMLHttpRequest = class PlaygroundXHR extends EventTarget {\n          constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; }\n          open(method,url,async=true) {\n            this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }\n            if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(this._url) && !/^vfs:\\/\\//i.test(this._url)) {\n              this._native=new NativeXHR(); this._native.open(method,url,async);\n              for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });\n            }\n          }\n          setRequestHeader(name,value) { this._native?.setRequestHeader(name,value); }\n          getResponseHeader(name) { return this._native?.getResponseHeader(name)||null; }\n          getAllResponseHeaders() { return this._native?.getAllResponseHeaders()||""; }\n          send(body=null) {\n            if (this._native) { this._native.send(body); return; }\n            if (this._method!=="GET" && this._method!=="HEAD") { this.status=405; this.readyState=4; this.dispatchEvent(new Event("readystatechange")); this.dispatchEvent(new Event("error")); this.dispatchEvent(new Event("loadend")); return; }\n            window.fetch(this._url,{method:this._method}).then(async response=>{\n              if(this._aborted)return; this.status=response.status; this.responseURL=this._url; this.readyState=2; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }\n              const buffer=await response.arrayBuffer(); if(this._aborted)return; this.readyState=3; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }\n              if(this.responseType==="arraybuffer")this.response=buffer;\n              else if(this.responseType==="blob")this.response=new Blob([buffer],{type:response.headers.get("content-type")||""});\n              else { this.responseText=new TextDecoder().decode(buffer); this.response=this.responseType==="json"?(()=>{try{return JSON.parse(this.responseText)}catch{return null}})():this.responseText; }\n              this.readyState=4; { const stateEvent=new Event("readystatechange"); this.dispatchEvent(stateEvent); this.onreadystatechange?.(stateEvent); } const event=new Event("load"); this.dispatchEvent(event); this.onload?.(event); this.dispatchEvent(new Event("loadend")); this.onloadend?.(event);\n            }).catch(()=>{if(!this._aborted){const event=new Event("error");this.dispatchEvent(event);this.onerror?.(event)}});\n          }\n          abort() { this._aborted=true; const event=new Event("abort"); this.dispatchEvent(event); this.onabort?.(event); }\n        };\n      <\/script>`}${L}`,R=/<head\b[^>]*>/i,$=/<html\b[^>]*>/i,I=R.test(w)?w.replace(R,e=>e+P):$.test(w)?w.replace($,e=>e+"<head>"+P+"</head>"):"<!doctype html><html><head>"+P+"</head><body>"+w+"</body></html>",U=C.closest('[data-panel="preview"]');if(U?.hidden)return D=!0,void H("プレビュータブを開くと実行します");if(D=!1,await new Promise(e=>requestAnimationFrame(()=>requestAnimationFrame(e))),e!==F)return;if(U?.hidden)return void(D=!0);H("実行中…"),C.addEventListener("load",()=>{e===F&&(g.parseErrors.length||H("実行しました"))},{once:!0}),C.srcdoc=I;const T=M;M=d,setTimeout(()=>T.forEach(e=>URL.revokeObjectURL(e)),0),A.textContent=q?"実行済み・未保存の変更があります":"実行済み・保存されません"}catch(e){J("error",[e.message]),H("実行に失敗しました",!0)}};try{const[,e]=await Promise.all([loadEditor2(),loadEditor2Modules()]);if(!n.isConnected)return;k=e,await se(U)}catch(e){return y.textContent="Editor2の読み込みに失敗しました: "+e.message,H("Editor2を読み込めませんでした",!0),void console.error("[web-playground] Editor2 load failed",e)}b.addEventListener("click",async e=>{const t=e.target.closest("[data-svg-view]");if(!t||!/\.svg$/i.test(U))return;const n=t.dataset.svgView;if(n!==W){if("preview"===n){oe(),await h;const e=T?.value??c.get(U)?.content??"";V&&URL.revokeObjectURL(V),V=URL.createObjectURL(new Blob([e],{type:"image/svg+xml;charset=utf-8"}));const t=document.createElement("div");t.className="file-image-preview svg-inline-preview";const n=document.createElement("img");n.src=V,n.alt=U,n.addEventListener("error",()=>H("SVGを表示できませんでした",!0),{once:!0}),t.append(n),y.replaceChildren(t),await(_?.()),_=null,T=null,A.textContent="SVGプレビュー"}else{const e=U;W="code",await se(e)}W=n,b.querySelectorAll("[data-svg-view]").forEach(e=>{const t=e.dataset.svgView===n;e.classList.toggle("is-active",t),e.setAttribute("aria-selected",String(t))}),H("preview"===n?"SVGをプレビューしています":"SVGを編集中")}},{signal:o});const ie=$("#upload-file-input",n),le=async(e,t,n="",a=!1)=>{if(!isValidProjectPath(e)||d.has(e)||[...d].some(t=>t.startsWith(e+"/"))||[...c.keys()].some(t=>t.startsWith(e+"/"))||!a&&c.has(e))return!1;const o=e.split(".").pop().toLowerCase(),s=/^(?:html?|css|m?js|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(o)||/^(?:text\/|application\/(?:json|xml|javascript)|image\/svg\+xml)/i.test(n),r=e.includes("/")?e.slice(0,e.lastIndexOf("/")):"";if(r&&await f(r),s){const n=(new TextDecoder).decode(t);c.set(e,{lang:"html"===o||"htm"===o?"html":"js"===o||"mjs"===o?"javascript":"css"===o?"css":"json"===o?"json":"plain",content:n}),await g(e,n)}else c.set(e,{lang:"plain",content:"",binary:!0,mime:n||"application/octet-stream"}),await h.catch(()=>{}),h=h.catch(()=>{}).then(()=>l.writeFile("/"+m(e),t)),await h;return!0},ce=async e=>{const t=e?.target;if("web-playground"!==t?.type)throw new Error("編集結果の保存先が不正です。");t.root!==p&&u.has(t.root)&&await ae(t.root);const n=t.path||"image",a="svg"===n.split(".").pop().toLowerCase()&&"string"==typeof e.svg,o=a?".svg":".png",s=n.replace(/\.[^.]+$/,""),r=s.includes("/")?s.slice(0,s.lastIndexOf("/")+1):"",i=s.split("/").pop()+"-edited";let l,m=r+i+o,f=2;for(;c.has(m)||d.has(m);)m=r+i+"-"+f+++o;if(a)l=(new TextEncoder).encode(e.svg);else{const t=String(e.dataUrl||"").split(",")[1];if(!t)throw new Error("編集画像のデータを取得できませんでした。");const n=atob(t);l=Uint8Array.from(n,e=>e.charCodeAt(0))}const h=a?"image/svg+xml":"image/png";if(!await le(m,l,h,!1))throw new Error("編集結果をVFSに保存できませんでした。");return q=!0,Y(),G(),ne(),await se(m),H("編集結果を「"+m+"」として保存しました"),m};ie.addEventListener("change",()=>{(async e=>{if(s)return;const t=[...e];if(!t.length)return;let n=0;const a=[];for(const e of t)try{if(/\.zip$/i.test(e.name)){if(!window.JSZip)throw new Error("ZIPライブラリを読み込めませんでした");const t=await window.JSZip.loadAsync(e),o=e.name.replace(/\.zip$/i,"").normalize("NFC").replace(/[\\/<>:"|?*\u0000-\u001f]/g,"-").replace(/^\.+|\.+$/g,"").trim()||"project";let s=o,r=2;for(;u.has(s);)s=`${o}-${r++}`;oe(),await h,Y(),await(_?.()),_=null,T=null,N.clear(),y.replaceChildren(),U="",p=s,u.set(s,{files:new Map,folders:new Set}),c.clear(),d.clear(),await l.exists("/"+s)||await l.mkdir("/"+s),j.textContent="No editable files";const i=Object.values(t.files).sort((e,t)=>e.name.localeCompare(t.name,"ja"));for(const e of i){if(e.dir){const t=e.name.replace(/\\/g,"/").replace(/\/$/,"");if(!isValidProjectPath(t)){a.push(e.name);continue}if(c.has(t)){a.push(e.name);continue}d.add(t),await f(t);continue}const t=e.name.replace(/\\/g,"/");if(!isValidProjectPath(t)){a.push(e.name);continue}const o=await e.async("uint8array");await le(t,o,"",!0)?n++:a.push(e.name)}Y(),q=!0,ne(),G();continue}const t=e.name;if(!t||/[\\/]/.test(t)){a.push(t||"(unknown)");continue}const o=new Uint8Array(await e.arrayBuffer());await le(t,o,e.type)?n++:a.push(t)}catch(t){a.push(e.name||"(unknown)"),console.error("[web-playground] Upload failed",e.name,t)}if(n){q=!0,Y(),G();const e=[...c.entries()].filter(([,e])=>!e.binary).at(-1)?.[0];e&&await se(e),ne()}H(a.length?`${n}件を追加、${a.length}件をスキップしました（同名ファイル・不正なパスなど）`:`${n}件のファイルを追加しました`,a.length>0)})(ie.files),ie.value=""},{signal:o});const de=$("#download-project",n);de?.addEventListener("click",async()=>{if(s)return;if(!window.JSZip)return void H("ZIPライブラリを読み込めませんでした。ページを再読み込みしてください",!0);const e=de.title;de.disabled=!0,de.setAttribute("aria-busy","true");try{oe(),await h;const e=new window.JSZip,t=(new TextEncoder,[...d].sort((e,t)=>e.length-t.length));for(const n of t)e.file(n.replace(/\\/g,"/").replace(/\/$/,"")+"/",new Uint8Array(0),{dir:!0});for(const[t]of c){const n=await l.readFile("/"+m(t));e.file(t,n instanceof Uint8Array?n:new Uint8Array(n))}const n=await e.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6},mimeType:"application/zip"}),a=URL.createObjectURL(n),o=document.createElement("a");o.href=a,o.download=`${p||"web-playground"}.zip`,o.click(),setTimeout(()=>URL.revokeObjectURL(a),1e3),H(`プロジェクトをZIPでダウンロードしました（${c.size}ファイル）`)}catch(e){console.error("[web-playground] ZIP generation failed",e),H("ZIPを生成できませんでした: "+e.message,!0)}finally{de.disabled=!1,de.removeAttribute("aria-busy"),de.title=e}},{signal:o}),n.addEventListener("click",async e=>{const t=e.target.closest("button");if(!(s&&t&&["add-folder","upload-files","download-project","add-project-root"].includes(t.id)))if(t){if(t.dataset.fileAction||t.classList.contains("file-tree-menu-button")||E.querySelectorAll(".file-tree-menu").forEach(e=>e.close()),t.dataset.fileAction){if(s&&!["copy","add-file-here"].includes(t.dataset.fileAction))return;const e=t.closest(".file-tree-menu"),n=t.closest(".file-tree-row"),a=n?.dataset.treePath,o=n?.dataset.treeType,r=t.dataset.fileAction;return e?.closest("ui-menu")?.remove(),void("add-file-here"===r&&"folder"===o?(async()=>{const e=await Ce({message:"作成するファイル名を入力してください。",placeholder:a+"/new-file.js"});if(!e)return;const t=e.startsWith(a+"/")?e:a+"/"+e;if(!isValidProjectPath(t)||c.has(t)||d.has(t)||[...d].some(e=>e.startsWith(t+"/")))return void H("使用できないファイルパスです",!0);const n=t.split(".").pop().toLowerCase(),o="html"===n?"html":"js"===n||"mjs"===n?"javascript":"css"===n?"css":"json"===n?"json":"plain";c.set(t,{lang:o,content:""}),q=!0,g(t,"").then(()=>{Z(a),se(t)}).catch(e=>{c.delete(t),H("ファイルを作成できませんでした: "+e.message,!0)})})().catch(e=>H("ファイルを作成できませんでした: "+e.message,!0)):"add-folder-here"===r&&"folder"===o?(async()=>{const e=await Ce({message:"作成するフォルダ名を入力してください。",placeholder:a+"/new-folder"});if(!e)return;const t=e.startsWith(a+"/")?e:a+"/"+e;!isValidProjectPath(t)||d.has(t)||c.has(t)?H("使用できないフォルダパスです",!0):(h=h.catch(()=>{}).then(()=>f(t)),h.then(()=>{q=!0,Z(t),G(),H("フォルダを作成しました")}).catch(e=>H("フォルダを作成できませんでした: "+e.message,!0)))})().catch(e=>H("フォルダを作成できませんでした: "+e.message,!0)):"rename"===r?pe(a,o).catch(e=>H("名前を変更できませんでした: "+e.message,!0)):"copy"===r?navigator.clipboard.writeText(a).then(()=>H("パスをコピーしました")).catch(e=>H("コピーできませんでした: "+e.message,!0)):"delete"===r?Pe(a,o).catch(e=>H("削除できませんでした: "+e.message,!0)):"edit-image"===r&&"file"===o?(async()=>{const e=c.get(a);if(!e)throw new Error("ファイルが見つかりません");const t=a.split(".").pop().toLowerCase(),n=e.mime||{png:"image/png",apng:"image/apng",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",avif:"image/avif",bmp:"image/bmp",svg:"image/svg+xml",ico:"image/x-icon",tif:"image/tiff",tiff:"image/tiff"}[t]||"application/octet-stream";let o,s=null;if("svg"!==t||e.binary){const e=await l.readFile("/"+m(a)),t=new Blob([e],{type:n});o=await new Promise((e,n)=>{const a=new FileReader;a.onload=()=>e(a.result),a.onerror=n,a.readAsDataURL(t)})}else s=await w(a),o="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);const r=await(async()=>{oe(),await h,Y();const e=[];for(const[t,n]of u){const a=[];for(const[e,o]of n.files){const n=[t,e].filter(Boolean).join("/"),s={...o},r=o.binary?new Uint8Array(await l.readFile("/"+n)):await l.readTextFile("/"+n);o.binary||(s.content=r),a.push({name:e,metadata:s,data:r})}e.push({name:t,folders:[...n.folders],files:a})}return{activeRoot:p,activeFile:U,roots:e}})();await Ae({source:o,svgSource:s,fileName:a.split("/").pop(),target:{type:"web-playground",root:p,path:a},playgroundState:r})})().catch(e=>H("Image Editorを開けませんでした: "+e.message,!0)):"download"===r&&"file"===o&&(async()=>{const e=c.get(a),t=await l.readFile("/"+m(a)),n=new Blob([t],{type:e?.mime||"application/octet-stream"}),o=URL.createObjectURL(n),s=document.createElement("a");s.href=o,s.download=a.split("/").pop(),s.click(),setTimeout(()=>URL.revokeObjectURL(o),1e3),H("ファイルをダウンロードしました")})().catch(e=>H("ダウンロードできませんでした: "+e.message,!0)))}if(t.classList.contains("view-tab"))B(t.dataset.view);else{if("run-project"===t.id&&(B("preview",!1),re()),"refresh-preview"===t.id&&re(),"clear-console"===t.id&&P.replaceChildren(),"toggle-console"===t.id){const e=R.classList.toggle("is-collapsed");I.setAttribute("aria-expanded",String(!e));const t=e?"Consoleを展開":"Consoleを折りたたむ";I.title=t,I.setAttribute("aria-label",t);const n=document.createElement("i");n.setAttribute("data-lucide",e?"chevron-up":"chevron-down"),I.replaceChildren(n);const a=window.spaRouter?.commonStorage;a?.get("createIcons")?.({icons:a.get("lucideIcons"),root:I})}if("upload-files"!==t.id){if("add-file"===t.id){const e=await Ce({message:s?"作成するスニペットファイル名を入力してください。":"作成するファイルのパスを入力してください。",placeholder:s?"html.json":"src/helper.js"});if(!e)return;if(s&&!/^[a-z0-9_-]+\.json$/i.test(e))return void H("ファイル名は language.json の形式にしてください",!0);if(!isValidProjectPath(e)||c.has(e)||d.has(e)||[...d].some(t=>t.startsWith(e+"/")))return void H("使用できないファイルパスです",!0);const t=e.split(".").pop().toLowerCase(),n="html"===t?"html":"js"===t||"mjs"===t?"javascript":"css"===t?"css":"json"===t?"json":"plain";c.set(e,{lang:n,content:""}),q=!0,g(e,"").then(()=>{const t=e.includes("/")?e.slice(0,e.lastIndexOf("/")):"";t&&Z(t),se(e)}).catch(t=>{c.delete(e),H("ファイルを作成できませんでした: "+t.message,!0)})}if("add-folder"===t.id){const e=await Ce({message:"作成するフォルダのパスを入力してください。",placeholder:"src/components"});if(!e)return;if(!isValidProjectPath(e)||d.has(e)||c.has(e))return void H("使用できないフォルダパスです",!0);h=h.catch(()=>{}).then(()=>f(e)),h.then(()=>{q=!0,Z(e),G(),H("フォルダを作成しました")}).catch(e=>H("フォルダを作成できませんでした: "+e.message,!0))}}else ie.click()}}else e.target.closest(".file-tree-menu")||E.querySelectorAll(".file-tree-menu").forEach(e=>e.close())},{signal:o});const pe=async(e,t)=>{const n=e.split("/").pop(),a=await Ce({message:"新しい名前を入力してください。",value:n,placeholder:n});if(!a||a===n||/[\\/]/.test(a))return;const o=(e.includes("/")?e.slice(0,e.lastIndexOf("/")+1):"")+a;if(!isValidProjectPath(o)||c.has(o)||d.has(o)||[...c.keys()].some(e=>e.startsWith(o+"/"))||[...d].some(e=>e.startsWith(o+"/")))return void H("その名前は使用できません",!0);await h,await l.rename("/"+m(e),"/"+m(o));const s=e+"/",r=t=>t===e?o:o+t.slice(e.length);for(const[n,a]of[...c])if("file"===t?n===e:n.startsWith(s)){c.delete(n);const e=r(n);a.lang=getEditorLanguage(e),c.set(e,a);const t=N.get(n);t&&(N.delete(n),t.setAttribute("lang",a.lang),t.setAttribute("aria-label",e),N.set(e,t))}for(const n of[...d])"folder"!==t||n!==e&&!n.startsWith(s)||(d.delete(n),d.add(r(n)));for(const t of[...X])(t===e||t.startsWith(s))&&(X.delete(t),X.add(r(t)));U===e||U.startsWith(s)?(U=r(U),await se(U)):G(),T?.refreshModuleCompletion?.(),Y(),q=!0,H("名前を変更しました")},{Dialog:ue}=window.spaRouter?.commonStorage?.get("APIs")??{};if(!ue)throw new Error("共通 Dialog API が初期化されていません。");await(import("/components/overlay.js"));const me=document.createElement("ui-overlay");me.setAttribute("label","画像編集"),me.style.setProperty("--ui-overlay-width","min(90vw, 1216px)");const fe=document.createElement("div");fe.className="virtual-image-editor-host";const he=fe.attachShadow({mode:"open"}),ge=document.createElement("style");ge.textContent="\n    :host {\n      display: block;\n      width: 100%;\n      min-width: 0;\n    }\n    .virtual-image-editor-loading {\n      display: grid;\n      place-content: center;\n      justify-items: center;\n      gap: .9rem;\n      min-height: min(54dvh, 520px);\n      padding: 2rem 1rem;\n      color: var(--text-secondary);\n      font: inherit;\n      font-size: .85rem;\n      text-align: center;\n    }\n    .virtual-image-editor-loading__track {\n      width: min(18rem, 68vw);\n      height: 3px;\n      overflow: hidden;\n      border-radius: 999px;\n      background: var(--border-subtle);\n    }\n    .virtual-image-editor-loading__bar {\n      width: 36%;\n      height: 100%;\n      border-radius: inherit;\n      background: var(--accent);\n      animation: virtual-image-editor-loading 1.15s ease-in-out infinite;\n    }\n    @keyframes virtual-image-editor-loading {\n      from { transform: translateX(-110%); }\n      to { transform: translateX(310%); }\n    }\n    @media (prefers-reduced-motion: reduce) {\n      .virtual-image-editor-loading__bar {\n        width: 100%;\n        animation: none;\n        opacity: .65;\n      }\n    }\n  ";const we=document.createElement("div");we.className="virtual-image-editor-loading",we.setAttribute("role","status"),we.setAttribute("aria-live","polite");const ve=document.createElement("span");ve.textContent="画像編集を準備しています…";const ye=document.createElement("div");ye.className="virtual-image-editor-loading__track",ye.setAttribute("role","progressbar"),ye.setAttribute("aria-label","画像編集の読み込み"),ye.setAttribute("aria-valuemin","0"),ye.setAttribute("aria-valuemax","100");const be=document.createElement("div");be.className="virtual-image-editor-loading__bar",ye.append(be),we.append(ve,ye),he.append(ge,we),me.append(fe),document.body.append(me);let Ee=null,xe=null,je=null,Se=Promise.resolve();const Le=()=>(Ee?.abort(),Se=(async()=>{if(xe)try{const e=await xe;await(e?.unmount())}catch(e){"AbortError"!==e?.name&&console.warn("[web-playground] 仮想Image Editorの終了処理に失敗しました。",e)}xe=null,je=null,Ee=null,he.replaceChildren(ge,we),ve.textContent="画像編集を準備しています…"})(),Se);me.addEventListener("close",()=>{Le()});const Ae=async e=>{const t=window.spaRouter;if(!t?.fetchPage||!t?.mountPage)throw new Error("SPARouterの仮想ページAPIを利用できません。");await Se,Ee=new AbortController;const{signal:n}=Ee;const a=e=>{ve.textContent=e};me.open();try{a("Image Editorのページを取得しています…");const[o]=await Promise.all([t.fetchPage("/tools/image-editor/",{signal:n}),import("/components/button.js")]);if(n.aborted)return null;const s=o.doc.querySelector("#tool-settings");let r={};if(s)try{r=JSON.parse(s.textContent)}catch(e){console.warn("[web-playground] Image Editorの設定を解析できませんでした。",e)}if(a("編集コンポーネントを準備しています…"),await loadToolComponents(r.components??[]),n.aborted)return null;const i=o.doc.querySelector("#tool.image-editor");if(!i)throw new Error("Image Editorの #tool が見つかりません。");i.style.setProperty("height","min(72dvh, 760px)"),i.style.setProperty("min-height","0"),i.style.setProperty("visibility","hidden");const l=o.doc.querySelectorAll('link[rel="stylesheet"][href*="common.css"]'),c=o.doc.querySelectorAll('link[rel="stylesheet"][data-page]'),d=[...l,...c].map(e=>{const t=document.createElement("link");t.rel="stylesheet",t.href=new URL(e.getAttribute("href"),o.baseUrl).href;const n=new Promise(e=>{t.addEventListener("load",e,{once:!0}),t.addEventListener("error",()=>{console.warn("[web-playground] Image EditorのCSSを読み込めませんでした:",t.href),e()},{once:!0})});return he.append(t),n});return he.append(document.adoptNode(i)),a("スタイルを読み込んでいます…"),await Promise.all(d),n.aborted?null:(a("Image Editorを初期化しています…"),xe=t.mountPage({scripts:o.doc.querySelectorAll("page-script[src]"),root:he,url:o.responseUrl,baseUrl:o.baseUrl,mode:"virtual",data:{handoff:e},signal:n,complete:async e=>{await ce(e),me.close("confirm")}}),je=await xe,n.aborted?null:(i.style.removeProperty("visibility"),we.remove(),je))}catch(e){if(n.aborted||"AbortError"===e?.name)return null;throw a("Image Editorを読み込めませんでした。"),me.close("error"),await Se,e}},Ce=({message:e,value:t="",placeholder:n=""})=>ue.prompt(e,{title:"入力",value:t,placeholder:n,confirmText:"決定"}),Pe=async(e,t)=>{const n=e.split("/").pop();var a;if(!await(a="folder"===t?`フォルダ「${n}」と中身をすべて削除しますか？`:`ファイル「${n}」を削除しますか？`,ue.confirm(a,{title:"確認",confirmText:"削除する"})))return;await h,await l.delete("/"+m(e),{recursive:"folder"===t});const o=e+"/",s=[...c.keys()].filter(n=>"file"===t?n===e:n.startsWith(o));for(const e of s)c.delete(e),N.delete(e);for(const n of[...d])"folder"!==t||n!==e&&!n.startsWith(o)||d.delete(n);for(const t of[...X])(t===e||t.startsWith(o))&&X.delete(t);U===e||"folder"===t&&U.startsWith(o)?(await(_?.()),_=null,T=null,y.replaceChildren(),U=[...c].find(([,e])=>!e.binary)?.[0]||"",U?await se(U):(j.textContent="No editable files",G())):G(),T?.refreshModuleCompletion?.(),Y(),q=!0,H("folder"===t?"フォルダを削除しました":"ファイルを削除しました")};let Re=null;const $e=()=>{Re?.remove(),Re=null},Ie=e=>{$e();const t=document.createElement("ui-menu");t.className="explorer-context-menu",Object.assign(t.style,{position:"fixed",left:e.clientX+"px",top:e.clientY+"px",width:"max-content",minWidth:"14rem",zIndex:"1000"});const a=document.createElement("button");a.slot="trigger",a.type="button",a.hidden=!0;const r=document.createElement("div");r.slot="menu",r.className="file-tree-menu-items",r.style.top="0",r.style.left="0",r.style.right="auto",r.style.minWidth="14rem",r.style.width="max-content",r.style.maxWidth="min(22rem, calc(100vw - 8px))";const i=s?[["ファイルを追加","add-file","file-plus-2"]]:[["ファイルを追加","add-file","file-plus-2"],["フォルダを追加","add-folder","folder-plus"],["アップロード","upload-files","upload"],["プロジェクトをダウンロード","download-project","download"],["ルートを作成","add-project-root","folder-plus"]];for(const[e,t,a]of i){const s=document.createElement("button");s.type="button",s.className="file-tree-menu-item",s.setAttribute("role","menuitem"),s.innerHTML='<i data-lucide="'+a+'"></i><span></span>',s.querySelector("span").textContent=e,s.addEventListener("click",()=>{const e="add-project-root"===t?L:n.querySelector("#"+t);$e(),e?.click()},{signal:o}),r.append(s)}t.append(a,r),document.body.append(t),Re=t,t.addEventListener("ui-menu-close",()=>{Re===t&&$e()},{once:!0});const l=window.spaRouter?.commonStorage;l?.get("createIcons")?.({icons:l.get("lucideIcons"),root:t}),t.show();const c=r.getBoundingClientRect(),d=Math.max(4,Math.min(e.clientX,window.innerWidth-c.width-4)),p=Math.max(4,Math.min(e.clientY,window.innerHeight-c.height-4));t.style.left=d+"px",t.style.top=p+"px"};if(E.addEventListener("contextmenu",e=>{e.target.closest(".file-tree-item[data-tree-path]")||(e.preventDefault(),E.querySelectorAll(".file-tree-menu").forEach(e=>e.close()),Ie(e))},{signal:o}),E.addEventListener("contextmenu",e=>{const t=e.target.closest(".file-tree-item[data-tree-path]");if(!t)return;if(e.preventDefault(),s)return void Ie(e);const n=t.closest(".file-tree-row"),a=n?.querySelector(":scope > ui-menu.file-tree-menu");if(!a)return;E.querySelectorAll(".file-tree-menu").forEach(e=>{e!==a&&e.close()}),a.style.setProperty("position","fixed"),a.style.setProperty("left",e.clientX+"px"),a.style.setProperty("top",e.clientY+"px"),a.style.setProperty("width","0"),a.style.setProperty("height","0"),a.style.setProperty("z-index","1000");const o=a.querySelector(':scope > [slot="menu"]');o.style.setProperty("top","0"),o.style.setProperty("left","0"),o.style.setProperty("right","auto"),a.show();const r=o.getBoundingClientRect(),i=Math.max(4,Math.min(e.clientX,window.innerWidth-r.width-4)),l=Math.max(4,Math.min(e.clientY,window.innerHeight-r.height-4));a.style.setProperty("left",i+"px"),a.style.setProperty("top",l+"px")},{signal:o}),L?.addEventListener("click",async()=>{if(s)return;const e=await Ce({message:"新しいルート名を入力してください。",placeholder:"api"});null!==e&&e.trim()&&(async e=>{const t=String(e||"").trim().toLowerCase();if(!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(t))throw new Error("ルート名は英小文字・数字・ハイフンで入力してください（先頭と末尾は英数字）。");if(u.has(t))throw new Error(`ルート「${t}」は既に存在します`);await h,await l.mkdir("/"+t),Y(),u.set(t,{files:new Map,folders:new Set}),q=!0,await ae(t),ne(),H(`ルート「${t}」を作成しました`)})(e).catch(e=>H("ルートを作成できませんでした: "+e.message,!0))},{signal:o}),S?.addEventListener("change",()=>{ae(S.value).catch(e=>H("ルートを切り替えられませんでした: "+e.message,!0))},{signal:o}),E.addEventListener("dragstart",e=>{if(s)return void e.preventDefault();const t=e.target.closest("[data-tree-path]");t&&(e.dataTransfer.effectAllowed="move",e.dataTransfer.setData("application/x-playground-item",JSON.stringify({path:t.dataset.treePath,type:t.dataset.treeType})),t.classList.add("is-dragging"))},{signal:o}),E.addEventListener("dragend",e=>{E.querySelectorAll(".is-dragging,.is-drop-target").forEach(e=>e.classList.remove("is-dragging","is-drop-target"))},{signal:o}),E.addEventListener("dragover",e=>{if(s)return;const t=e.target.closest("[data-tree-type='folder']");e.dataTransfer.types.includes("application/x-playground-item")&&(e.preventDefault(),e.dataTransfer.dropEffect="move",E.querySelectorAll(".is-drop-target").forEach(e=>e.classList.remove("is-drop-target")),t?.classList.add("is-drop-target"))},{signal:o}),E.addEventListener("dragleave",e=>{const t=e.target.closest(".file-tree-item");t&&!t.contains(e.relatedTarget)&&t.classList.remove("is-drop-target")},{signal:o}),E.addEventListener("drop",async e=>{if(s)return;if(!e.dataTransfer.types.includes("application/x-playground-item"))return;e.preventDefault(),E.querySelectorAll(".is-drop-target").forEach(e=>e.classList.remove("is-drop-target"));const t=e.target.closest("[data-tree-type='folder']"),n=t?.dataset.treePath||"";try{const t=JSON.parse(e.dataTransfer.getData("application/x-playground-item"));await(async(e,t,n)=>{if(!e||n===e||n.startsWith(e+"/"))return!1;const a=n?n+"/"+e.split("/").pop():e.split("/").pop();if(a===e)return!1;if("file"===t?c.has(a)||d.has(a):c.has(a)||d.has(a)||[...c.keys()].some(e=>e.startsWith(a+"/")))return H("移動先に同じ名前の項目があります",!0),!1;const o=e+"/",s=[...c.entries()].filter(([n])=>"file"===t?n===e:n.startsWith(o)),r=[...d].filter(n=>"folder"===t&&(n===e||n.startsWith(o)));if("file"===t&&!c.has(e))return!1;if("folder"===t&&!d.has(e)&&!s.length)return!1;await h,await l.rename("/"+m(e),"/"+m(a));const i=t=>t===e?a:a+t.slice(e.length);for(const[e,t]of s){c.delete(e),c.set(i(e),t);const n=N.get(e);n&&(N.delete(e),N.set(i(e),n))}for(const e of r)d.delete(e);for(const e of r)d.add(i(e));for(const t of[...X])(t===e||t.startsWith(o))&&(X.delete(t),X.add(i(t)));return U===e||U.startsWith(o)?(U=i(U),await se(U)):G(),T?.refreshModuleCompletion?.(),Z(n),H("項目を移動しました"),!0})(t.path,t.type,n)}catch(e){H("移動に失敗しました: "+e.message,!0)}},{signal:o}),window.addEventListener("message",async e=>{const t=e.data;if(e.source===C.contentWindow){if(t?.__webPlaygroundFetch&&t.runId===F){let e=200,n=null,a="application/octet-stream";try{const o=resolveVfsUrl(t.path,{root:p,from:"index.html"});if(!o)throw new Error("Invalid VFS URL");const{root:s,path:r}=o;await h;const i=s===p?{files:c}:u.get(s),d=i?.files.get(r);if(d){const e=[s,r].filter(Boolean).join("/"),o=await l.readFile("/"+e);n="HEAD"===t.method?null:o;const i=r.split(".").pop().toLowerCase(),c={html:"text/html; charset=utf-8",htm:"text/html; charset=utf-8",css:"text/css; charset=utf-8",js:"text/javascript; charset=utf-8",mjs:"text/javascript; charset=utf-8",json:"application/json; charset=utf-8",txt:"text/plain; charset=utf-8",svg:"image/svg+xml",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",avif:"image/avif",ico:"image/x-icon",woff:"font/woff",woff2:"font/woff2",mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",wave:"audio/wav",ogg:"audio/ogg",oga:"audio/ogg",opus:"audio/opus",flac:"audio/flac",aif:"audio/aiff",aiff:"audio/aiff",mid:"audio/midi",midi:"audio/midi",weba:"audio/webm",mp4:"video/mp4",pdf:"application/pdf"};a=d.mime||c[i]||"application/octet-stream"}else e=404}catch(t){e=t instanceof TypeError&&/not found/i.test(t.message)?404:400}if(t.runId!==F)return;return void C.contentWindow.postMessage({__webPlaygroundFetch:!0,runId:t.runId,id:t.id,status:e,body:n,headers:{"Content-Type":a}},"*")}t?.__webPlayground&&t.runId===F&&J(t.level,t.args??[])}},{signal:o}),cleanup=async()=>{z?.(),z=null,a.abort(),$e(),me.isOpen?(me.close("unmount"),await Se):await Le(),me.remove(),await(_?.()),_=null,C.srcdoc="",M.forEach(e=>URL.revokeObjectURL(e)),M=[],O&&URL.revokeObjectURL(O),O=null,V&&URL.revokeObjectURL(V),V=null,T=null,h.finally(()=>l.close()).catch(e=>console.warn("[web-playground] VFSの終了に失敗しました。",e))},s&&"function"==typeof e.complete){const t=$(".playground-actions",n),a=document.createElement("button");a.type="button",a.className="primary tool-button-primary",a.textContent="保存して閉じる",a.addEventListener("click",async()=>{a.disabled=!0;try{oe(),await e.complete({files:await v()})}catch(e){H("保存できませんでした: "+e.message,!0),a.disabled=!1}},{signal:o}),t?.append(a)}G(),ne(),Y();if(z=window.spaRouter?.beforeLeave({beforeNavigate:async()=>!q||(ue?ue.confirm("変更内容が保存されていません。このページを離れると失われます。",{title:"未保存の変更",confirmText:"ページを離れる",cancelText:"編集を続ける"}):(console.error("[web-playground] 共通 Dialog API が利用できません。"),!1)),beforeUnload:()=>q})||null,"web-playground"===Q?.target?.type){try{await ce(Q)}catch(e){H("編集結果の取り込みに失敗しました: "+e.message,!0)}K?.delete("imageEditor:result")}s||re()},mount=e=>init(e),unmount=()=>{const e=cleanup?.();return cleanup=null,e};export{init,mount,unmount};
+import { initEditors, loadEditor2, loadEditor2Modules } from "/assets/scripts/editor2.js";
+import { enableModuleCompletionContext } from "./module-completion.js";
+import { loadToolComponents } from "/tools/components/loader.js";
+import { VFS } from "https://cdn.jsdelivr.net/gh/YSAS4331/VFS@1.0.0/vfs.min.js";
+
+const $ = (selector, root = document) => root.querySelector(selector);
+let cleanup = null;
+
+const DEFAULT_FILES = {
+  "index.html": {
+    lang: "html",
+    content: "<main class=\"app\">\n  <h1>Hello, Playground!</h1>\n  <p>HTML・CSS・JavaScriptを自由に追加して試してみよう。</p>\n</main>"
+  }
+};
+
+const isValidProjectPath = value => typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.includes("\\") && !/[\u0000-\u001f\u007f]/.test(value) && value.split("/").every(part => part && part !== "." && part !== ".." && !/[<>:"|?*]/.test(part) && !part.startsWith("."));
+
+const getEditorLanguage = name => {
+  const extension = String(name).split(".").pop().toLowerCase();
+  return ({
+    html: "html", htm: "html",
+    js: "javascript", mjs: "javascript",
+    css: "css",
+    json: "json", snippets: "json"
+  })[extension] || "plain";
+};
+
+const pathNormalize = (value, from = "") => {
+  const parts = from ? from.split("/").slice(0, -1) : [];
+  for (const part of value.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!parts.length) throw new Error(`Import path escapes project root: ${value}`);
+      parts.pop();
+    } else {
+      parts.push(part);
+    }
+  }
+  return parts.join("/");
+};
+
+const resolveVfsUrl = (raw, { root = "", from = "index.html" } = {}) => {
+  const value = String(raw ?? "").trim();
+  if (!value || /^(?:data:|blob:|https?:|mailto:|tel:|javascript:|#|\/\/)/i.test(value)) return null;
+  try {
+    if (/^vfs:\/\//i.test(value)) {
+      const url = new URL(value);
+      if (url.protocol !== "vfs:" || !url.hostname || url.username || url.password || url.port) return null;
+      const path = pathNormalize(decodeURIComponent(url.pathname).replace(/^\/+/, ""), "index.html");
+      return { root: url.hostname, path, search: url.search, hash: url.hash };
+    }
+    if (/^[a-z][a-z\d+.-]*:/i.test(value)) return null;
+    const url = new URL(value, "https://playground.local/" + from);
+    if (url.origin !== "https://playground.local" || url.username || url.password) return null;
+    const pathname = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    const path = pathNormalize(pathname, "index.html");
+    return { root, path, search: url.search, hash: url.hash };
+  } catch {
+    return null;
+  }
+};
+
+const toDataUrl = (content, mime) =>
+  `data:${mime};charset=utf-8,${encodeURIComponent(content)}`;
+
+const collectImportNodes = (value, output = [], visited = new Set()) => {
+  if (!value || typeof value !== "object" || visited.has(value)) return output;
+  visited.add(value);
+  if (Array.isArray(value)) {
+    for (const item of value) collectImportNodes(item, output, visited);
+    return output;
+  }
+  if (["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration"].includes(value.type) &&
+      value.source && Number.isInteger(value.source.start) && Number.isInteger(value.source.end)) {
+    output.push(value.source);
+  } else if (value.type === "ImportExpression" && value.source?.type === "Literal" &&
+      Number.isInteger(value.source.start) && Number.isInteger(value.source.end)) {
+    output.push(value.source);
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if (["parent", "scope", "analysis"].includes(key)) continue;
+    if (child && typeof child === "object") collectImportNodes(child, output, visited);
+  }
+  return output;
+};
+
+const createProjectRuntime = async (filesByRoot, parserTools, entries = [], activeRoot = "") => {
+  const { JavaScriptLexer, JavaScriptParser } = parserTools;
+  const moduleContents = new Map();
+  const parseErrors = [];
+  const pending = [...entries];
+  const visited = new Set();
+  const moduleKey = (root, path) => `__playground__/${root || "root"}/${path}`;
+  while (pending.length) {
+    const entry = pending.shift();
+    const root = entry.root || "";
+    const name = entry.path;
+    const key = moduleKey(root, name);
+    if (visited.has(key)) continue;
+    visited.add(key);
+    const file = filesByRoot.get(root)?.[name];
+    if (!file || !/\.(?:m?js)$/i.test(name)) continue;
+    const source = file.content ?? "";
+    const tokens = JavaScriptLexer.tokenize(source);
+    const parsed = JavaScriptParser.parse(tokens, source, { sourceType: "module" });
+    if (parsed.diagnostics?.length) parseErrors.push(...parsed.diagnostics.map(item => `${root ? root + "/" : ""}${name}: ${item.message}`));
+    const nodes = collectImportNodes(parsed.ast);
+    const replacements = [];
+    for (const node of nodes) {
+      const raw = node.value;
+      if (typeof raw !== "string" ||
+          (!raw.startsWith("./") && !raw.startsWith("../") && !raw.startsWith("/") && !/^vfs:\/\//i.test(raw))) continue;
+      const resolved = resolveVfsUrl(raw, { root, from: name });
+      if (!resolved) continue;
+      const target = resolved.path;
+      const targetFile = filesByRoot.get(resolved.root)?.[target];
+      if (!targetFile) {
+        parseErrors.push(`${root ? root + "/" : ""}${name}: module not found: ${raw}`);
+        continue;
+      }
+      if (!/\.(?:m?js)$/i.test(target)) {
+        parseErrors.push(`${root ? root + "/" : ""}${name}: JavaScript module以外はimportできません: ${raw}`);
+        continue;
+      }
+      const alias = moduleKey(resolved.root, target);
+      pending.push({ root: resolved.root, path: target });
+      replacements.push({ start: node.start, end: node.end, value: JSON.stringify(alias) });
+    }
+    let transformed = source;
+    for (const item of replacements.sort((x, y) => y.start - x.start)) {
+      transformed = transformed.slice(0, item.start) + item.value + transformed.slice(item.end);
+    }
+    moduleContents.set(key, transformed);
+  }
+  const importMap = { imports: {} };
+  for (const [alias, content] of moduleContents) {
+    importMap.imports[alias] = toDataUrl(content, "text/javascript");
+  }
+  return { importMap, parseErrors };
+};
+
+const readScriptEntries = html => {
+  const entries = [];
+  const pattern = /<script\b([^>]*)>(?:[\s\S]*?<\/script\s*>|)/gi;
+  for (const match of html.matchAll(pattern)) {
+    const attributes = match[1];
+    const src = attributes.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (!src) continue;
+    const type = attributes.match(/\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    entries.push({
+      raw: src[1] ?? src[2] ?? src[3],
+      module: (type?.[1] ?? type?.[2] ?? type?.[3] ?? "").toLowerCase() === "module",
+      start: match.index,
+      end: match.index + match[0].length
+    });
+  }
+  return entries;
+};
+
+const readStyleEntries = html => {
+  const entries = [];
+  const pattern = /<link\b([^>]*)>/gi;
+  for (const match of html.matchAll(pattern)) {
+    const attributes = match[1];
+    const rel = attributes.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (!(rel?.[1] ?? rel?.[2] ?? rel?.[3] ?? "").toLowerCase().split(/\s+/).includes("stylesheet")) continue;
+    const href = attributes.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (!href) continue;
+    entries.push({
+      raw: href[1] ?? href[2] ?? href[3],
+      start: match.index,
+      end: match.index + match[0].length
+    });
+  }
+  return entries;
+};
+
+
+const collectAstNodes = (root, predicate) => {
+  const output = [];
+  const visited = new Set();
+  const visit = value => {
+    if (!value || typeof value !== "object" || visited.has(value)) return;
+    visited.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (typeof value.type === "string" && predicate(value)) output.push(value);
+    for (const [key, child] of Object.entries(value)) {
+      if (["parent", "scope", "analysis"].includes(key)) continue;
+      if (child && typeof child === "object") visit(child);
+    }
+  };
+  visit(root);
+  return output;
+};
+
+
+
+const init = async (context = {}) => {
+  await cleanup?.();
+  const pageRoot = context?.root || document;
+  const root = $("#tool.web-playground", pageRoot);
+  if (!root) return;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const restrictedMode = context?.data?.restricted === true;
+  const initialFiles = context?.data?.initialFiles && typeof context.data.initialFiles === "object" ? context.data.initialFiles : DEFAULT_FILES;
+  const initialFolders = [];
+  const fs = new VFS();
+  await fs.ready;
+  const files = new Map();
+  const folderPaths = new Set(initialFolders);
+  let activeRoot = "";
+  const projects = new Map();
+  const vfsPath = name => [activeRoot, name].filter(Boolean).join("/");
+  const ensureVfsDirectory = async (path, rootName = activeRoot) => {
+    let current = rootName ? "/" + rootName : "";
+    let relative = "";
+    for (const part of path.split("/").filter(Boolean)) {
+      current += "/" + part;
+      relative = relative ? relative + "/" + part : part;
+      if (rootName === activeRoot) folderPaths.add(relative);
+      if (!(await fs.exists(current))) await fs.mkdir(current);
+    }
+  };
+  for (const folder of initialFolders) await ensureVfsDirectory(folder);
+  for (const [name, file] of Object.entries(initialFiles)) {
+    if (!isValidProjectPath(name)) continue;
+    const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+    if (directory) await ensureVfsDirectory(directory);
+    await fs.writeTextFile("/" + name, file.content);
+    files.set(name, { ...file });
+  }
+  let fsWriteQueue = Promise.resolve();
+  const writeVfsFile = (name, content) => {
+    fsWriteQueue = fsWriteQueue.catch(() => {}).then(async () => {
+      const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+      if (directory) await ensureVfsDirectory(directory);
+      await fs.writeTextFile("/" + vfsPath(name), content);
+    });
+    return fsWriteQueue;
+  };
+  const readVfsFile = async name => fs.readTextFile("/" + vfsPath(name));
+  const readProjectSnapshot = async () => {
+    await fsWriteQueue;
+    const snapshot = Object.create(null);
+    for (const [name, metadata] of files) {
+      if (metadata.binary) continue;
+      const content = await readVfsFile(name);
+      metadata.content = content;
+      snapshot[name] = { lang: metadata.lang, content };
+    }
+    return snapshot;
+  };
+  const host = $("#editor-host", root);
+  if (restrictedMode) {
+    for (const selector of ["#add-project-root", "#add-folder", "#upload-files", "#download-project"]) {
+      const control = $(selector, root);
+      if (control) control.hidden = true;
+    }
+    const uploadInput = $("#upload-file-input", root);
+    if (uploadInput) uploadInput.disabled = true;
+    const projectLabel = $(".playground-project-label", root);
+    if (projectLabel) projectLabel.hidden = true;
+
+    const addFileButton = $("#add-file", root);
+    const workspace = $(".playground-workspace", root);
+    if (addFileButton && workspace) {
+      workspace.style.position = "relative";
+      addFileButton.classList.add("snippet-add-file");
+      addFileButton.innerHTML = '<i data-lucide="file-plus-2" aria-hidden="true"></i><span>ファイルを追加</span>';
+      workspace.append(addFileButton);
+      Object.assign(addFileButton.style, {
+        position: "absolute", right: "1em", bottom: "1em", zIndex: "5",
+        minHeight: "2.5em", padding: ".55em .85em", borderRadius: "999px",
+        background: "var(--accent)", color: "#fff", boxShadow: "0 2px 10px #0002"
+      });
+      const iconStorage = window.spaRouter?.commonStorage;
+      iconStorage?.get("createIcons")?.({ icons: iconStorage.get("lucideIcons"), root: addFileButton });
+    }
+  }
+  const svgViewTabs = $("#svg-view-tabs", root);
+  const tabs = $("#file-tabs", root);
+  const status = $("#project-status", root);
+  const activeName = $("#active-file-name", root);
+  const projectSelect = $("#project-root-select", root);
+  const addProjectRootButton = $("#add-project-root", root);
+  const statusMessage = $("#editor-status-message", root);
+  const frame = $("#playground-preview", root);
+  const consoleOutput = $("#console-output", root);
+  const consolePane = $(".console-pane", root);
+  const toggleConsoleButton = $("#toggle-console", root);
+  let activeFile = Object.keys(initialFiles)[0] || "index.html";
+  projects.set("", { files: new Map(files), folders: new Set(folderPaths) });
+  let editor = null;
+  const editorInstances = new Map();
+  let editorCleanup = null;
+  let parserTools = null;
+  let runId = 0;
+  let previewBlobUrls = [];
+  let imagePreviewUrl = null;
+  let svgPreviewUrl = null;
+  let svgView = "code";
+  let dirty = false;
+  let unregisterBeforeLeave = null;
+  let previewNeedsVisibleRender = false;
+
+  const setStatus = (message, error = false) => {
+    status.textContent = message;
+    if (error) status.setAttribute("state", "error");
+    else status.removeAttribute("state");
+  };
+  const setView = (view, renderPreview = true) => {
+    root.querySelectorAll(".view-tab").forEach(button => {
+      const active = button.dataset.view === view;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    root.querySelectorAll("[data-panel]").forEach(panel => {
+      panel.hidden = panel.dataset.panel !== view;
+    });
+    if (view === "preview" && previewNeedsVisibleRender) {
+      previewNeedsVisibleRender = false;
+      if (renderPreview) run();
+    }
+  };
+  const log = (level, values) => {
+    const line = document.createElement("div");
+    line.className = `console-line ${level}`;
+    line.textContent = values.map(value => {
+      if (typeof value === "string") return value;
+      try { return JSON.stringify(value); } catch { return String(value); }
+    }).join(" ");
+    consoleOutput.querySelector(".console-empty")?.remove();
+    consoleOutput.append(line);
+    consoleOutput.scrollTop = consoleOutput.scrollHeight;
+  };
+  const expandedFolders = new Set([""]);
+  const expandFolderPath = path => {
+    let current = "";
+    for (const part of path.split("/").filter(Boolean)) { current = current ? current + "/" + part : part; expandedFolders.add(current); }
+  };
+  const renderTabs = () => {
+    tabs.replaceChildren();
+    const tree = { folders: new Map(), files: [], path: "" };
+    const makeFolder = (parent, name, path) => {
+      if (!parent.folders.has(name)) parent.folders.set(name, { folders: new Map(), files: [], path });
+      return parent.folders.get(name);
+    };
+    for (const folder of folderPaths) {
+      let node = tree;
+      let path = "";
+      for (const part of folder.split("/").filter(Boolean)) {
+        path = path ? path + "/" + part : part;
+        node = makeFolder(node, part, path);
+      }
+    }
+    for (const name of files.keys()) {
+      const parts = name.split("/");
+      let node = tree;
+      let path = "";
+      for (const part of parts.slice(0, -1)) {
+        path = path ? path + "/" + part : part;
+        node = makeFolder(node, part, path);
+      }
+      node.files.push({ name, label: parts.at(-1) });
+    }
+    const createItemRow = (path, type, className) => {
+      const row = document.createElement("div");
+      row.className = "file-tree-row";
+      row.dataset.treePath = path;
+      row.dataset.treeType = type;
+      row.draggable = !restrictedMode;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "file-tree-item " + className;
+      button.setAttribute("role", "treeitem");
+      button.title = path;
+      button.dataset.treePath = path;
+      button.dataset.treeType = type;
+      const menuHost = document.createElement("ui-menu");
+      menuHost.className = "file-tree-menu";
+      const menuButton = document.createElement("button");
+      menuButton.slot = "trigger";
+      menuButton.type = "button";
+      menuButton.className = "file-tree-menu-button";
+      menuButton.title = "ファイル操作";
+      menuButton.setAttribute("aria-label", path + " の操作");
+      menuButton.innerHTML = '<i data-lucide="ellipsis"></i>';
+      const menu = document.createElement("div");
+      menu.slot = "menu";
+      menu.className = "file-tree-menu-items";
+      const addAction = (label, action, icon) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "file-tree-menu-item";
+        item.setAttribute("role", "menuitem");
+        item.dataset.fileAction = action;
+        item.innerHTML = '<i data-lucide="' + icon + '"></i><span></span>';
+        item.querySelector("span").textContent = label;
+        menu.append(item);
+      };
+      if (!restrictedMode && type === "folder") {
+        addAction("ファイルを追加", "add-file-here", "file-plus-2");
+        addAction("フォルダを追加", "add-folder-here", "folder-plus");
+      }
+      if (!restrictedMode) addAction("名前を変更", "rename", "pencil");
+      addAction("パスをコピー", "copy", "copy");
+      if (type === "file") {
+        const metadata = files.get(path);
+        if (metadata?.mime?.startsWith("image/") || /\.(?:png|apng|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)$/i.test(path)) {
+          addAction("Image Editorで編集", "edit-image", "image");
+        }
+        addAction("ダウンロード", "download", "download");
+      }
+      if (!restrictedMode) addAction("削除", "delete", "trash-2");
+      menuHost.append(menuButton, menu);
+      menuHost.addEventListener("ui-menu-close", () => {
+        menuHost.style.removeProperty("position");
+        menuHost.style.removeProperty("left");
+        menuHost.style.removeProperty("top");
+        menuHost.style.removeProperty("width");
+        menuHost.style.removeProperty("height");
+        menuHost.style.removeProperty("z-index");
+        menu.style.removeProperty("top");
+        menu.style.removeProperty("left");
+        menu.style.removeProperty("right");
+      }, { signal });
+      menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+        tabs.querySelectorAll(".file-tree-menu").forEach(other => {
+          if (other !== menuHost) other.close();
+        });
+      }, { signal });
+      const storage = window.spaRouter?.commonStorage;
+      storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: menuHost });
+      row.append(button, menuHost);
+      return { row, button };
+    };
+    const renderNode = (node, container) => {
+      const folders = [...node.folders].sort(([a], [b]) => a.localeCompare(b, "ja"));
+      for (const [folder, child] of folders) {
+        const group = document.createElement("div");
+        group.className = "file-tree-group";
+        const { row, button } = createItemRow(child.path, "folder", "file-tree-folder");
+        const expanded = expandedFolders.has(child.path);
+        button.setAttribute("aria-expanded", String(expanded));
+        const chevron = document.createElement("i");
+        chevron.setAttribute("data-lucide", expanded ? "chevron-down" : "chevron-right");
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", expanded ? "folder-open" : "folder");
+        const label = document.createElement("span");
+        label.textContent = folder;
+        button.append(chevron, icon, label);
+        button.addEventListener("click", () => {
+          expandedFolders.has(child.path) ? expandedFolders.delete(child.path) : expandedFolders.add(child.path);
+          renderTabs();
+        }, { signal });
+        group.append(row);
+        if (expanded) {
+          const children = document.createElement("div");
+          children.className = "file-tree-children";
+          children.setAttribute("role", "group");
+          renderNode(child, children);
+          group.append(children);
+        }
+        container.append(group);
+      }
+      for (const file of node.files.sort((a, b) => a.label.localeCompare(b.label, "ja"))) {
+        const { row, button } = createItemRow(file.name, "file", "file-tree-file");
+        button.setAttribute("aria-selected", String(file.name === activeFile));
+        const spacer = document.createElement("span");
+        spacer.className = "file-tree-chevron-spacer";
+        const extension = file.label.split(".").pop().toLowerCase();
+        const languageIcons = {
+          html: "file-code", htm: "file-code", css: "palette",
+          js: "file-json", mjs: "file-json", json: "braces"
+        };
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", languageIcons[extension] || "file");
+        const label = document.createElement("span");
+        label.textContent = file.label;
+        button.append(spacer, icon, label);
+        button.addEventListener("click", () => {
+          switchFile(file.name).catch(error => setStatus("ファイルを開けませんでした: " + error.message, true));
+        }, { signal });
+        container.append(row);
+      }
+    };
+    renderNode(tree, tabs);
+    const storage = window.spaRouter?.commonStorage;
+    storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: tabs });
+  };
+  const moveTreeItem = async (source, type, destination) => {
+    if (!source || destination === source || destination.startsWith(source + "/")) return false;
+    const target = destination ? destination + "/" + source.split("/").pop() : source.split("/").pop();
+    if (target === source) return false;
+    const conflicts = type === "file"
+      ? files.has(target) || folderPaths.has(target)
+      : files.has(target) || folderPaths.has(target) || [...files.keys()].some(name => name.startsWith(target + "/"));
+    if (conflicts) {
+      setStatus("移動先に同じ名前の項目があります", true);
+      return false;
+    }
+    const oldPrefix = source + "/";
+    const newFiles = [...files.entries()].filter(([name]) => type === "file" ? name === source : name.startsWith(oldPrefix));
+    const newFolders = [...folderPaths].filter(path => type === "folder" ? path === source || path.startsWith(oldPrefix) : false);
+    if (type === "file" && !files.has(source)) return false;
+    if (type === "folder" && !folderPaths.has(source) && !newFiles.length) return false;
+    await fsWriteQueue;
+    await fs.rename("/" + vfsPath(source), "/" + vfsPath(target));
+    const remap = path => path === source ? target : target + path.slice(source.length);
+    for (const [name, metadata] of newFiles) {
+      files.delete(name);
+      files.set(remap(name), metadata);
+      const instance = editorInstances.get(name);
+      if (instance) {
+        editorInstances.delete(name);
+        editorInstances.set(remap(name), instance);
+      }
+    }
+    for (const path of newFolders) folderPaths.delete(path);
+    for (const path of newFolders) folderPaths.add(remap(path));
+    for (const path of [...expandedFolders]) {
+      if (path === source || path.startsWith(oldPrefix)) {
+        expandedFolders.delete(path);
+        expandedFolders.add(remap(path));
+      }
+    }
+    if (activeFile === source || activeFile.startsWith(oldPrefix)) {
+      activeFile = remap(activeFile);
+      await switchFile(activeFile);
+    } else {
+      renderTabs();
+    }
+    editor?.refreshModuleCompletion?.();
+    expandFolderPath(destination);
+    setStatus("項目を移動しました");
+    return true;
+  };
+  const saveProjectState = () => {
+    projects.set(activeRoot, { files: new Map(files), folders: new Set(folderPaths) });
+  };
+  const captureWorkspaceState = async () => {
+    saveCurrent();
+    await fsWriteQueue;
+    saveProjectState();
+    const roots = [];
+    for (const [rootName, project] of projects) {
+      const savedFiles = [];
+      for (const [name, metadata] of project.files) {
+        const fullPath = [rootName, name].filter(Boolean).join("/");
+        const copy = { ...metadata };
+        const data = metadata.binary
+          ? new Uint8Array(await fs.readFile("/" + fullPath))
+          : await fs.readTextFile("/" + fullPath);
+        if (!metadata.binary) copy.content = data;
+        savedFiles.push({ name, metadata: copy, data });
+      }
+      roots.push({ name: rootName, folders: [...project.folders], files: savedFiles });
+    }
+    return { activeRoot, activeFile, roots };
+  };
+  const restoreWorkspaceState = async state => {
+    if (!state?.roots?.length) return false;
+    projects.clear();
+    for (const project of state.roots) {
+      const rootName = project.name || "";
+      if (rootName && !(await fs.exists("/" + rootName))) await fs.mkdir("/" + rootName);
+      const savedFiles = new Map();
+      const savedFolders = new Set(project.folders || []);
+      for (const folder of savedFolders) {
+        let current = rootName ? "/" + rootName : "";
+        for (const part of folder.split("/").filter(Boolean)) {
+          current += "/" + part;
+          if (!(await fs.exists(current))) await fs.mkdir(current);
+        }
+      }
+      for (const file of project.files || []) {
+        const metadata = { ...file.metadata };
+        const fullPath = [rootName, file.name].filter(Boolean).join("/");
+        const parent = fullPath.includes("/") ? fullPath.slice(0, fullPath.lastIndexOf("/")) : "";
+        if (parent) {
+          let current = "";
+          for (const part of parent.split("/")) {
+            current += "/" + part;
+            if (!(await fs.exists(current))) await fs.mkdir(current);
+          }
+        }
+        if (metadata.binary) await fs.writeFile("/" + fullPath, new Uint8Array(file.data));
+        else {
+          metadata.content = String(file.data ?? "");
+          await fs.writeTextFile("/" + fullPath, metadata.content);
+        }
+        savedFiles.set(file.name, metadata);
+      }
+      projects.set(rootName, { files: savedFiles, folders: savedFolders });
+    }
+    activeRoot = projects.has(state.activeRoot) ? state.activeRoot : "";
+    const activeProject = projects.get(activeRoot) || projects.get("");
+    files.clear();
+    folderPaths.clear();
+    for (const [name, metadata] of activeProject?.files || []) files.set(name, { ...metadata });
+    for (const folder of activeProject?.folders || []) folderPaths.add(folder);
+    activeFile = files.has(state.activeFile) ? state.activeFile
+      : [...files].find(([, metadata]) => !metadata.binary)?.[0] || "";
+    return true;
+  };
+  const storage = window.spaRouter?.commonStorage;
+  const pendingImageResult = storage?.get("imageEditor:result") || null;
+  const pendingImageHandoff = storage?.get("imageEditor:handoff") || null;
+  const pendingWorkspaceState = pendingImageResult?.playgroundState || pendingImageHandoff?.playgroundState;
+  if (pendingWorkspaceState) {
+    await restoreWorkspaceState(pendingWorkspaceState);
+    if (!pendingImageResult && pendingImageHandoff?.target?.type === "web-playground") {
+      storage?.delete("imageEditor:handoff");
+    }
+  }
+  const refreshProjectSelect = () => {
+    if (!projectSelect) return;
+    projectSelect.replaceChildren();
+    for (const name of projects.keys()) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name || "root";
+      option.selected = name === activeRoot;
+      projectSelect.append(option);
+    }
+  };
+  const createProjectRoot = async name => {
+    const normalized = String(name || "").trim().toLowerCase();
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalized)) {
+      throw new Error("ルート名は英小文字・数字・ハイフンで入力してください（先頭と末尾は英数字）。");
+    }
+    if (projects.has(normalized)) throw new Error(`ルート「${normalized}」は既に存在します`);
+    await fsWriteQueue;
+    await fs.mkdir("/" + normalized);
+    saveProjectState();
+    projects.set(normalized, { files: new Map(), folders: new Set() });
+    dirty = true;
+    await switchProjectRoot(normalized);
+    refreshProjectSelect();
+    setStatus(`ルート「${normalized}」を作成しました`);
+  };
+  const switchProjectRoot = async name => {
+    if (!projects.has(name) || name === activeRoot) return;
+    saveCurrent();
+    await fsWriteQueue;
+    saveProjectState();
+    await editorCleanup?.();
+    editorCleanup = null;
+    editor = null;
+    editorInstances.clear();
+    host.replaceChildren();
+    activeRoot = name;
+    const next = projects.get(name);
+    files.clear();
+    folderPaths.clear();
+    for (const [path, metadata] of next.files) files.set(path, { ...metadata });
+    for (const path of next.folders) folderPaths.add(path);
+    activeFile = files.has("index.html") && !files.get("index.html").binary
+      ? "index.html"
+      : [...files].find(([, metadata]) => !metadata.binary)?.[0] || "";
+    if (activeFile) await switchFile(activeFile);
+    else {
+      await editorCleanup?.();
+      editorCleanup = null;
+      editor = null;
+      host.replaceChildren();
+      activeName.textContent = "No editable files";
+      renderTabs();
+    }
+    refreshProjectSelect();
+    setStatus(`ルート「${activeRoot || "root"}」に切り替えました`);
+    previewNeedsVisibleRender = true;
+  };
+  const saveCurrent = () => {
+    if (!editor || !files.has(activeFile)) return;
+    const content = editor.value;
+    const metadata = files.get(activeFile);
+    if (metadata.content === content) return;
+    metadata.content = content;
+    writeVfsFile(activeFile, content).catch(error => {
+      console.warn("[web-playground] VFSへの保存に失敗しました。", error);
+      setStatus("ファイルの保存に失敗しました", true);
+    });
+    dirty = true;
+    statusMessage.textContent = "未保存の変更";
+  };
+  const switchFile = async name => {
+    if (!name || !files.has(name)) return;
+    saveCurrent();
+    await editorCleanup?.();
+    editorCleanup = null;
+    editor = null;
+    if (svgPreviewUrl) {
+      URL.revokeObjectURL(svgPreviewUrl);
+      svgPreviewUrl = null;
+    }
+    svgView = "code";
+    svgViewTabs.hidden = !/\.svg$/i.test(name);
+    svgViewTabs.querySelectorAll("[data-svg-view]").forEach(button => {
+      const active = button.dataset.svgView === "code";
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+      imagePreviewUrl = null;
+    }
+    activeFile = name;
+    const file = files.get(name);
+    file.lang = getEditorLanguage(name);
+    await fsWriteQueue;
+    if (file.binary) {
+      const extension = name.split(".").pop().toLowerCase();
+      const imageMimes = {
+        png: "image/png", apng: "image/apng", jpg: "image/jpeg", jpeg: "image/jpeg",
+        gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
+        svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff"
+      };
+      const audioMimes = {
+        mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac",
+        wav: "audio/wav", wave: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg",
+        opus: "audio/opus", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff",
+        mid: "audio/midi", midi: "audio/midi", weba: "audio/webm"
+      };
+      const imageMime = file.mime?.startsWith("image/") ? file.mime : imageMimes[extension];
+      const audioMime = file.mime?.startsWith("audio/") ? file.mime : audioMimes[extension];
+      const bytes = await fs.readFile("/" + vfsPath(name));
+      const viewer = document.createElement("div");
+      const caption = document.createElement("div");
+      caption.className = "file-image-preview-caption";
+      caption.textContent = name;
+      if (audioMime) {
+        imagePreviewUrl = URL.createObjectURL(new Blob([bytes], { type: audioMime }));
+        viewer.className = "file-audio-preview";
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.preload = "metadata";
+        audio.src = imagePreviewUrl;
+        audio.setAttribute("aria-label", name);
+        audio.addEventListener("error", () => setStatus("この音声形式をブラウザで再生できませんでした", true), { once: true });
+        viewer.append(audio, caption);
+        host.replaceChildren(viewer);
+        activeName.textContent = name;
+        statusMessage.textContent = "音声プレビュー";
+        renderTabs();
+        setStatus("音声を再生できます");
+        return;
+      }
+      if (!imageMime) {
+        host.replaceChildren();
+        activeName.textContent = name;
+        statusMessage.textContent = "バイナリファイル";
+        renderTabs();
+        setStatus("このファイル形式はエディターで表示できません");
+        return;
+      }
+      imagePreviewUrl = URL.createObjectURL(new Blob([bytes], { type: imageMime }));
+      viewer.className = "file-image-preview";
+      const image = document.createElement("img");
+      image.src = imagePreviewUrl;
+      image.alt = name;
+      image.addEventListener("error", () => setStatus("画像を表示できませんでした", true), { once: true });
+      viewer.append(image, caption);
+      host.replaceChildren(viewer);
+      activeName.textContent = name;
+      statusMessage.textContent = "画像プレビュー";
+      renderTabs();
+      setStatus("画像をプレビューしています");
+      return;
+    }
+    file.content = await readVfsFile(name);
+    let next = editorInstances.get(name);
+    if (!next) {
+      next = document.createElement("com-editor");
+      next.setAttribute("lang", file.lang);
+      next.setAttribute("tab", "2");
+      next.setAttribute("aria-label", name);
+      next.setAttribute("lang", file.lang);
+      next.value = file.content;
+      next.addEventListener("input", () => {
+        const currentName = [...editorInstances].find(([, instance]) => instance === next)?.[0]
+          ?? (files.has(name) ? name : null);
+        if (!currentName) return;
+        const metadata = files.get(currentName);
+        if (!metadata) return;
+        metadata.content = next.value;
+        writeVfsFile(currentName, next.value).catch(error => {
+          console.warn("[web-playground] VFSへの保存に失敗しました。", error);
+          setStatus("ファイルの保存に失敗しました", true);
+        });
+        dirty = true;
+        statusMessage.textContent = "未保存の変更";
+      }, { signal });
+      editorInstances.set(name, next);
+    } else {
+      next.setAttribute("aria-label", name);
+      next.setAttribute("lang", file.lang);
+    }
+    host.replaceChildren(next);
+    editor = next;
+    const html = files.has("index.html") ? await readVfsFile("index.html") : "";
+    const scriptEntries = readScriptEntries(html);
+    const moduleEntry = scriptEntries.find(entry => {
+      if (!entry.module) return false;
+      try { return pathNormalize(entry.raw, "index.html") === name; }
+      catch { return false; }
+    });
+    editorCleanup = await initEditors([next]);
+    next.sourceType = moduleEntry ? "module" : "script";
+    const cleanupDependencyCompletion = await enableModuleCompletionContext(next, name, files, parserTools, editorInstances);
+    next.refreshModuleCompletion = cleanupDependencyCompletion.refresh;
+    const previousCleanup = editorCleanup;
+    editorCleanup = async () => {
+      await cleanupDependencyCompletion();
+      await previousCleanup?.();
+    };
+    activeName.textContent = name;
+    renderTabs();
+  };
+  const run = async () => {
+    saveCurrent();
+    const id = ++runId;
+    consoleOutput.replaceChildren();
+    setStatus("依存関係を解析しています…");
+    try {
+      const projectFiles = await readProjectSnapshot();
+      const filesByRoot = new Map([[activeRoot, projectFiles]]);
+      for (const [rootName, project] of projects) {
+        if (rootName === activeRoot) continue;
+        const snapshot = Object.create(null);
+        for (const [name, metadata] of project.files) {
+          if (metadata.binary) continue;
+          const fullPath = [rootName, name].filter(Boolean).join("/");
+          snapshot[name] = { lang: metadata.lang, content: await fs.readTextFile("/" + fullPath) };
+        }
+        filesByRoot.set(rootName, snapshot);
+      }
+      const html = projectFiles["index.html"]?.content ?? "";
+      const scriptEntries = readScriptEntries(html);
+      const styleEntries = readStyleEntries(html);
+      const moduleEntries = [];
+      const replacements = [];
+      const nextBlobUrls = [];
+      const mimeTypes = { html:"text/html", htm:"text/html", css:"text/css", js:"text/javascript", mjs:"text/javascript", json:"application/json", txt:"text/plain", svg:"image/svg+xml", png:"image/png", apng:"image/apng", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", avif:"image/avif", bmp:"image/bmp", ico:"image/x-icon", tif:"image/tiff", tiff:"image/tiff", woff:"font/woff", woff2:"font/woff2", mp3:"audio/mpeg", m4a:"audio/mp4", aac:"audio/aac", wav:"audio/wav", wave:"audio/wav", ogg:"audio/ogg", oga:"audio/ogg", opus:"audio/opus", flac:"audio/flac", aif:"audio/aiff", aiff:"audio/aiff", mid:"audio/midi", midi:"audio/midi", weba:"audio/webm", mp4:"video/mp4", pdf:"application/pdf" };
+      const createAssetUrl = async (raw, from, fromRoot = activeRoot) => {
+        const resolved = resolveVfsUrl(raw, { root: fromRoot, from });
+        if (!resolved) return null;
+        const project = resolved.root === activeRoot ? { files } : projects.get(resolved.root);
+        const metadata = project?.files.get(resolved.path);
+        if (!metadata) return null;
+        try {
+          const fullPath = [resolved.root, resolved.path].filter(Boolean).join("/");
+          const bytes = await fs.readFile("/" + fullPath);
+          const extension = resolved.path.split(".").pop().toLowerCase();
+          const mime = metadata.mime && metadata.mime !== "application/octet-stream"
+            ? metadata.mime
+            : mimeTypes[extension] || metadata.mime || "application/octet-stream";
+          let binary = "";
+          for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+          }
+          return `data:${mime};base64,${btoa(binary)}${resolved.hash || ""}`;
+        } catch { return null; }
+      };
+      const rewriteCssUrls = async (css, from, fromRoot = activeRoot) => {
+        let output = css;
+        const matches = [...css.matchAll(/url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi)];
+        for (const match of matches.reverse()) {
+          const raw = (match[2] ?? match[3] ?? "").trim();
+          const url = await createAssetUrl(raw, from, fromRoot);
+          if (url) output = output.slice(0, match.index) + 'url("' + url + '")' + output.slice(match.index + match[0].length);
+        }
+        const imports = [...output.matchAll(/@import\s+(["'])(.*?)\1/gi)];
+        for (const match of imports.reverse()) {
+          const url = await createAssetUrl(match[2], from, fromRoot);
+          if (url) output = output.slice(0, match.index) + '@import "' + url + '"' + output.slice(match.index + match[0].length);
+        }
+        return output;
+      };
+      for (const entry of scriptEntries) {
+        const resolved = resolveVfsUrl(entry.raw, { root: activeRoot, from: "index.html" });
+        if (!resolved) continue;
+        const target = resolved.path;
+        const file = filesByRoot.get(resolved.root)?.[target];
+        if (!file || !/\.(?:m?js)$/i.test(target)) continue;
+        if (entry.module) {
+          const alias = `__playground__/${resolved.root || "root"}/${target}`;
+          moduleEntries.push({ root: resolved.root, path: target });
+          replacements.push({
+            start: entry.start,
+            end: entry.end,
+            value: `<script type="module">import ${JSON.stringify(alias)};</script>`
+          });
+        } else {
+          const safeSource = (file.content ?? "").replace(/<\/script/gi, "<\\/script");
+          replacements.push({ start: entry.start, end: entry.end, value: `<script>${safeSource}</script>` });
+        }
+      }
+      for (const entry of styleEntries) {
+        const resolved = resolveVfsUrl(entry.raw, { root: activeRoot, from: "index.html" });
+        if (!resolved) continue;
+        const target = resolved.path;
+        const file = filesByRoot.get(resolved.root)?.[target];
+        if (!file || !/\.css$/i.test(target)) continue;
+        const safeCss = (await rewriteCssUrls(file.content ?? "", target, resolved.root)).replace(/<\/style/gi, "<\\/style");
+        replacements.push({
+          start: entry.start,
+          end: entry.end,
+          value: `<style>\n${safeCss}\n</style>`
+        });
+      }
+      const runtime = await createProjectRuntime(filesByRoot, parserTools, moduleEntries, activeRoot);
+      if (runtime.parseErrors.length) {
+        runtime.parseErrors.forEach(message => log("error", [message]));
+        setStatus("Import解析に問題があります", true);
+      }
+      let outputHtml = html;
+      for (const item of replacements.sort((a, b) => b.start - a.start)) {
+        outputHtml = outputHtml.slice(0, item.start) + item.value + outputHtml.slice(item.end);
+      }
+      const parsedHtml = new DOMParser().parseFromString(outputHtml, "text/html");
+      const htmlUrlAttributes = {
+        src: "single",
+        poster: "single",
+        data: "single",
+        background: "single",
+        srcset: "srcset",
+        imagesrcset: "srcset",
+        "xlink:href": "single",
+        href: "href"
+      };
+      const resourceLinkRels = new Set([
+        "stylesheet", "icon", "apple-touch-icon", "mask-icon", "preload",
+        "modulepreload", "prefetch", "manifest", "apple-touch-startup-image"
+      ]);
+      const rewriteSrcset = async value => {
+        const candidates = [];
+        let start = 0;
+        let dataUrl = false;
+        for (let i = 0; i <= value.length; i++) {
+          const char = value[i];
+          if (i === start && value.slice(i, i + 5).toLowerCase() === "data:") dataUrl = true;
+          if (i === value.length || (char === "," && !dataUrl)) {
+            const part = value.slice(start, i).trim();
+            if (part) {
+              const match = part.match(/^(\\S+)([\\s\\S]*)$/);
+              const candidate = match?.[1] || part;
+              const url = await createAssetUrl(candidate, "index.html");
+              candidates.push((url || candidate) + (match?.[2] || ""));
+            }
+            start = i + 1;
+            dataUrl = false;
+          }
+        }
+        return candidates.join(", ");
+      };
+      for (const element of parsedHtml.querySelectorAll("*")) {
+        for (const attribute of [...element.attributes]) {
+          const name = attribute.name.toLowerCase();
+          const kind = htmlUrlAttributes[name];
+          if (!kind) continue;
+          if (name === "href") {
+            const tag = element.tagName.toLowerCase();
+            const rels = (element.getAttribute("rel") || "").toLowerCase().split(/\\s+/);
+            const isSvgResource = ["use", "image", "feimage"].includes(tag) && element.namespaceURI?.includes("svg");
+            if (!isSvgResource && !(tag === "link" && rels.some(rel => resourceLinkRels.has(rel)))) continue;
+          }
+          if (kind === "srcset") {
+            element.setAttribute(attribute.name, await rewriteSrcset(attribute.value));
+            continue;
+          }
+          const url = await createAssetUrl(attribute.value, "index.html");
+          if (url) element.setAttribute(attribute.name, url);
+        }
+        if (element.hasAttribute("style")) {
+          element.setAttribute("style", await rewriteCssUrls(element.getAttribute("style"), "index.html"));
+        }
+        if (element.tagName === "STYLE") {
+          element.textContent = await rewriteCssUrls(element.textContent, "index.html");
+        }
+      }
+      outputHtml = "<!doctype html>\n" + parsedHtml.documentElement.outerHTML;
+      const hasModules = moduleEntries.length > 0;
+      const importMapText = JSON.stringify(runtime.importMap).replace(/</g, "\\u003c");
+      const boot = hasModules ? `<script type="importmap">${importMapText}</script>` : "";
+      const bridge = `<script>
+        const playgroundRunId = ${id};
+        const send = (level, args) => parent.postMessage({ __webPlayground: true, runId: playgroundRunId, level, args: Array.from(args, value => {
+          try { return typeof value === "object" && value !== null ? JSON.parse(JSON.stringify(value)) : String(value); }
+          catch { return String(value); }
+        }) }, "*");
+        for (const level of ["log", "info", "warn", "error"]) {
+          const original = console[level].bind(console);
+          console[level] = (...args) => { original(...args); send(level, args); };
+        }
+        addEventListener("error", event => send("error", [event.message]));
+        addEventListener("unhandledrejection", event => send("error", [event.reason?.message || event.reason]));
+
+        const nativeFetch = window.fetch.bind(window);
+        const pendingVfsFetches = new Map();
+        let nextVfsFetchId = 0;
+        addEventListener("message", event => {
+          const data = event.data;
+          if (event.source !== parent || !data?.__webPlaygroundFetch || data.runId !== playgroundRunId) return;
+          const pending = pendingVfsFetches.get(data.id);
+          if (!pending) return;
+          pendingVfsFetches.delete(data.id);
+          if (data.error) {
+            pending.reject(new TypeError(data.error));
+            return;
+          }
+          pending.resolve(new Response(data.body ?? null, {
+            status: data.status,
+            headers: data.headers
+          }));
+        });
+        window.fetch = (input, init) => {
+          const raw = input instanceof Request ? input.url : String(input);
+          const isNamedRoot = /^vfs:\\/\\//i.test(raw);
+          if (!isNamedRoot && /^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(raw)) return nativeFetch(input, init);
+          const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+          if (method !== "GET" && method !== "HEAD") return isNamedRoot ? Promise.resolve(new Response(null, { status: 405 })) : nativeFetch(input, init);
+          const id = ++nextVfsFetchId;
+          return new Promise((resolve, reject) => {
+            pendingVfsFetches.set(id, { resolve, reject });
+            parent.postMessage({ __webPlaygroundFetch: true, runId: playgroundRunId, id, path: raw, method }, "*");
+          });
+        };
+        const NativeXHR = window.XMLHttpRequest;
+        window.XMLHttpRequest = class PlaygroundXHR extends EventTarget {
+          constructor() { super(); this.readyState=0; this.status=0; this.statusText=""; this.response=null; this.responseText=""; this.responseURL=""; this.responseType=""; this._aborted=false; }
+          open(method,url,async=true) {
+            this._method=String(method).toUpperCase(); this._url=String(url); this.readyState=1; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
+            if (/^(?:[a-z][a-z\\d+.-]*:|\\/\\/)/i.test(this._url) && !/^vfs:\\/\\//i.test(this._url)) {
+              this._native=new NativeXHR(); this._native.open(method,url,async);
+              for (const type of ["readystatechange","load","error","abort","timeout","loadend","progress"]) this._native.addEventListener(type,event=>{ this.readyState=this._native.readyState; this.status=this._native.status; this.statusText=this._native.statusText; this.response=this._native.response; this.responseText=this._native.responseText; this.dispatchEvent(new Event(type)); this["on"+type]?.(event); });
+            }
+          }
+          setRequestHeader(name,value) { this._native?.setRequestHeader(name,value); }
+          getResponseHeader(name) { return this._native?.getResponseHeader(name)||null; }
+          getAllResponseHeaders() { return this._native?.getAllResponseHeaders()||""; }
+          send(body=null) {
+            if (this._native) { this._native.send(body); return; }
+            if (this._method!=="GET" && this._method!=="HEAD") { this.status=405; this.readyState=4; this.dispatchEvent(new Event("readystatechange")); this.dispatchEvent(new Event("error")); this.dispatchEvent(new Event("loadend")); return; }
+            window.fetch(this._url,{method:this._method}).then(async response=>{
+              if(this._aborted)return; this.status=response.status; this.responseURL=this._url; this.readyState=2; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
+              const buffer=await response.arrayBuffer(); if(this._aborted)return; this.readyState=3; { const event=new Event("readystatechange"); this.dispatchEvent(event); this.onreadystatechange?.(event); }
+              if(this.responseType==="arraybuffer")this.response=buffer;
+              else if(this.responseType==="blob")this.response=new Blob([buffer],{type:response.headers.get("content-type")||""});
+              else { this.responseText=new TextDecoder().decode(buffer); this.response=this.responseType==="json"?(()=>{try{return JSON.parse(this.responseText)}catch{return null}})():this.responseText; }
+              this.readyState=4; { const stateEvent=new Event("readystatechange"); this.dispatchEvent(stateEvent); this.onreadystatechange?.(stateEvent); } const event=new Event("load"); this.dispatchEvent(event); this.onload?.(event); this.dispatchEvent(new Event("loadend")); this.onloadend?.(event);
+            }).catch(()=>{if(!this._aborted){const event=new Event("error");this.dispatchEvent(event);this.onerror?.(event)}});
+          }
+          abort() { this._aborted=true; const event=new Event("abort"); this.dispatchEvent(event); this.onabort?.(event); }
+        };
+      </script>`;
+      const injected = `<style>html,body{background-color:#fff;color:#000;}</style>${bridge}${boot}`;
+      const headTag = /<head\b[^>]*>/i;
+      const htmlTag = /<html\b[^>]*>/i;
+      const documentText = headTag.test(outputHtml)
+        ? outputHtml.replace(headTag, match => match + injected)
+        : htmlTag.test(outputHtml)
+          ? outputHtml.replace(htmlTag, match => match + "<head>" + injected + "</head>")
+          : "<!doctype html><html><head>" + injected + "</head><body>" + outputHtml + "</body></html>";
+      const previewPanel = frame.closest('[data-panel="preview"]');
+      if (previewPanel?.hidden) {
+        previewNeedsVisibleRender = true;
+        setStatus("プレビュータブを開くと実行します");
+        return;
+      }
+
+      previewNeedsVisibleRender = false;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (id !== runId) return;
+      if (previewPanel?.hidden) {
+        previewNeedsVisibleRender = true;
+        return;
+      }
+
+      setStatus("実行中…");
+      frame.addEventListener("load", () => {
+        if (id !== runId) return;
+        if (!runtime.parseErrors.length) setStatus("実行しました");
+      }, { once: true });
+      frame.srcdoc = documentText;
+      const previousBlobUrls = previewBlobUrls;
+      previewBlobUrls = nextBlobUrls;
+      setTimeout(() => previousBlobUrls.forEach(url => URL.revokeObjectURL(url)), 0);
+      statusMessage.textContent = dirty ? "実行済み・未保存の変更があります" : "実行済み・保存されません";
+    } catch (error) {
+      log("error", [error.message]);
+      setStatus("実行に失敗しました", true);
+    }
+  };
+
+  try {
+    const [, modules] = await Promise.all([loadEditor2(), loadEditor2Modules()]);
+    if (!root.isConnected) return;
+    parserTools = modules;
+    await switchFile(activeFile);
+  } catch (error) {
+    host.textContent = "Editor2の読み込みに失敗しました: " + error.message;
+    setStatus("Editor2を読み込めませんでした", true);
+    console.error("[web-playground] Editor2 load failed", error);
+    return;
+  }
+
+  svgViewTabs.addEventListener("click", async event => {
+    const button = event.target.closest("[data-svg-view]");
+    if (!button || !/\.svg$/i.test(activeFile)) return;
+    const nextView = button.dataset.svgView;
+    if (nextView === svgView) return;
+    if (nextView === "preview") {
+      saveCurrent();
+      await fsWriteQueue;
+      const content = editor?.value ?? files.get(activeFile)?.content ?? "";
+      if (svgPreviewUrl) URL.revokeObjectURL(svgPreviewUrl);
+      svgPreviewUrl = URL.createObjectURL(new Blob([content], { type: "image/svg+xml;charset=utf-8" }));
+      const viewer = document.createElement("div");
+      viewer.className = "file-image-preview svg-inline-preview";
+      const image = document.createElement("img");
+      image.src = svgPreviewUrl;
+      image.alt = activeFile;
+      image.addEventListener("error", () => setStatus("SVGを表示できませんでした", true), { once: true });
+      viewer.append(image);
+      host.replaceChildren(viewer);
+      await editorCleanup?.();
+      editorCleanup = null;
+      editor = null;
+      statusMessage.textContent = "SVGプレビュー";
+    } else {
+      const name = activeFile;
+      svgView = "code";
+      await switchFile(name);
+    }
+    svgView = nextView;
+    svgViewTabs.querySelectorAll("[data-svg-view]").forEach(tab => {
+      const active = tab.dataset.svgView === nextView;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    setStatus(nextView === "preview" ? "SVGをプレビューしています" : "SVGを編集中");
+  }, { signal });
+  const uploadInput = $("#upload-file-input", root);
+  const storeUploadedFile = async (name, bytes, mime = "", overwrite = false) => {
+    if (!isValidProjectPath(name) || folderPaths.has(name) ||
+        [...folderPaths].some(path => path.startsWith(name + "/")) ||
+        [...files.keys()].some(path => path.startsWith(name + "/")) ||
+        (!overwrite && files.has(name))) return false;
+    const extension = name.split(".").pop().toLowerCase();
+    const isText = /^(?:html?|css|m?js|json|txt|xml|ya?ml|toml|md|csv|svg|py|sh|ts|tsx|jsx)$/i.test(extension) ||
+      /^(?:text\/|application\/(?:json|xml|javascript)|image\/svg\+xml)/i.test(mime);
+    const directory = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+    if (directory) await ensureVfsDirectory(directory);
+    if (isText) {
+      const content = new TextDecoder().decode(bytes);
+      files.set(name, { lang: extension === "html" || extension === "htm" ? "html"
+        : extension === "js" || extension === "mjs" ? "javascript"
+        : extension === "css" ? "css" : extension === "json" ? "json" : "plain", content });
+      await writeVfsFile(name, content);
+    } else {
+      files.set(name, { lang: "plain", content: "", binary: true, mime: mime || "application/octet-stream" });
+      await fsWriteQueue.catch(() => {});
+      fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => fs.writeFile("/" + vfsPath(name), bytes));
+      await fsWriteQueue;
+    }
+    return true;
+  };
+
+  const storeImageEditorResult = async result => {
+    const target = result?.target;
+    if (target?.type !== "web-playground") {
+      throw new Error("編集結果の保存先が不正です。");
+    }
+
+    if (target.root !== activeRoot && projects.has(target.root)) {
+      await switchProjectRoot(target.root);
+    }
+
+    const sourceName = target.path || "image";
+    const extension = sourceName.split(".").pop().toLowerCase();
+    const isSvg = extension === "svg" && typeof result.svg === "string";
+    const suffix = isSvg ? ".svg" : ".png";
+    const stem = sourceName.replace(/\.[^.]+$/, "");
+    const directory = stem.includes("/") ? stem.slice(0, stem.lastIndexOf("/") + 1) : "";
+    const base = stem.split("/").pop() + "-edited";
+    let outputName = directory + base + suffix;
+    let index = 2;
+
+    while (files.has(outputName) || folderPaths.has(outputName)) {
+      outputName = directory + base + "-" + index++ + suffix;
+    }
+
+    let bytes;
+    if (isSvg) {
+      bytes = new TextEncoder().encode(result.svg);
+    } else {
+      const encoded = String(result.dataUrl || "").split(",")[1];
+      if (!encoded) throw new Error("編集画像のデータを取得できませんでした。");
+      const binary = atob(encoded);
+      bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+    }
+
+    const mime = isSvg ? "image/svg+xml" : "image/png";
+    if (!await storeUploadedFile(outputName, bytes, mime, false)) {
+      throw new Error("編集結果をVFSに保存できませんでした。");
+    }
+
+    dirty = true;
+    saveProjectState();
+    renderTabs();
+    refreshProjectSelect();
+    await switchFile(outputName);
+    setStatus("編集結果を「" + outputName + "」として保存しました");
+    return outputName;
+  };
+
+  const uploadFiles = async fileList => {
+    if (restrictedMode) return;
+    const selected = [...fileList];
+    if (!selected.length) return;
+    let added = 0;
+    const skipped = [];
+    for (const file of selected) {
+      try {
+        if (/\.zip$/i.test(file.name)) {
+          if (!window.JSZip) throw new Error("ZIPライブラリを読み込めませんでした");
+          const archive = await window.JSZip.loadAsync(file);
+          const baseName = file.name.replace(/\.zip$/i, "").normalize("NFC")
+            .replace(/[\\/<>:"|?*\u0000-\u001f]/g, "-").replace(/^\.+|\.+$/g, "").trim() || "project";
+          let rootName = baseName;
+          let suffix = 2;
+          while (projects.has(rootName)) rootName = `${baseName}-${suffix++}`;
+          saveCurrent();
+          await fsWriteQueue;
+          saveProjectState();
+          await editorCleanup?.();
+          editorCleanup = null;
+          editor = null;
+          editorInstances.clear();
+          host.replaceChildren();
+          activeFile = "";
+          activeRoot = rootName;
+          projects.set(rootName, { files: new Map(), folders: new Set() });
+          files.clear();
+          folderPaths.clear();
+          if (!(await fs.exists("/" + rootName))) await fs.mkdir("/" + rootName);
+          activeName.textContent = "No editable files";
+          const entries = Object.values(archive.files).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+          for (const entry of entries) {
+            if (entry.dir) {
+              const folder = entry.name.replace(/\\/g, "/").replace(/\/$/, "");
+              if (!isValidProjectPath(folder)) {
+                skipped.push(entry.name);
+                continue;
+              }
+              if (files.has(folder)) { skipped.push(entry.name); continue; }
+              folderPaths.add(folder);
+              await ensureVfsDirectory(folder);
+              continue;
+            }
+            const name = entry.name.replace(/\\/g, "/");
+            if (!isValidProjectPath(name)) { skipped.push(entry.name); continue; }
+            const bytes = await entry.async("uint8array");
+            if (await storeUploadedFile(name, bytes, "", true)) added++;
+            else skipped.push(entry.name);
+          }
+          saveProjectState();
+          dirty = true;
+          refreshProjectSelect();
+          renderTabs();
+          continue;
+        }
+        const name = file.name;
+        if (!name || /[\\/]/.test(name)) { skipped.push(name || "(unknown)"); continue; }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (await storeUploadedFile(name, bytes, file.type)) added++;
+        else skipped.push(name);
+      } catch (error) {
+        skipped.push(file.name || "(unknown)");
+        console.error("[web-playground] Upload failed", file.name, error);
+      }
+    }
+    if (added) {
+      dirty = true;
+      saveProjectState();
+      renderTabs();
+      const lastTextFile = [...files.entries()].filter(([, metadata]) => !metadata.binary).at(-1)?.[0];
+      if (lastTextFile) await switchFile(lastTextFile);
+      refreshProjectSelect();
+    }
+    setStatus(skipped.length
+      ? `${added}件を追加、${skipped.length}件をスキップしました（同名ファイル・不正なパスなど）`
+      : `${added}件のファイルを追加しました`, skipped.length > 0);
+  };
+  uploadInput.addEventListener("change", () => {
+    uploadFiles(uploadInput.files);
+    uploadInput.value = "";
+  }, { signal });
+
+  const downloadProjectButton = $("#download-project", root);
+  downloadProjectButton?.addEventListener("click", async () => {
+    if (restrictedMode) return;
+    if (!window.JSZip) {
+      setStatus("ZIPライブラリを読み込めませんでした。ページを再読み込みしてください", true);
+      return;
+    }
+    const originalLabel = downloadProjectButton.title;
+    downloadProjectButton.disabled = true;
+    downloadProjectButton.setAttribute("aria-busy", "true");
+    try {
+      saveCurrent();
+      await fsWriteQueue;
+      const zip = new window.JSZip();
+      const encoder = new TextEncoder();
+      const directories = [...folderPaths].sort((a, b) => a.length - b.length);
+      for (const directory of directories) {
+        zip.file(directory.replace(/\\/g, "/").replace(/\/$/, "") + "/", new Uint8Array(0), { dir: true });
+      }
+      for (const [name] of files) {
+        const bytes = await fs.readFile("/" + vfsPath(name));
+        zip.file(name, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+      }
+      const blob = await zip.generateAsync({
+        type: "blob",
+        compression: "DEFLATE",
+        compressionOptions: { level: 6 },
+        mimeType: "application/zip"
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${activeRoot || "web-playground"}.zip`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus(`プロジェクトをZIPでダウンロードしました（${files.size}ファイル）`);
+    } catch (error) {
+      console.error("[web-playground] ZIP generation failed", error);
+      setStatus("ZIPを生成できませんでした: " + error.message, true);
+    } finally {
+      downloadProjectButton.disabled = false;
+      downloadProjectButton.removeAttribute("aria-busy");
+      downloadProjectButton.title = originalLabel;
+    }
+  }, { signal });
+
+  root.addEventListener("click", async event => {
+    const button = event.target.closest("button");
+    if (restrictedMode && button && ["add-folder", "upload-files", "download-project", "add-project-root"].includes(button.id)) return;
+    if (!button) {
+      if (!event.target.closest(".file-tree-menu")) {
+        tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
+      }
+      return;
+    }
+    if (!button.dataset.fileAction && !button.classList.contains("file-tree-menu-button")) {
+      tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
+    }
+    if (button.dataset.fileAction) {
+      if (restrictedMode && !["copy", "add-file-here"].includes(button.dataset.fileAction)) return;
+      const menu = button.closest(".file-tree-menu");
+      const row = button.closest(".file-tree-row");
+      const itemPath = row?.dataset.treePath;
+      const itemType = row?.dataset.treeType;
+      const action = button.dataset.fileAction;
+      menu?.closest("ui-menu")?.remove();
+      if (action === "add-file-here" && itemType === "folder") {
+        (async () => {
+          const name = await askPrompt({ message: "作成するファイル名を入力してください。", placeholder: itemPath + "/new-file.js" });
+          if (!name) return;
+          const path = name.startsWith(itemPath + "/") ? name : itemPath + "/" + name;
+          if (!isValidProjectPath(path) || files.has(path) || folderPaths.has(path) || [...folderPaths].some(folder => folder.startsWith(path + "/"))) {
+            setStatus("使用できないファイルパスです", true);
+            return;
+          }
+          const extension = path.split(".").pop().toLowerCase();
+          const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
+          files.set(path, { lang, content: "" });
+          dirty = true;
+          writeVfsFile(path, "").then(() => {
+            expandFolderPath(itemPath);
+            switchFile(path);
+          }).catch(error => { files.delete(path); setStatus("ファイルを作成できませんでした: " + error.message, true); });
+        })().catch(error => setStatus("ファイルを作成できませんでした: " + error.message, true));
+      } else if (action === "add-folder-here" && itemType === "folder") {
+        (async () => {
+          const name = await askPrompt({ message: "作成するフォルダ名を入力してください。", placeholder: itemPath + "/new-folder" });
+          if (!name) return;
+          const path = name.startsWith(itemPath + "/") ? name : itemPath + "/" + name;
+          if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) {
+            setStatus("使用できないフォルダパスです", true);
+            return;
+          }
+          fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
+          fsWriteQueue.then(() => { dirty = true; expandFolderPath(path); renderTabs(); setStatus("フォルダを作成しました"); })
+            .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
+        })().catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
+      } else if (action === "rename") {
+        renameTreeItem(itemPath, itemType).catch(error => setStatus("名前を変更できませんでした: " + error.message, true));
+      } else if (action === "copy") {
+        navigator.clipboard.writeText(itemPath)
+          .then(() => setStatus("パスをコピーしました"))
+          .catch(error => setStatus("コピーできませんでした: " + error.message, true));
+      } else if (action === "delete") {
+        deleteTreeItem(itemPath, itemType).catch(error => setStatus("削除できませんでした: " + error.message, true));
+      } else if (action === "edit-image" && itemType === "file") {
+        (async () => {
+          const metadata = files.get(itemPath);
+          if (!metadata) throw new Error("ファイルが見つかりません");
+          const extension = itemPath.split(".").pop().toLowerCase();
+          const mimeTypes = {
+            png: "image/png", apng: "image/apng", jpg: "image/jpeg", jpeg: "image/jpeg",
+            gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
+            svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff"
+          };
+          const mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
+          let source;
+          let svgSource = null;
+          if (extension === "svg" && !metadata.binary) {
+            svgSource = await readVfsFile(itemPath);
+            source = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgSource);
+          } else {
+            const bytes = await fs.readFile("/" + vfsPath(itemPath));
+            const blob = new Blob([bytes], { type: mime });
+            source = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+          }
+          const playgroundState = await captureWorkspaceState();
+          await openVirtualImageEditor({
+            source,
+            svgSource,
+            fileName: itemPath.split("/").pop(),
+            target: { type: "web-playground", root: activeRoot, path: itemPath },
+            playgroundState
+          });
+        })().catch(error => setStatus("Image Editorを開けませんでした: " + error.message, true));
+      } else if (action === "download" && itemType === "file") {
+        (async () => {
+          const metadata = files.get(itemPath);
+          const bytes = await fs.readFile("/" + vfsPath(itemPath));
+          const blob = new Blob([bytes], { type: metadata?.mime || "application/octet-stream" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = itemPath.split("/").pop();
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setStatus("ファイルをダウンロードしました");
+        })().catch(error => setStatus("ダウンロードできませんでした: " + error.message, true));
+      }
+      return;
+    }
+    if (button.classList.contains("view-tab")) { setView(button.dataset.view); return; }
+    if (button.id === "run-project") { setView("preview", false); run(); }
+    if (button.id === "refresh-preview") run();
+    if (button.id === "clear-console") consoleOutput.replaceChildren();
+    if (button.id === "toggle-console") {
+      const collapsed = consolePane.classList.toggle("is-collapsed");
+      toggleConsoleButton.setAttribute("aria-expanded", String(!collapsed));
+      const label = collapsed ? "Consoleを展開" : "Consoleを折りたたむ";
+      toggleConsoleButton.title = label;
+      toggleConsoleButton.setAttribute("aria-label", label);
+      const icon = document.createElement("i");
+      icon.setAttribute("data-lucide", collapsed ? "chevron-up" : "chevron-down");
+      toggleConsoleButton.replaceChildren(icon);
+      const storage = window.spaRouter?.commonStorage;
+      storage?.get("createIcons")?.({
+        icons: storage.get("lucideIcons"),
+        root: toggleConsoleButton
+      });
+    }
+    if (button.id === "upload-files") { uploadInput.click(); return; }
+    if (button.id === "add-file") {
+      const name = await askPrompt({
+        message: restrictedMode ? "作成するスニペットファイル名を入力してください。" : "作成するファイルのパスを入力してください。",
+        placeholder: restrictedMode ? "html.json" : "src/helper.js"
+      });
+      if (!name) return;
+      if (restrictedMode && !/^[a-z0-9_-]+\.json$/i.test(name)) {
+        setStatus("ファイル名は language.json の形式にしてください", true);
+        return;
+      }
+      if (!isValidProjectPath(name) || files.has(name) || folderPaths.has(name) || [...folderPaths].some(path => path.startsWith(name + "/"))) { setStatus("使用できないファイルパスです", true); return; }
+      const extension = name.split(".").pop().toLowerCase();
+      const lang = extension === "html" ? "html" : extension === "js" || extension === "mjs" ? "javascript" : extension === "css" ? "css" : extension === "json" ? "json" : "plain";
+      files.set(name, { lang, content: "" });
+      dirty = true;
+      writeVfsFile(name, "").then(() => {
+        const parent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+        if (parent) expandFolderPath(parent);
+        switchFile(name);
+      }).catch(error => { files.delete(name); setStatus("ファイルを作成できませんでした: " + error.message, true); });
+    }
+    if (button.id === "add-folder") {
+      const path = await askPrompt({ message: "作成するフォルダのパスを入力してください。", placeholder: "src/components" });
+      if (!path) return;
+      if (!isValidProjectPath(path) || folderPaths.has(path) || files.has(path)) { setStatus("使用できないフォルダパスです", true); return; }
+      fsWriteQueue = fsWriteQueue.catch(() => {}).then(() => ensureVfsDirectory(path));
+      fsWriteQueue.then(() => { dirty = true; expandFolderPath(path); renderTabs(); setStatus("フォルダを作成しました"); })
+        .catch(error => setStatus("フォルダを作成できませんでした: " + error.message, true));
+    }
+  }, { signal });
+
+  const renameTreeItem = async (source, type) => {
+    const oldName = source.split("/").pop();
+    const nextName = await askPrompt({ message: "新しい名前を入力してください。", value: oldName, placeholder: oldName });
+    if (!nextName || nextName === oldName || /[\\/]/.test(nextName)) return;
+    const parent = source.includes("/") ? source.slice(0, source.lastIndexOf("/") + 1) : "";
+    const target = parent + nextName;
+    if (!isValidProjectPath(target) || files.has(target) || folderPaths.has(target) ||
+        [...files.keys()].some(path => path.startsWith(target + "/")) ||
+        [...folderPaths].some(path => path.startsWith(target + "/"))) {
+      setStatus("その名前は使用できません", true);
+      return;
+    }
+    await fsWriteQueue;
+    await fs.rename("/" + vfsPath(source), "/" + vfsPath(target));
+    const prefix = source + "/";
+    const remap = path => path === source ? target : target + path.slice(source.length);
+    for (const [path, metadata] of [...files]) {
+      if (type === "file" ? path === source : path.startsWith(prefix)) {
+        files.delete(path);
+        const nextPath = remap(path);
+        metadata.lang = getEditorLanguage(nextPath);
+        files.set(nextPath, metadata);
+        const instance = editorInstances.get(path);
+        if (instance) {
+          editorInstances.delete(path);
+          instance.setAttribute("lang", metadata.lang);
+          instance.setAttribute("aria-label", nextPath);
+          editorInstances.set(nextPath, instance);
+        }
+      }
+    }
+    for (const path of [...folderPaths]) {
+      if (type === "folder" && (path === source || path.startsWith(prefix))) {
+        folderPaths.delete(path);
+        folderPaths.add(remap(path));
+      }
+    }
+    for (const path of [...expandedFolders]) {
+      if (path === source || path.startsWith(prefix)) {
+        expandedFolders.delete(path);
+        expandedFolders.add(remap(path));
+      }
+    }
+    if (activeFile === source || activeFile.startsWith(prefix)) {
+      activeFile = remap(activeFile);
+      await switchFile(activeFile);
+    } else renderTabs();
+    editor?.refreshModuleCompletion?.();
+    saveProjectState();
+    dirty = true;
+    setStatus("名前を変更しました");
+  };
+  const { Dialog } = window.spaRouter?.commonStorage?.get("APIs") ?? {};
+  if (!Dialog) throw new Error("共通 Dialog API が初期化されていません。");
+
+  // Create the modal shell when Web Playground mounts. Its page content is
+  // intentionally loaded only when the user opens it.
+  await import("/components/overlay.js");
+
+  const imageEditorOverlay = document.createElement("ui-overlay");
+  imageEditorOverlay.setAttribute("label", "画像編集");
+  imageEditorOverlay.style.setProperty("--ui-overlay-width", "min(90vw, 1216px)");
+
+  const imageEditorHost = document.createElement("div");
+  imageEditorHost.className = "virtual-image-editor-host";
+  const imageEditorRoot = imageEditorHost.attachShadow({ mode: "open" });
+
+  const imageEditorHostStyles = document.createElement("style");
+  imageEditorHostStyles.textContent = `
+    :host {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+    .virtual-image-editor-loading {
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: .9rem;
+      min-height: min(54dvh, 520px);
+      padding: 2rem 1rem;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: .85rem;
+      text-align: center;
+    }
+    .virtual-image-editor-loading__track {
+      width: min(18rem, 68vw);
+      height: 3px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--border-subtle);
+    }
+    .virtual-image-editor-loading__bar {
+      width: 36%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      animation: virtual-image-editor-loading 1.15s ease-in-out infinite;
+    }
+    @keyframes virtual-image-editor-loading {
+      from { transform: translateX(-110%); }
+      to { transform: translateX(310%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .virtual-image-editor-loading__bar {
+        width: 100%;
+        animation: none;
+        opacity: .65;
+      }
+    }
+  `;
+
+  const imageEditorLoading = document.createElement("div");
+  imageEditorLoading.className = "virtual-image-editor-loading";
+  imageEditorLoading.setAttribute("role", "status");
+  imageEditorLoading.setAttribute("aria-live", "polite");
+
+  const imageEditorLoadingLabel = document.createElement("span");
+  imageEditorLoadingLabel.textContent = "画像編集を準備しています…";
+
+  const imageEditorLoadingTrack = document.createElement("div");
+  imageEditorLoadingTrack.className = "virtual-image-editor-loading__track";
+  imageEditorLoadingTrack.setAttribute("role", "progressbar");
+  imageEditorLoadingTrack.setAttribute("aria-label", "画像編集の読み込み");
+  imageEditorLoadingTrack.setAttribute("aria-valuemin", "0");
+  imageEditorLoadingTrack.setAttribute("aria-valuemax", "100");
+
+  const imageEditorLoadingBar = document.createElement("div");
+  imageEditorLoadingBar.className = "virtual-image-editor-loading__bar";
+  imageEditorLoadingTrack.append(imageEditorLoadingBar);
+  imageEditorLoading.append(imageEditorLoadingLabel, imageEditorLoadingTrack);
+  imageEditorRoot.append(imageEditorHostStyles, imageEditorLoading);
+
+  imageEditorOverlay.append(imageEditorHost);
+  document.body.append(imageEditorOverlay);
+
+  let imageEditorController = null;
+  let imageEditorMountPromise = null;
+  let imageEditorInstance = null;
+  let imageEditorCloseTask = Promise.resolve();
+
+  const cleanupImageEditorSession = () => {
+    imageEditorController?.abort();
+    imageEditorCloseTask = (async () => {
+      if (imageEditorMountPromise) {
+        try {
+          const instance = await imageEditorMountPromise;
+          await instance?.unmount();
+        } catch (error) {
+          if (error?.name !== "AbortError") {
+            console.warn("[web-playground] 仮想Image Editorの終了処理に失敗しました。", error);
+          }
+        }
+      }
+      imageEditorMountPromise = null;
+      imageEditorInstance = null;
+      imageEditorController = null;
+      imageEditorRoot.replaceChildren(imageEditorHostStyles, imageEditorLoading);
+      imageEditorLoadingLabel.textContent = "画像編集を準備しています…";
+    })();
+    return imageEditorCloseTask;
+  };
+
+  imageEditorOverlay.addEventListener("close", () => {
+    void cleanupImageEditorSession();
+  });
+
+  const openVirtualImageEditor = async handoff => {
+    const router = window.spaRouter;
+    if (!router?.fetchPage || !router?.mountPage) {
+      throw new Error("SPARouterの仮想ページAPIを利用できません。");
+    }
+
+    await imageEditorCloseTask;
+    imageEditorController = new AbortController();
+    const { signal } = imageEditorController;
+    let closing = false;
+    const setLoading = message => {
+      imageEditorLoadingLabel.textContent = message;
+    };
+
+    imageEditorOverlay.open();
+
+    try {
+      setLoading("Image Editorのページを取得しています…");
+      const [page] = await Promise.all([
+        router.fetchPage("/tools/image-editor/", { signal }),
+        import("/components/button.js")
+      ]);
+      if (signal.aborted) return null;
+
+      const settingsElement = page.doc.querySelector("#tool-settings");
+      let settings = {};
+      if (settingsElement) {
+        try {
+          settings = JSON.parse(settingsElement.textContent);
+        } catch (error) {
+          console.warn("[web-playground] Image Editorの設定を解析できませんでした。", error);
+        }
+      }
+
+      setLoading("編集コンポーネントを準備しています…");
+      await loadToolComponents(settings.components ?? []);
+      if (signal.aborted) return null;
+
+      const tool = page.doc.querySelector("#tool.image-editor");
+      if (!tool) throw new Error("Image Editorの #tool が見つかりません。");
+
+      tool.style.setProperty("height", "min(72dvh, 760px)");
+      tool.style.setProperty("min-height", "0");
+      tool.style.setProperty("visibility", "hidden");
+
+      const commonStyles = page.doc.querySelectorAll('link[rel="stylesheet"][href*="common.css"]');
+      const pageStyles = page.doc.querySelectorAll('link[rel="stylesheet"][data-page]');
+      const styleSources = [...commonStyles, ...pageStyles];
+      const stylePromises = styleSources.map(source => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = new URL(source.getAttribute("href"), page.baseUrl).href;
+
+        const loaded = new Promise(resolve => {
+          link.addEventListener("load", resolve, { once: true });
+          link.addEventListener("error", () => {
+            console.warn("[web-playground] Image EditorのCSSを読み込めませんでした:", link.href);
+            resolve();
+          }, { once: true });
+        });
+
+        imageEditorRoot.append(link);
+        return loaded;
+      });
+
+      imageEditorRoot.append(document.adoptNode(tool));
+
+      setLoading("スタイルを読み込んでいます…");
+      await Promise.all(stylePromises);
+      if (signal.aborted) return null;
+
+      setLoading("Image Editorを初期化しています…");
+      imageEditorMountPromise = router.mountPage({
+        scripts: page.doc.querySelectorAll("page-script[src]"),
+        root: imageEditorRoot,
+        url: page.responseUrl,
+        baseUrl: page.baseUrl,
+        mode: "virtual",
+        data: { handoff },
+        signal,
+        complete: async result => {
+          await storeImageEditorResult(result);
+          imageEditorOverlay.close("confirm");
+        }
+      });
+
+      imageEditorInstance = await imageEditorMountPromise;
+      if (signal.aborted) return null;
+
+      tool.style.removeProperty("visibility");
+      imageEditorLoading.remove();
+
+      return imageEditorInstance;
+    } catch (error) {
+      if (signal.aborted || error?.name === "AbortError") return null;
+
+      setLoading("Image Editorを読み込めませんでした。");
+      imageEditorOverlay.close("error");
+      await imageEditorCloseTask;
+      throw error;
+    }
+  };
+
+  const askConfirm = message => Dialog.confirm(message, {
+    title: "確認",
+    confirmText: "削除する"
+  });
+
+  const askPrompt = ({ message, value = "", placeholder = "" }) => Dialog.prompt(message, {
+    title: "入力",
+    value,
+    placeholder,
+    confirmText: "決定"
+  });
+
+  const deleteTreeItem = async (source, type) => {
+    const label = source.split("/").pop();
+    const confirmed = await askConfirm(type === "folder"
+      ? `フォルダ「${label}」と中身をすべて削除しますか？`
+      : `ファイル「${label}」を削除しますか？`);
+    if (!confirmed) return;
+    await fsWriteQueue;
+    await fs.delete("/" + vfsPath(source), { recursive: type === "folder" });
+    const prefix = source + "/";
+    const removedFiles = [...files.keys()].filter(path => type === "file" ? path === source : path.startsWith(prefix));
+    for (const path of removedFiles) {
+      files.delete(path);
+      editorInstances.delete(path);
+    }
+    for (const path of [...folderPaths]) {
+      if (type === "folder" && (path === source || path.startsWith(prefix))) folderPaths.delete(path);
+    }
+    for (const path of [...expandedFolders]) {
+      if (path === source || path.startsWith(prefix)) expandedFolders.delete(path);
+    }
+    if (activeFile === source || (type === "folder" && activeFile.startsWith(prefix))) {
+      await editorCleanup?.();
+      editorCleanup = null;
+      editor = null;
+      host.replaceChildren();
+      activeFile = [...files].find(([, metadata]) => !metadata.binary)?.[0] || "";
+      if (activeFile) await switchFile(activeFile);
+      else {
+        activeName.textContent = "No editable files";
+        renderTabs();
+      }
+    } else {
+      renderTabs();
+    }
+    editor?.refreshModuleCompletion?.();
+    saveProjectState();
+    dirty = true;
+    setStatus(type === "folder" ? "フォルダを削除しました" : "ファイルを削除しました");
+  };
+  let explorerContextMenu = null;
+  const closeExplorerContextMenu = () => {
+    explorerContextMenu?.remove();
+    explorerContextMenu = null;
+  };
+  const openExplorerContextMenu = event => {
+    closeExplorerContextMenu();
+
+    const menuHost = document.createElement("ui-menu");
+    menuHost.className = "explorer-context-menu";
+    Object.assign(menuHost.style, {
+      position: "fixed",
+      left: event.clientX + "px",
+      top: event.clientY + "px",
+      width: "max-content",
+      minWidth: "14rem",
+      zIndex: "1000"
+    });
+
+    const trigger = document.createElement("button");
+    trigger.slot = "trigger";
+    trigger.type = "button";
+    trigger.hidden = true;
+
+    const menu = document.createElement("div");
+    menu.slot = "menu";
+    menu.className = "file-tree-menu-items";
+    menu.style.top = "0";
+    menu.style.left = "0";
+    menu.style.right = "auto";
+    menu.style.minWidth = "14rem";
+    menu.style.width = "max-content";
+    menu.style.maxWidth = "min(22rem, calc(100vw - 8px))";
+
+    const actions = restrictedMode
+      ? [["ファイルを追加", "add-file", "file-plus-2"]]
+      : [
+          ["ファイルを追加", "add-file", "file-plus-2"],
+          ["フォルダを追加", "add-folder", "folder-plus"],
+          ["アップロード", "upload-files", "upload"],
+          ["プロジェクトをダウンロード", "download-project", "download"],
+          ["ルートを作成", "add-project-root", "folder-plus"]
+        ];
+    for (const [label, action, iconName] of actions) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "file-tree-menu-item";
+      item.setAttribute("role", "menuitem");
+      item.innerHTML = '<i data-lucide="' + iconName + '"></i><span></span>';
+      item.querySelector("span").textContent = label;
+      item.addEventListener("click", () => {
+        const target = action === "add-project-root"
+          ? addProjectRootButton
+          : root.querySelector("#" + action);
+        closeExplorerContextMenu();
+        target?.click();
+      }, { signal });
+      menu.append(item);
+    }
+
+    menuHost.append(trigger, menu);
+    document.body.append(menuHost);
+    explorerContextMenu = menuHost;
+    menuHost.addEventListener("ui-menu-close", () => {
+      if (explorerContextMenu === menuHost) closeExplorerContextMenu();
+    }, { once: true });
+
+    const storage = window.spaRouter?.commonStorage;
+    storage?.get("createIcons")?.({ icons: storage.get("lucideIcons"), root: menuHost });
+    menuHost.show();
+
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(4, Math.min(event.clientX, window.innerWidth - rect.width - 4));
+    const top = Math.max(4, Math.min(event.clientY, window.innerHeight - rect.height - 4));
+    menuHost.style.left = left + "px";
+    menuHost.style.top = top + "px";
+  };
+
+  tabs.addEventListener("contextmenu", event => {
+    if (event.target.closest(".file-tree-item[data-tree-path]")) return;
+    event.preventDefault();
+    tabs.querySelectorAll(".file-tree-menu").forEach(menu => menu.close());
+    openExplorerContextMenu(event);
+  }, { signal });
+
+  tabs.addEventListener("contextmenu", event => {
+    const item = event.target.closest(".file-tree-item[data-tree-path]");
+    if (!item) return;
+    event.preventDefault();
+
+    if (restrictedMode) {
+      openExplorerContextMenu(event);
+      return;
+    }
+
+    const row = item.closest(".file-tree-row");
+    const menuHost = row?.querySelector(":scope > ui-menu.file-tree-menu");
+    if (!menuHost) return;
+
+    tabs.querySelectorAll(".file-tree-menu").forEach(other => {
+      if (other !== menuHost) other.close();
+    });
+
+    menuHost.style.setProperty("position", "fixed");
+    menuHost.style.setProperty("left", event.clientX + "px");
+    menuHost.style.setProperty("top", event.clientY + "px");
+    menuHost.style.setProperty("width", "0");
+    menuHost.style.setProperty("height", "0");
+    menuHost.style.setProperty("z-index", "1000");
+
+    const menu = menuHost.querySelector(':scope > [slot="menu"]');
+    menu.style.setProperty("top", "0");
+    menu.style.setProperty("left", "0");
+    menu.style.setProperty("right", "auto");
+
+    menuHost.show();
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(4, Math.min(event.clientX, window.innerWidth - rect.width - 4));
+    const top = Math.max(4, Math.min(event.clientY, window.innerHeight - rect.height - 4));
+    menuHost.style.setProperty("left", left + "px");
+    menuHost.style.setProperty("top", top + "px");
+  }, { signal });
+  addProjectRootButton?.addEventListener("click", async () => {
+    if (restrictedMode) return;
+    const name = await askPrompt({ message: "新しいルート名を入力してください。", placeholder: "api" });
+    if (name === null || !name.trim()) return;
+    createProjectRoot(name).catch(error => setStatus("ルートを作成できませんでした: " + error.message, true));
+  }, { signal });
+  projectSelect?.addEventListener("change", () => {
+    switchProjectRoot(projectSelect.value).catch(error => setStatus("ルートを切り替えられませんでした: " + error.message, true));
+  }, { signal });
+  tabs.addEventListener("dragstart", event => {
+    if (restrictedMode) { event.preventDefault(); return; }
+    const item = event.target.closest("[data-tree-path]");
+    if (!item) return;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("application/x-playground-item", JSON.stringify({
+      path: item.dataset.treePath,
+      type: item.dataset.treeType
+    }));
+    item.classList.add("is-dragging");
+  }, { signal });
+  tabs.addEventListener("dragend", event => {
+    tabs.querySelectorAll(".is-dragging,.is-drop-target").forEach(item => item.classList.remove("is-dragging", "is-drop-target"));
+  }, { signal });
+  tabs.addEventListener("dragover", event => {
+    if (restrictedMode) return;
+    const target = event.target.closest("[data-tree-type='folder']");
+    if (!event.dataTransfer.types.includes("application/x-playground-item")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    tabs.querySelectorAll(".is-drop-target").forEach(item => item.classList.remove("is-drop-target"));
+    target?.classList.add("is-drop-target");
+  }, { signal });
+  tabs.addEventListener("dragleave", event => {
+    const item = event.target.closest(".file-tree-item");
+    if (item && !item.contains(event.relatedTarget)) item.classList.remove("is-drop-target");
+  }, { signal });
+  tabs.addEventListener("drop", async event => {
+    if (restrictedMode) return;
+    if (!event.dataTransfer.types.includes("application/x-playground-item")) return;
+    event.preventDefault();
+    tabs.querySelectorAll(".is-drop-target").forEach(item => item.classList.remove("is-drop-target"));
+    const target = event.target.closest("[data-tree-type='folder']");
+    const destination = target?.dataset.treePath || "";
+    try {
+      const dragged = JSON.parse(event.dataTransfer.getData("application/x-playground-item"));
+      await moveTreeItem(dragged.path, dragged.type, destination);
+    } catch (error) {
+      setStatus("移動に失敗しました: " + error.message, true);
+    }
+  }, { signal });
+  window.addEventListener("message", async event => {
+    const data = event.data;
+    if (event.source !== frame.contentWindow) return;
+    if (data?.__webPlaygroundFetch && data.runId === runId) {
+      let status = 200;
+      let body = null;
+      let mime = "application/octet-stream";
+      try {
+        const resolved = resolveVfsUrl(data.path, { root: activeRoot, from: "index.html" });
+        if (!resolved) throw new Error("Invalid VFS URL");
+        const { root: rootName, path: normalized } = resolved;
+        await fsWriteQueue;
+        const project = rootName === activeRoot ? { files } : projects.get(rootName);
+        const metadata = project?.files.get(normalized);
+        if (!metadata) {
+          status = 404;
+        } else {
+          const fullPath = [rootName, normalized].filter(Boolean).join("/");
+          const bytes = await fs.readFile("/" + fullPath);
+          body = data.method === "HEAD" ? null : bytes;
+          const extension = normalized.split(".").pop().toLowerCase();
+          const mimeTypes = {
+            html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8",
+            css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
+            mjs: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8",
+            txt: "text/plain; charset=utf-8", svg: "image/svg+xml",
+            png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+            gif: "image/gif", webp: "image/webp", avif: "image/avif",
+            ico: "image/x-icon", woff: "font/woff", woff2: "font/woff2",
+            mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", wave: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/opus", flac: "audio/flac", aif: "audio/aiff", aiff: "audio/aiff", mid: "audio/midi", midi: "audio/midi", weba: "audio/webm", mp4: "video/mp4", pdf: "application/pdf"
+          };
+          mime = metadata.mime || mimeTypes[extension] || "application/octet-stream";
+        }
+      } catch (error) {
+        status = error instanceof TypeError && /not found/i.test(error.message) ? 404 : 400;
+      }
+      if (data.runId !== runId) return;
+      frame.contentWindow.postMessage({
+        __webPlaygroundFetch: true,
+        runId: data.runId,
+        id: data.id,
+        status,
+        body,
+        headers: { "Content-Type": mime }
+      }, "*");
+      return;
+    }
+    if (!data?.__webPlayground || data.runId !== runId) return;
+    log(data.level, data.args ?? []);
+  }, { signal });
+
+  cleanup = async () => {
+    unregisterBeforeLeave?.();
+    unregisterBeforeLeave = null;
+    controller.abort();
+    closeExplorerContextMenu();
+    if (imageEditorOverlay.isOpen) {
+      imageEditorOverlay.close("unmount");
+      await imageEditorCloseTask;
+    } else {
+      await cleanupImageEditorSession();
+    }
+    imageEditorOverlay.remove();
+    await editorCleanup?.();
+    editorCleanup = null;
+    frame.srcdoc = "";
+    previewBlobUrls.forEach(url => URL.revokeObjectURL(url));
+    previewBlobUrls = [];
+    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+    imagePreviewUrl = null;
+    if (svgPreviewUrl) URL.revokeObjectURL(svgPreviewUrl);
+    svgPreviewUrl = null;
+    editor = null;
+    fsWriteQueue.finally(() => fs.close()).catch(error => console.warn("[web-playground] VFSの終了に失敗しました。", error));
+  };
+  if (restrictedMode && typeof context.complete === "function") {
+    const actions = $(".playground-actions", root);
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "primary tool-button-primary";
+    saveButton.textContent = "保存して閉じる";
+    saveButton.addEventListener("click", async () => {
+      saveButton.disabled = true;
+      try { saveCurrent(); await context.complete({ files: await readProjectSnapshot() }); }
+      catch (error) { setStatus("保存できませんでした: " + error.message, true); saveButton.disabled = false; }
+    }, { signal });
+    actions?.append(saveButton);
+  }
+  renderTabs();
+  refreshProjectSelect();
+  saveProjectState();
+
+  const beforeNavigate = async () => {
+    if (!dirty) return true;
+    if (!Dialog) {
+      console.error("[web-playground] 共通 Dialog API が利用できません。");
+      return false;
+    }
+    return Dialog.confirm(
+      "変更内容が保存されていません。このページを離れると失われます。",
+      {
+        title: "未保存の変更",
+        confirmText: "ページを離れる",
+        cancelText: "編集を続ける"
+      }
+    );
+  };
+  unregisterBeforeLeave = window.spaRouter?.beforeLeave({
+    beforeNavigate,
+    beforeUnload: () => dirty,
+  }) || null;
+
+  if (pendingImageResult?.target?.type === "web-playground") {
+    try {
+      await storeImageEditorResult(pendingImageResult);
+    } catch (error) {
+      setStatus("編集結果の取り込みに失敗しました: " + error.message, true);
+    }
+    storage?.delete("imageEditor:result");
+  }
+  if (!restrictedMode) run();
+};
+
+const mount = context => init(context);
+
+const unmount = () => {
+  const task = cleanup?.();
+  cleanup = null;
+  return task;
+};
+
+export { init, mount, unmount };

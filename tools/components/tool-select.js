@@ -1,1 +1,32 @@
-class ToolSelect extends HTMLElement{connectedCallback(){if(this.shadowRoot)return;this.attachShadow({mode:"open"}).innerHTML="\n      <style>\n        :host { display: block; min-width: 0; }\n        ::slotted(select) {\n          box-sizing: border-box;\n          width: 100%;\n          min-width: 0;\n          min-height: 2.5rem;\n          padding: .5rem 2rem .5rem .75rem;\n          border: 1px solid var(--border-color);\n          border-radius: var(--radius-md, 8px);\n          background: var(--surface);\n          color: var(--text-primary);\n          font: inherit;\n        }\n        ::slotted(select:focus-visible) {\n          outline: 2px solid var(--accent-strong);\n          outline-offset: 1px;\n          border-color: var(--accent);\n        }\n        ::slotted(select:disabled) { opacity: .5; cursor: not-allowed; }\n      </style>\n      <slot></slot>\n    "}}customElements.get("tool-select")||customElements.define("tool-select",ToolSelect);
+class ToolSelect extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>
+        :host { display: block; min-width: 0; }
+        ::slotted(select) {
+          box-sizing: border-box;
+          width: 100%;
+          min-width: 0;
+          min-height: 2.5rem;
+          padding: .5rem 2rem .5rem .75rem;
+          border: 1px solid var(--border-color);
+          border-radius: var(--radius-md, 8px);
+          background: var(--surface);
+          color: var(--text-primary);
+          font: inherit;
+        }
+        ::slotted(select:focus-visible) {
+          outline: 2px solid var(--accent-strong);
+          outline-offset: 1px;
+          border-color: var(--accent);
+        }
+        ::slotted(select:disabled) { opacity: .5; cursor: not-allowed; }
+      </style>
+      <slot></slot>
+    `;
+  }
+}
+
+if (!customElements.get("tool-select")) customElements.define("tool-select", ToolSelect);

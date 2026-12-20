@@ -1,1 +1,145 @@
-class UIButton extends HTMLElement{static get observedAttributes(){return["variant","disabled","type"]}constructor(){super(),this.attachShadow({mode:"open"})}connectedCallback(){this.shadowRoot.hasChildNodes()||(this.shadowRoot.innerHTML='\n        <style>\n          :host {\n            display: inline-flex;\n            min-width: 0;\n            vertical-align: middle;\n            color: inherit;\n            font: inherit;\n          }\n          button {\n            display: inline-flex;\n            align-items: center;\n            justify-content: center;\n            gap: .4rem;\n            min-width: 0;\n            min-height: 2.25rem;\n            padding: .4rem .85rem;\n            border: 1px solid var(--border-color);\n            border-radius: 7px;\n            background: var(--surface);\n            color: var(--text-primary);\n            font: inherit;\n            font-size: .76rem;\n            font-weight: 600;\n            line-height: 1.25;\n            cursor: pointer;\n            transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;\n          }\n          :host([variant="primary"]) button {\n            border-color: var(--accent);\n            background: var(--accent);\n            color: #fff;\n          }\n          :host([variant="secondary"]) button {\n            border-color: var(--border-color);\n            background: var(--surface);\n            color: var(--text-primary);\n          }\n          :host([variant="subtle"]) button {\n            min-height: 0;\n            padding: .45rem .55rem;\n            border: 0;\n            border-radius: var(--radius-sm, 6px);\n            background: transparent;\n            color: var(--text-tertiary);\n            font-size: .8rem;\n            font-weight: 500;\n            box-shadow: none;\n          }\n          :host([variant="subtle"]) button:hover:not(:disabled) {\n            border-color: transparent;\n            background: var(--surface-hover);\n            color: var(--accent-strong);\n          }\n          button:hover:not(:disabled) {\n            border-color: var(--border-strong, var(--border-color));\n            background: var(--surface-muted);\n          }\n          :host([variant="primary"]) button:hover:not(:disabled) {\n            border-color: color-mix(in srgb, var(--accent) 90%, #000);\n            background: color-mix(in srgb, var(--accent) 90%, #000);\n            color: #fff;\n          }\n          button:focus-visible {\n            outline: 2px solid var(--accent-strong);\n            outline-offset: 2px;\n          }\n          button:disabled {\n            opacity: .45;\n            cursor: not-allowed;\n          }\n          ::slotted(svg), ::slotted(i) {\n            flex: none;\n          }\n          @media (prefers-reduced-motion: reduce) {\n            button { transition: none; }\n          }\n        \n          :host-context(html.reduce-motion) *,\n          :host-context(html.reduce-motion) *::before,\n          :host-context(html.reduce-motion) *::after {\n            scroll-behavior: auto !important;\n            animation-duration: 0.01ms !important;\n            animation-iteration-count: 1 !important;\n            transition-duration: 0.01ms !important;\n          }\n</style>\n        <button part="button"><slot></slot></button>\n      ',this._button=this.shadowRoot.querySelector("button"),this._button.addEventListener("click",t=>{this.disabled&&(t.preventDefault(),t.stopImmediatePropagation())})),this.sync()}attributeChangedCallback(){this.sync()}get disabled(){return this.hasAttribute("disabled")}set disabled(t){this.toggleAttribute("disabled",Boolean(t))}get type(){return this.getAttribute("type")||"button"}set type(t){this.setAttribute("type",t)}sync(){this._button&&(this._button.disabled=this.disabled,this._button.type="submit"===this.type||"reset"===this.type?this.type:"button",this._button.setAttribute("aria-disabled",String(this.disabled)))}}customElements.get("ui-button")||customElements.define("ui-button",UIButton);
+class UIButton extends HTMLElement {
+  static get observedAttributes() {
+    return ["variant", "disabled", "type"];
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  connectedCallback() {
+    if (!this.shadowRoot.hasChildNodes()) {
+      this.shadowRoot.innerHTML = `
+        <style>
+          :host {
+            display: inline-flex;
+            min-width: 0;
+            vertical-align: middle;
+            color: inherit;
+            font: inherit;
+          }
+          button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .4rem;
+            min-width: 0;
+            min-height: 2.25rem;
+            padding: .4rem .85rem;
+            border: 1px solid var(--border-color);
+            border-radius: 7px;
+            background: var(--surface);
+            color: var(--text-primary);
+            font: inherit;
+            font-size: .76rem;
+            font-weight: 600;
+            line-height: 1.25;
+            cursor: pointer;
+            transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+          }
+          :host([variant="primary"]) button {
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #fff;
+          }
+          :host([variant="secondary"]) button {
+            border-color: var(--border-color);
+            background: var(--surface);
+            color: var(--text-primary);
+          }
+          :host([variant="subtle"]) button {
+            min-height: 0;
+            padding: .45rem .55rem;
+            border: 0;
+            border-radius: var(--radius-sm, 6px);
+            background: transparent;
+            color: var(--text-tertiary);
+            font-size: .8rem;
+            font-weight: 500;
+            box-shadow: none;
+          }
+          :host([variant="subtle"]) button:hover:not(:disabled) {
+            border-color: transparent;
+            background: var(--surface-hover);
+            color: var(--accent-strong);
+          }
+          button:hover:not(:disabled) {
+            border-color: var(--border-strong, var(--border-color));
+            background: var(--surface-muted);
+          }
+          :host([variant="primary"]) button:hover:not(:disabled) {
+            border-color: color-mix(in srgb, var(--accent) 90%, #000);
+            background: color-mix(in srgb, var(--accent) 90%, #000);
+            color: #fff;
+          }
+          button:focus-visible {
+            outline: 2px solid var(--accent-strong);
+            outline-offset: 2px;
+          }
+          button:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+          }
+          ::slotted(svg), ::slotted(i) {
+            flex: none;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            button { transition: none; }
+          }
+        
+          :host-context(html.reduce-motion) *,
+          :host-context(html.reduce-motion) *::before,
+          :host-context(html.reduce-motion) *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+</style>
+        <button part="button"><slot></slot></button>
+      `;
+
+      this._button = this.shadowRoot.querySelector("button");
+      this._button.addEventListener("click", (event) => {
+        if (this.disabled) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      });
+    }
+
+    this.sync();
+  }
+
+  attributeChangedCallback() {
+    this.sync();
+  }
+
+  get disabled() {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value) {
+    this.toggleAttribute("disabled", Boolean(value));
+  }
+
+  get type() {
+    return this.getAttribute("type") || "button";
+  }
+
+  set type(value) {
+    this.setAttribute("type", value);
+  }
+
+  sync() {
+    if (!this._button) return;
+    this._button.disabled = this.disabled;
+    this._button.type = this.type === "submit" || this.type === "reset" ? this.type : "button";
+    this._button.setAttribute("aria-disabled", String(this.disabled));
+  }
+}
+
+if (!customElements.get("ui-button")) {
+  customElements.define("ui-button", UIButton);
+}

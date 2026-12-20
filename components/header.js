@@ -1,1 +1,130 @@
-class header extends HTMLElement{connectedCallback(){this.innerHTML='\n<style>\n#global-header {\n  height: var(--header-height);\n  background: var(--surface);\n  border-bottom: 1px solid var(--border-color);\n  box-shadow: none;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 0 24px;\n  box-sizing: border-box;\n  position: fixed;\n  top: 0; left: 0; right: 0;\n  z-index: 20;\n}\n\na.header-brand {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  text-decoration: none;\n  color: var(--text-primary);\n  font-size: 1rem;\n  font-weight: 650;\n  letter-spacing: -.02em;\n  transition: opacity .18s ease;\n}\n\na.header-brand:hover {\n  text-decoration: none;\n  opacity: .78;\n}\n\na.header-brand:focus-visible {\n  outline: 2px solid var(--accent-strong);\n  outline-offset: 5px;\n  border-radius: 4px;\n}\n\n.header-brand img {\n  display: block;\n  width: 32px;\n  height: 32px;\n  object-fit: contain;\n}\n\n.header-actions {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n}\n\n.header-action {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  padding: 0;\n  border: none;\n  box-shadow: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--text-secondary);\n  cursor: pointer;\n  transition: color .18s ease, background-color .18s ease;\n}\n\n.header-action:hover {\n  background: var(--bg-hover);\n  color: var(--text-primary);\n}\n\n.header-action:focus-visible {\n  outline: 2px solid var(--accent-strong);\n  outline-offset: 2px;\n}\n\n.header-action svg {\n  width: 22px;\n  height: 22px;\n}\n\n@media (max-width: 600px) {\n  #global-header { padding: 0 16px; }\n}\n</style>\n\n<header id="global-header">\n  <a class="header-brand" href="/">\n    <img src="/assets/favicon.svg" alt="" width="32" height="32">\n    <span>UsefulTools</span>\n  </a>\n  <div class="header-actions">\n    <button class="header-action nostyle" id="settings-button" type="button" aria-label="設定" title="設定">\n      <i data-lucide="settings"></i>\n    </button>\n    <button class="header-action nostyle" id="hamburger" type="button" aria-label="メニュー" title="メニュー">\n      <i data-lucide="menu"></i>\n    </button>\n  </div>\n</header>\n    ',this.settingsElement=document.createElement("ui-settings"),this.settingsElement.hidden=!0,document.body.append(this.settingsElement);const n=this.querySelector("#hamburger");n.addEventListener("click",()=>{const e=document.querySelector("app-sidebar");if(!e)return;const t=window.matchMedia("(max-width: 600px)").matches,a=t?"open":"collapsed";e.classList.toggle(a);const i=t?e.classList.contains("open"):!e.classList.contains("collapsed");n.setAttribute("aria-expanded",String(i))}),this.querySelector("#settings-button").addEventListener("click",()=>{this.settingsElement.open()})}}customElements.define("app-header",header);
+class header extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = `
+<style>
+#global-header {
+  height: var(--header-height);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  box-sizing: border-box;
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 20;
+}
+
+a.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  transition: opacity .18s ease;
+}
+
+a.header-brand:hover {
+  text-decoration: none;
+  opacity: .78;
+}
+
+a.header-brand:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+
+.header-brand img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color .18s ease, background-color .18s ease;
+}
+
+.header-action:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.header-action:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.header-action svg {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 600px) {
+  #global-header { padding: 0 16px; }
+}
+</style>
+
+<header id="global-header">
+  <a class="header-brand" href="/">
+    <img src="/assets/favicon.svg" alt="" width="32" height="32">
+    <span>UsefulTools</span>
+  </a>
+  <div class="header-actions">
+    <button class="header-action nostyle" id="settings-button" type="button" aria-label="設定" title="設定">
+      <i data-lucide="settings"></i>
+    </button>
+    <button class="header-action nostyle" id="hamburger" type="button" aria-label="メニュー" title="メニュー">
+      <i data-lucide="menu"></i>
+    </button>
+  </div>
+</header>
+    `;
+    this.settingsElement = document.createElement("ui-settings");
+    this.settingsElement.hidden = true;
+    document.body.append(this.settingsElement);
+
+    const menuButton = this.querySelector("#hamburger");
+    menuButton.addEventListener("click", () => {
+      const sidebar = document.querySelector("app-sidebar");
+      if (!sidebar) return;
+
+      const isMobile = window.matchMedia("(max-width: 600px)").matches;
+      const stateClass = isMobile ? "open" : "collapsed";
+      sidebar.classList.toggle(stateClass);
+      const isOpen = isMobile
+        ? sidebar.classList.contains("open")
+        : !sidebar.classList.contains("collapsed");
+      menuButton.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    this.querySelector("#settings-button").addEventListener("click", () => {
+      this.settingsElement.open();
+    });
+  }
+}
+
+customElements.define("app-header", header);

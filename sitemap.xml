@@ -2,43 +2,64 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://ysas4331.pages.dev/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/games/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://ysas4331.pages.dev/lab/tools/base-converter/</loc>
+  </url>
+  <url>
+    <loc>https://ysas4331.pages.dev/lab/tools/character-counter/</loc>
+  </url>
+  <url>
+    <loc>https://ysas4331.pages.dev/lab/tools/image-editor/</loc>
+  </url>
+  <url>
+    <loc>https://ysas4331.pages.dev/lab/tools/json-formatter/</loc>
+  </url>
+  <url>
+    <loc>https://ysas4331.pages.dev/lab/tools/media-player/</loc>
+  </url>
+  <url>
+    <loc>https://ysas4331.pages.dev/lab/tools/typing/</loc>
+  </url>
+  <url>
+    <loc>https://ysas4331.pages.dev/lab/tools/web-playground/</loc>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/privacy/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/sitemap/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/terms/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/tools/base-converter/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/tools/character-counter/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/tools/image-editor/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/tools/json-formatter/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/tools/media-player/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/tools/typing/</loc>
@@ -46,6 +67,6 @@
   </url>
   <url>
     <loc>https://ysas4331.pages.dev/tools/web-playground/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
 </urlset>

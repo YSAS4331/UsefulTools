@@ -1,1 +1,243 @@
-class UICollapse extends HTMLElement{static openList=new Set;static get observedAttributes(){return["label","duration","easing","open","group"]}constructor(){super(),this.attachShadow({mode:"open"}),this.onToggleClick=this.onToggleClick.bind(this)}connectedCallback(){this.shadowRoot.hasChildNodes()||(this.shadowRoot.innerHTML='\n        <style>\n          :host {\n            display: block;\n            min-width: 0;\n          }\n\n          .toggle {\n            display: flex;\n            align-items: center;\n            justify-content: space-between;\n            gap: .75rem;\n            width: 100%;\n            min-height: 2.5rem;\n            box-sizing: border-box;\n            padding: .5rem .25rem .5rem .75rem;\n            border: 0;\n            position: relative;\n            border-left: 0;\n            border-radius: 0;\n            background: transparent;\n            color: var(--text-secondary);\n            font: inherit;\n            font-size: .85rem;\n            font-weight: 700;\n            text-align: left;\n            cursor: pointer;\n          }\n\n          .toggle::before {\n            content: "";\n            position: absolute;\n            left: 0;\n            top: 0;\n            bottom: 0;\n            width: 3px;\n            border-radius: 2px;\n            background: var(--accent);\n          }\n\n          .label {\n            display: flex;\n            align-items: center;\n            min-width: 0;\n            gap: .4rem;\n          }\n\n          slot[name="label"]::slotted(*) {\n            display: inline-flex;\n            align-items: center;\n            gap: .4rem;\n          }\n\n          @media (min-width: 601px) {\n            :host-context(app-sidebar.collapsed) .toggle {\n              justify-content: center;\n              padding: .5rem 0;\n            }\n\n            :host-context(app-sidebar.collapsed) .chevron,\n            :host-context(app-sidebar.collapsed) .toggle::before {\n              display: none;\n            }\n\n            :host-context(app-sidebar.collapsed) .label {\n              width: 100%;\n              justify-content: center;\n            }\n\n            :host-context(app-sidebar.collapsed) slot[name="label"]::slotted(.label-text) {\n              display: none;\n            }\n\n            :host-context(app-sidebar.collapsed) slot[name="label"]::slotted(.label-icon) {\n              justify-content: center;\n            }\n          }\n\n          .toggle:focus-visible {\n            outline: 2px solid var(--accent);\n            outline-offset: 3px;\n          }\n\n          .chevron {\n            width: 1rem;\n            height: 1rem;\n            flex: none;\n            transition: transform var(--collapse-duration, 240ms) var(--collapse-easing, ease);\n          }\n\n          :host([open]) .chevron {\n            transform: rotate(90deg);\n          }\n\n          .panel {\n            display: grid;\n            grid-template-rows: 0fr;\n            transition: grid-template-rows var(--collapse-duration, 240ms) var(--collapse-easing, ease);\n          }\n\n          :host([open]) .panel {\n            grid-template-rows: 1fr;\n          }\n\n          .panel-inner {\n            min-height: 0;\n            overflow: hidden;\n          }\n\n          .content {\n            margin-left: .75rem;\n            padding: .75rem 0 0 .75rem;\n            border-left: 1px solid var(--border-color);\n          }\n\n          @media (prefers-reduced-motion: reduce) {\n            .panel, .chevron {\n              transition-duration: 0ms !important;\n            }\n          }\n        \n          :host-context(html.reduce-motion) *,\n          :host-context(html.reduce-motion) *::before,\n          :host-context(html.reduce-motion) *::after {\n            scroll-behavior: auto !important;\n            animation-duration: 0.01ms !important;\n            animation-iteration-count: 1 !important;\n            transition-duration: 0.01ms !important;\n          }\n</style>\n        <button class="toggle" type="button" aria-expanded="false">\n          <span class="label"><slot name="label"><span class="label-fallback"></span></slot></span>\n          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"\n            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">\n            <path d="m9 18 6-6-6-6"></path>\n          </svg>\n        </button>\n        <div class="panel">\n          <div class="panel-inner">\n            <div class="content"><slot></slot></div>\n          </div>\n        </div>\n      ',this.shadowRoot.querySelector(".toggle").addEventListener("click",this.onToggleClick),this.shadowRoot.querySelector('slot[name="label"]').addEventListener("slotchange",()=>this.sync())),this.sync(),this.isOpen&&this.registerOpen()}disconnectedCallback(){this.constructor.openList.delete(this)}attributeChangedCallback(n){this.isConnected&&("open"!==n&&"group"!==n||(this.isOpen?this.registerOpen():this.constructor.openList.delete(this)),this.sync())}get isOpen(){return this.hasAttribute("open")}set isOpen(n){this.toggleAttribute("open",Boolean(n))}registerOpen(){const n=this.constructor.openList,t=this.getAttribute("group");if(t)for(const e of n)e!==this&&e.isConnected&&e.getAttribute("group")===t&&(e.isOpen=!1);n.add(this)}onToggleClick(){this.isOpen=!this.isOpen,this.dispatchEvent(new CustomEvent("toggle",{bubbles:!0,composed:!0,detail:{open:this.isOpen}}))}sync(){const n=this.shadowRoot.querySelector(".toggle");if(!n)return;const t=this.getAttribute("label")||"開閉",e=this.getAttribute("duration")||"240ms",o=this.getAttribute("easing")||"ease";this.style.setProperty("--collapse-duration",/^\\d+(\\.\\d+)?$/.test(e)?`${e}ms`:e),this.style.setProperty("--collapse-easing",o);const s=this.shadowRoot.querySelector('slot[name="label"]');this.shadowRoot.querySelector(".label-fallback").textContent=t;const i=s.assignedNodes({flatten:!0}).map(n=>n.textContent||"").join("").trim()||t;n.setAttribute("aria-expanded",String(this.isOpen)),n.setAttribute("aria-label",`${i}${this.isOpen?"を閉じる":"を開く"}`);const a=this.shadowRoot.querySelector(".panel");a.setAttribute("aria-hidden",String(!this.isOpen)),a.inert=!this.isOpen}}customElements.define("ui-collapse",UICollapse);
+class UICollapse extends HTMLElement {
+  static openList = new Set();
+
+  static get observedAttributes() {
+    return ['label', 'duration', 'easing', 'open', 'group'];
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this.onToggleClick = this.onToggleClick.bind(this);
+  }
+
+  connectedCallback() {
+    if (!this.shadowRoot.hasChildNodes()) {
+      this.shadowRoot.innerHTML = `
+        <style>
+          :host {
+            display: block;
+            min-width: 0;
+          }
+
+          .toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+            width: 100%;
+            min-height: 2.5rem;
+            box-sizing: border-box;
+            padding: .5rem .25rem .5rem .75rem;
+            border: 0;
+            position: relative;
+            border-left: 0;
+            border-radius: 0;
+            background: transparent;
+            color: var(--text-secondary);
+            font: inherit;
+            font-size: .85rem;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+          }
+
+          .toggle::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            border-radius: 2px;
+            background: var(--accent);
+          }
+
+          .label {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+            gap: .4rem;
+          }
+
+          slot[name="label"]::slotted(*) {
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+          }
+
+          @media (min-width: 601px) {
+            :host-context(app-sidebar.collapsed) .toggle {
+              justify-content: center;
+              padding: .5rem 0;
+            }
+
+            :host-context(app-sidebar.collapsed) .chevron,
+            :host-context(app-sidebar.collapsed) .toggle::before {
+              display: none;
+            }
+
+            :host-context(app-sidebar.collapsed) .label {
+              width: 100%;
+              justify-content: center;
+            }
+
+            :host-context(app-sidebar.collapsed) slot[name="label"]::slotted(.label-text) {
+              display: none;
+            }
+
+            :host-context(app-sidebar.collapsed) slot[name="label"]::slotted(.label-icon) {
+              justify-content: center;
+            }
+          }
+
+          .toggle:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+          }
+
+          .chevron {
+            width: 1rem;
+            height: 1rem;
+            flex: none;
+            transition: transform var(--collapse-duration, 240ms) var(--collapse-easing, ease);
+          }
+
+          :host([open]) .chevron {
+            transform: rotate(90deg);
+          }
+
+          .panel {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows var(--collapse-duration, 240ms) var(--collapse-easing, ease);
+          }
+
+          :host([open]) .panel {
+            grid-template-rows: 1fr;
+          }
+
+          .panel-inner {
+            min-height: 0;
+            overflow: hidden;
+          }
+
+          .content {
+            margin-left: .75rem;
+            padding: .75rem 0 0 .75rem;
+            border-left: 1px solid var(--border-color);
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .panel, .chevron {
+              transition-duration: 0ms !important;
+            }
+          }
+        
+          :host-context(html.reduce-motion) *,
+          :host-context(html.reduce-motion) *::before,
+          :host-context(html.reduce-motion) *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+</style>
+        <button class="toggle" type="button" aria-expanded="false">
+          <span class="label"><slot name="label"><span class="label-fallback"></span></slot></span>
+          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6"></path>
+          </svg>
+        </button>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content"><slot></slot></div>
+          </div>
+        </div>
+      `;
+      this.shadowRoot.querySelector('.toggle').addEventListener('click', this.onToggleClick);
+      this.shadowRoot.querySelector('slot[name="label"]').addEventListener('slotchange', () => this.sync());
+    }
+
+    this.sync();
+    if (this.isOpen) this.registerOpen();
+  }
+
+  disconnectedCallback() {
+    this.constructor.openList.delete(this);
+  }
+
+  attributeChangedCallback(name) {
+    if (!this.isConnected) return;
+
+    if (name === 'open' || name === 'group') {
+      if (this.isOpen) this.registerOpen();
+      else this.constructor.openList.delete(this);
+    }
+
+    this.sync();
+  }
+
+  get isOpen() {
+    return this.hasAttribute('open');
+  }
+
+  set isOpen(value) {
+    this.toggleAttribute('open', Boolean(value));
+  }
+
+  registerOpen() {
+    const openList = this.constructor.openList;
+    const group = this.getAttribute('group');
+
+    if (group) {
+      for (const item of openList) {
+        if (item !== this && item.isConnected && item.getAttribute('group') === group) {
+          item.isOpen = false;
+        }
+      }
+    }
+
+    openList.add(this);
+  }
+
+  onToggleClick() {
+    this.isOpen = !this.isOpen;
+    this.dispatchEvent(new CustomEvent('toggle', {
+      bubbles: true,
+      composed: true,
+      detail: { open: this.isOpen }
+    }));
+  }
+
+  sync() {
+    const button = this.shadowRoot.querySelector('.toggle');
+    if (!button) return;
+
+    const label = this.getAttribute('label') || '開閉';
+    const duration = this.getAttribute('duration') || '240ms';
+    const easing = this.getAttribute('easing') || 'ease';
+
+    this.style.setProperty('--collapse-duration', /^\\d+(\\.\\d+)?$/.test(duration) ? `${duration}ms` : duration);
+    this.style.setProperty('--collapse-easing', easing);
+
+    const labelSlot = this.shadowRoot.querySelector('slot[name="label"]');
+    const fallback = this.shadowRoot.querySelector('.label-fallback');
+    fallback.textContent = label;
+    const slottedLabel = labelSlot.assignedNodes({ flatten: true })
+      .map(node => node.textContent || '')
+      .join('')
+      .trim();
+    const accessibleLabel = slottedLabel || label;
+
+    button.setAttribute('aria-expanded', String(this.isOpen));
+    button.setAttribute('aria-label', `${accessibleLabel}${this.isOpen ? 'を閉じる' : 'を開く'}`);
+
+    const panel = this.shadowRoot.querySelector('.panel');
+    panel.setAttribute('aria-hidden', String(!this.isOpen));
+    panel.inert = !this.isOpen;
+  }
+}
+
+customElements.define('ui-collapse', UICollapse);

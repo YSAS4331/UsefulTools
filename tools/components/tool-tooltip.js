@@ -1,1 +1,261 @@
-let tooltipSequence=0;class ToolTooltip extends HTMLElement{static get observedAttributes(){return["text","placement","parent","trigger"]}constructor(){super(),this.attachShadow({mode:"open"}),this._target=null,this._openBy=new Set,this._listeners=[],this._onEscape=t=>{"Escape"===t.key&&this.close()},this._onOutsideClick=t=>{!this._target||this._target.contains(t.target)||this.contains(t.target)||this.close()},this._onPositionChange=()=>this.positionTooltip()}connectedCallback(){this.shadowRoot.hasChildNodes()||(this.shadowRoot.innerHTML='\n        <style>\n          :host {\n            position: relative;\n            display: inline-flex;\n            vertical-align: middle;\n            min-width: 0;\n          }\n          :host([parent]) {\n            position: fixed;\n            top: 0;\n            left: 0;\n            width: 0;\n            height: 0;\n            z-index: 1000;\n            pointer-events: none;\n          }\n          :host([parent]) slot { display: none; }\n          .tooltip {\n            position: absolute;\n            z-index: 1000;\n            top: calc(100% + .55rem);\n            left: 50%;\n            width: max-content;\n            max-width: min(17rem, calc(100vw - 2rem));\n            padding: .6rem .75rem;\n            border: 1px solid var(--border-color);\n            border-radius: var(--radius-md);\n            background: var(--surface);\n            color: var(--text-primary);\n            box-shadow: 0 5px 18px rgb(0 0 0 / 12%);\n            font-family: inherit;\n            font-size: .75rem;\n            font-weight: 500;\n            line-height: 1.5;\n            text-align: left;\n            white-space: normal;\n            opacity: 0;\n            visibility: hidden;\n            pointer-events: none;\n            transform: translate(-50%, -.2rem);\n            transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;\n          }\n          :host([parent]) .tooltip {\n            position: fixed;\n            top: var(--tooltip-y, 0);\n            left: var(--tooltip-x, 0);\n            transform: translate(-50%, -.2rem);\n          }\n          :host([placement="top"]) .tooltip { top: auto; bottom: calc(100% + .55rem); }\n          :host([parent][placement="top"]) .tooltip { top: var(--tooltip-y, 0); bottom: auto; transform: translate(-50%, .2rem); }\n          :host([placement="left"]) .tooltip { top: 50%; left: auto; right: calc(100% + .55rem); transform: translate(.2rem, -50%); }\n          :host([placement="right"]) .tooltip { top: 50%; left: calc(100% + .55rem); transform: translate(-.2rem, -50%); }\n          :host([parent][placement="left"]) .tooltip,\n          :host([parent][placement="right"]) .tooltip {\n            top: var(--tooltip-y, 0);\n            left: var(--tooltip-x, 0);\n            right: auto;\n          }\n          :host([open]) .tooltip {\n            opacity: 1;\n            visibility: visible;\n            transform: translate(-50%, 0);\n          }\n          :host([open][placement="top"]) .tooltip { transform: translate(-50%, 0); }\n          :host([open][placement="left"]) .tooltip { transform: translate(0, -50%); }\n          :host([open][placement="right"]) .tooltip { transform: translate(0, -50%); }\n          :host([parent][open][placement="left"]) .tooltip { transform: translate(-100%, -50%); }\n          :host([parent][open][placement="right"]) .tooltip { transform: translate(0, -50%); }\n        </style>\n        <slot></slot>\n        <span class="tooltip" part="tooltip" role="tooltip"></span>\n      '),this._tooltip=this.shadowRoot.querySelector(".tooltip"),this._tooltip.id||(this._tooltip.id="tool-tooltip-"+ ++tooltipSequence),this.sync(),this.bindTarget(),document.addEventListener("keydown",this._onEscape),document.addEventListener("click",this._onOutsideClick),window.addEventListener("resize",this._onPositionChange),window.addEventListener("scroll",this._onPositionChange,!0)}disconnectedCallback(){this.unbindTarget(),document.removeEventListener("keydown",this._onEscape),document.removeEventListener("click",this._onOutsideClick),window.removeEventListener("resize",this._onPositionChange),window.removeEventListener("scroll",this._onPositionChange,!0),this._observer?.disconnect()}attributeChangedCallback(){this.isConnected&&(this.sync(),this.bindTarget())}sync(){this._tooltip&&(this._tooltip.textContent=this.getAttribute("text")||""),this.positionTooltip()}getTriggers(){const t=this.getAttribute("trigger")||"hover focus";return new Set(t.split(/[\s,]+/).filter(Boolean))}bindTarget(){this.unbindTarget();const t=this.getAttribute("parent");if(t){try{this._target=document.querySelector(t)}catch(e){return void console.warn("[tool-tooltip] Invalid parent selector:",t,e)}if(!this._target)return this._observer=new MutationObserver(()=>{const e=document.querySelector(t);e&&(this._observer.disconnect(),this._observer=null,this._target=e,this.attachTargetEvents())}),void this._observer.observe(document.documentElement,{childList:!0,subtree:!0})}else this._target=this;this.attachTargetEvents()}attachTargetEvents(){const t=this._target;if(!t)return;const e=this.getTriggers(),i=(e,i,o)=>{t.addEventListener(e,i,o),this._listeners.push(()=>t.removeEventListener(e,i,o))};if(e.has("hover")&&(i("mouseenter",()=>this.show("hover")),i("mouseleave",()=>this.hide("hover"))),e.has("focus")&&(i("focusin",()=>this.show("focus")),i("focusout",e=>{t.contains(e.relatedTarget)||this.hide("focus")})),e.has("click")&&i("click",()=>{this._openBy.has("click")?this.hide("click"):this.show("click")}),this._tooltip){const e=new Set((t.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean));e.add(this._tooltip.id),t.setAttribute("aria-describedby",[...e].join(" ")),this._describedTarget=t}this.positionTooltip()}unbindTarget(){if(this._observer?.disconnect(),this._observer=null,this._listeners.splice(0).forEach(t=>t()),this._describedTarget&&this._tooltip){const t=(this._describedTarget.getAttribute("aria-describedby")||"").split(/\s+/).filter(t=>t&&t!==this._tooltip.id);t.length?this._describedTarget.setAttribute("aria-describedby",t.join(" ")):this._describedTarget.removeAttribute("aria-describedby")}this._describedTarget=null,this._target=null,this._openBy.clear(),this.removeAttribute("open")}show(t){this._openBy.add(t),this.setAttribute("open",""),this.positionTooltip()}hide(t){this._openBy.delete(t),this._openBy.size||this.removeAttribute("open")}close(){this._openBy.clear(),this.removeAttribute("open")}positionTooltip(){if(!this.hasAttribute("parent")||!this._target||!this._tooltip)return;const t=this._target.getBoundingClientRect(),e=this._tooltip.getBoundingClientRect(),i=this.getAttribute("placement")||"bottom";let o=t.left+t.width/2,n=t.bottom+9;"top"===i&&(n=t.top-e.height-9),"left"===i&&(o=t.left-e.width-9,n=t.top+t.height/2),"right"===i&&(o=t.right+9,n=t.top+t.height/2),"left"===i&&(o+=e.width),"top"!==i&&"bottom"!==i||(o=Math.max(e.width/2+8,Math.min(o,window.innerWidth-e.width/2-8))),n=Math.max(8,Math.min(n,window.innerHeight-e.height-8)),this.style.setProperty("--tooltip-x",`${o}px`),this.style.setProperty("--tooltip-y",`${n}px`)}}customElements.get("tool-tooltip")||customElements.define("tool-tooltip",ToolTooltip);
+let tooltipSequence = 0;
+
+class ToolTooltip extends HTMLElement {
+  static get observedAttributes() {
+    return ["text", "placement", "parent", "trigger"];
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._target = null;
+    this._openBy = new Set();
+    this._listeners = [];
+    this._onEscape = (event) => {
+      if (event.key === "Escape") this.close();
+    };
+    this._onOutsideClick = (event) => {
+      if (this._target && !this._target.contains(event.target) && !this.contains(event.target)) {
+        this.close();
+      }
+    };
+    this._onPositionChange = () => this.positionTooltip();
+  }
+
+  connectedCallback() {
+    if (!this.shadowRoot.hasChildNodes()) {
+      this.shadowRoot.innerHTML = `
+        <style>
+          :host {
+            position: relative;
+            display: inline-flex;
+            vertical-align: middle;
+            min-width: 0;
+          }
+          :host([parent]) {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            z-index: 1000;
+            pointer-events: none;
+          }
+          :host([parent]) slot { display: none; }
+          .tooltip {
+            position: absolute;
+            z-index: 1000;
+            top: calc(100% + .55rem);
+            left: 50%;
+            width: max-content;
+            max-width: min(17rem, calc(100vw - 2rem));
+            padding: .6rem .75rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--surface);
+            color: var(--text-primary);
+            box-shadow: 0 5px 18px rgb(0 0 0 / 12%);
+            font-family: inherit;
+            font-size: .75rem;
+            font-weight: 500;
+            line-height: 1.5;
+            text-align: left;
+            white-space: normal;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translate(-50%, -.2rem);
+            transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+          }
+          :host([parent]) .tooltip {
+            position: fixed;
+            top: var(--tooltip-y, 0);
+            left: var(--tooltip-x, 0);
+            transform: translate(-50%, -.2rem);
+          }
+          :host([placement="top"]) .tooltip { top: auto; bottom: calc(100% + .55rem); }
+          :host([parent][placement="top"]) .tooltip { top: var(--tooltip-y, 0); bottom: auto; transform: translate(-50%, .2rem); }
+          :host([placement="left"]) .tooltip { top: 50%; left: auto; right: calc(100% + .55rem); transform: translate(.2rem, -50%); }
+          :host([placement="right"]) .tooltip { top: 50%; left: calc(100% + .55rem); transform: translate(-.2rem, -50%); }
+          :host([parent][placement="left"]) .tooltip,
+          :host([parent][placement="right"]) .tooltip {
+            top: var(--tooltip-y, 0);
+            left: var(--tooltip-x, 0);
+            right: auto;
+          }
+          :host([open]) .tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, 0);
+          }
+          :host([open][placement="top"]) .tooltip { transform: translate(-50%, 0); }
+          :host([open][placement="left"]) .tooltip { transform: translate(0, -50%); }
+          :host([open][placement="right"]) .tooltip { transform: translate(0, -50%); }
+          :host([parent][open][placement="left"]) .tooltip { transform: translate(-100%, -50%); }
+          :host([parent][open][placement="right"]) .tooltip { transform: translate(0, -50%); }
+        </style>
+        <slot></slot>
+        <span class="tooltip" part="tooltip" role="tooltip"></span>
+      `;
+    }
+
+    this._tooltip = this.shadowRoot.querySelector(".tooltip");
+    if (!this._tooltip.id) this._tooltip.id = `tool-tooltip-${++tooltipSequence}`;
+    this.sync();
+    this.bindTarget();
+    document.addEventListener("keydown", this._onEscape);
+    document.addEventListener("click", this._onOutsideClick);
+    window.addEventListener("resize", this._onPositionChange);
+    window.addEventListener("scroll", this._onPositionChange, true);
+  }
+
+  disconnectedCallback() {
+    this.unbindTarget();
+    document.removeEventListener("keydown", this._onEscape);
+    document.removeEventListener("click", this._onOutsideClick);
+    window.removeEventListener("resize", this._onPositionChange);
+    window.removeEventListener("scroll", this._onPositionChange, true);
+    this._observer?.disconnect();
+  }
+
+  attributeChangedCallback() {
+    if (!this.isConnected) return;
+    this.sync();
+    this.bindTarget();
+  }
+
+  sync() {
+    if (this._tooltip) this._tooltip.textContent = this.getAttribute("text") || "";
+    this.positionTooltip();
+  }
+
+  getTriggers() {
+    const value = this.getAttribute("trigger") || "hover focus";
+    return new Set(value.split(/[\s,]+/).filter(Boolean));
+  }
+
+  bindTarget() {
+    this.unbindTarget();
+    const selector = this.getAttribute("parent");
+    if (selector) {
+      try {
+        this._target = document.querySelector(selector);
+      } catch (error) {
+        console.warn("[tool-tooltip] Invalid parent selector:", selector, error);
+        return;
+      }
+      if (!this._target) {
+        this._observer = new MutationObserver(() => {
+          const target = document.querySelector(selector);
+          if (target) {
+            this._observer.disconnect();
+            this._observer = null;
+            this._target = target;
+            this.attachTargetEvents();
+          }
+        });
+        this._observer.observe(document.documentElement, { childList: true, subtree: true });
+        return;
+      }
+    } else {
+      this._target = this;
+    }
+    this.attachTargetEvents();
+  }
+
+  attachTargetEvents() {
+    const target = this._target;
+    if (!target) return;
+    const triggers = this.getTriggers();
+    const add = (type, handler, options) => {
+      target.addEventListener(type, handler, options);
+      this._listeners.push(() => target.removeEventListener(type, handler, options));
+    };
+
+    if (triggers.has("hover")) {
+      add("mouseenter", () => this.show("hover"));
+      add("mouseleave", () => this.hide("hover"));
+    }
+    if (triggers.has("focus")) {
+      add("focusin", () => this.show("focus"));
+      add("focusout", (event) => {
+        if (!target.contains(event.relatedTarget)) this.hide("focus");
+      });
+    }
+    if (triggers.has("click")) {
+      add("click", () => {
+        this._openBy.has("click") ? this.hide("click") : this.show("click");
+      });
+    }
+
+    if (this._tooltip) {
+      const ids = new Set((target.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+      ids.add(this._tooltip.id);
+      target.setAttribute("aria-describedby", [...ids].join(" "));
+      this._describedTarget = target;
+    }
+    this.positionTooltip();
+  }
+
+  unbindTarget() {
+    this._observer?.disconnect();
+    this._observer = null;
+    this._listeners.splice(0).forEach((remove) => remove());
+    if (this._describedTarget && this._tooltip) {
+      const ids = (this._describedTarget.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== this._tooltip.id);
+      if (ids.length) this._describedTarget.setAttribute("aria-describedby", ids.join(" "));
+      else this._describedTarget.removeAttribute("aria-describedby");
+    }
+    this._describedTarget = null;
+    this._target = null;
+    this._openBy.clear();
+    this.removeAttribute("open");
+  }
+
+  show(reason) {
+    this._openBy.add(reason);
+    this.setAttribute("open", "");
+    this.positionTooltip();
+  }
+
+  hide(reason) {
+    this._openBy.delete(reason);
+    if (!this._openBy.size) this.removeAttribute("open");
+  }
+
+  close() {
+    this._openBy.clear();
+    this.removeAttribute("open");
+  }
+
+  positionTooltip() {
+    if (!this.hasAttribute("parent") || !this._target || !this._tooltip) return;
+    const rect = this._target.getBoundingClientRect();
+    const tip = this._tooltip.getBoundingClientRect();
+    const gap = 9;
+    const placement = this.getAttribute("placement") || "bottom";
+    let x = rect.left + rect.width / 2;
+    let y = rect.bottom + gap;
+
+    if (placement === "top") y = rect.top - tip.height - gap;
+    if (placement === "left") {
+      x = rect.left - tip.width - gap;
+      y = rect.top + rect.height / 2;
+    }
+    if (placement === "right") {
+      x = rect.right + gap;
+      y = rect.top + rect.height / 2;
+    }
+    if (placement === "left") x += tip.width;
+    if (placement === "top" || placement === "bottom") {
+      x = Math.max(tip.width / 2 + 8, Math.min(x, window.innerWidth - tip.width / 2 - 8));
+    }
+    y = Math.max(8, Math.min(y, window.innerHeight - tip.height - 8));
+    this.style.setProperty("--tooltip-x", `${x}px`);
+    this.style.setProperty("--tooltip-y", `${y}px`);
+  }
+}
+
+if (!customElements.get("tool-tooltip")) {
+  customElements.define("tool-tooltip", ToolTooltip);
+}

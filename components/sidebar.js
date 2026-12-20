@@ -1,1 +1,895 @@
-class Side extends HTMLElement{connectedCallback(){this.innerHTML='\n<style>\n.sidebar {\n  width: 100%;\n  height: 100%;\n  min-height: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  padding: 24px 0;\n  overflow: hidden;\n  color: var(--text-primary);\n  background: var(--bg-2);\n  border-right: 1px solid var(--border-color);\n}\n.sidebar-search {\n  padding: 0 16px 16px;\n}\n.sidebar-flyout {\n  position: fixed;\n  z-index: 1100;\n  width: 260px;\n  max-width: calc(100vw - 84px);\n  max-height: calc(100dvh - 24px);\n  overflow: auto;\n  padding: 12px;\n  border: 1px solid var(--border-color);\n  border-radius: 10px;\n  background: var(--bg-2);\n  color: var(--text-primary);\n  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);\n}\n\n.sidebar-flyout-title {\n  margin: 2px 8px 8px;\n  color: var(--text-primary);\n  font-size: .85rem;\n  font-weight: 700;\n}\n\n.sidebar-flyout .sidebar-section-list {\n  max-height: none;\n}\n\n@media (min-width: 601px) {\n  app-sidebar.collapsed .sidebar-search,\n  app-sidebar.collapsed .sidebar footer {\n    display: none;\n  }\n\n  app-sidebar.collapsed .sidebar-sections {\n    overflow: visible;\n  }\n\n  app-sidebar.collapsed .sidebar {\n    padding: 24px 0;\n  }\n\n  app-sidebar.collapsed .sidebar-section {\n    padding: 4px 6px;\n  }\n}\n\n.sidebar-sections {\n  width: 100%;\n  min-height: 0;\n  flex: 1;\n  overflow-y: auto;\n  scrollbar-width: thin;\n}\n\n.sidebar-section {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 4px 16px;\n}\n\n.sidebar-sections > hr {\n  height: 1px;\n  margin: 12px 16px 16px;\n  border: 0;\n  background: var(--border-color);\n}\n\n.sidebar-section-list {\n  display: grid;\n  gap: .2rem;\n  max-height: 100%;\n  overflow-y: auto;\n  scrollbar-width: thin;\n}\n\n.sidebar-section-list a {\n  display: flex;\n  align-items: center;\n  gap: .55rem;\n  overflow: hidden;\n  padding: .35rem .65rem;\n  border-radius: 6px;\n  color: var(--text-secondary);\n  font-size: .9rem;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  text-decoration: none;\n  transition: background-color .18s ease, color .18s ease;\n}\n\n.sidebar-item-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 1rem;\n  height: 1rem;\n  flex: 0 0 1rem;\n  line-height: 0;\n}\n\n.sidebar-item-icon svg {\n  display: block;\n  width: .9rem;\n  height: .9rem;\n  flex: none;\n}\n\n.sidebar-item-icon[hidden] {\n  display: none;\n}\n\n.sidebar-item-title {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.sidebar-section-list a:hover {\n  color: var(--text-primary);\n  background: var(--bg-hover);\n  text-decoration: none;\n}\n\n.sidebar a[aria-current="page"] {\n  color: var(--text-primary);\n  font-weight: bold;\n  cursor: default;\n  pointer-events: none;\n}\n\n.sidebar-section-list a[aria-current="page"] {\n  background: color-mix(in srgb, var(--bg-hover) 55%, transparent);\n}\n\n.sidebar-section-empty {\n  color: var(--text-tertiary);\n  font-size: .85rem;\n  line-height: 1.6;\n  white-space: pre-line;\n}\n\n.sidebar footer {\n  margin-top: auto;\n  padding-top: 20px;\n  display: grid;\n  grid-template-columns: 1fr;\n  gap: 12px;\n  justify-items: center;\n  width: 100%;\n}\n.sidebar footer a {\n  color: var(--text-tertiary);\n  text-decoration: none;\n  font-size: .85rem;\n}\n.sidebar footer a:hover {\n  color: var(--text-secondary);\n  text-decoration: underline;\n}\n\n@media (max-width: 600px) {\n  .sidebar {\n    background: var(--bg-2);\n  }\n}\n</style>\n<aside class="sidebar">\n  <div class="sidebar-search"><ui-search></ui-search></div>\n  <div class="sidebar-sections">\n    <section class="sidebar-section" aria-label="お気に入り">\n      <ui-collapse label="お気に入り" duration="240ms" easing="ease">\n        <span slot="label" class="label-icon"><i data-lucide="heart" aria-hidden="true"></i></span><span slot="label" class="label-text">お気に入り</span>\n        <nav class="sidebar-section-list sidebar-favorite-list" aria-live="polite">\n          <span class="sidebar-section-empty sidebar-favorite-empty">お気に入りを読み込み中...</span>\n        </nav>\n      </ui-collapse>\n    </section>\n\n    <section class="sidebar-section" aria-label="履歴">\n      <ui-collapse label="履歴" duration="240ms" easing="ease">\n        <span slot="label" class="label-icon"><i data-lucide="history" aria-hidden="true"></i></span><span slot="label" class="label-text">履歴</span>\n        <nav class="sidebar-section-list sidebar-history-list" aria-live="polite">\n          <span class="sidebar-section-empty sidebar-history-empty">履歴を読み込み中...</span>\n        </nav>\n      </ui-collapse>\n    </section>\n\n    <hr>\n    <div id="genres"></div>\n  </div>\n\n  <footer>\n    <a href="/terms/">利用規約</a>\n    <a href="/privacy/">プライバシーポリシー</a>\n    <a href="/sitemap/">サイトマップ</a>\n  </footer>\n</aside>\n    ',this.favoriteList=this.querySelector(".sidebar-favorite-list"),this.historyList=this.querySelector(".sidebar-history-list"),this.genresEl=this.querySelector("#genres"),this.sidebarAside=this.querySelector(".sidebar"),this.flyout=null,this.flyoutTimer=null,this.handleRailClick=e=>{this.matches(".collapsed")&&!this.mediaQuery?.matches&&(e.target.closest("ui-collapse")||this.classList.remove("collapsed"))},this.sidebarAside.addEventListener("click",this.handleRailClick),this.collapses=[],this.handleCollapseEnter=e=>this.showFlyout(e.currentTarget),this.handleCollapseLeave=()=>this.scheduleFlyoutClose(),this.handleCollapsedIconClick=e=>{!this.mediaQuery?.matches&&this.classList.contains("collapsed")&&(e.preventDefault(),e.stopPropagation())},this.querySelectorAll("ui-collapse").forEach(e=>this.registerCollapse(e)),this.favoriteInitToken=0,this.historyInitToken=0,this.favoriteUnsubscribe=null,this.historyUnsubscribe=null,this.favoriteInitializing=!1,this.historyInitializing=!1,this.handleActiveLinkClick=e=>{const t=e.target.closest('a[aria-current="page"]');t&&this.contains(t)&&e.preventDefault()},this.handleRouterEvent=e=>{const t=e.detail?.type;if("setup-ok"===t)this.setupFavorites(),this.setupHistory(),this.setupGenres();else if("after"===t){const t=e.detail?.to||location.pathname;this.updateActiveLinks(t),this.renderFavorites?.(t),this.renderHistory?.(t),this.recordHistory(t)}},this.handleStorageEvent=e=>{"LibDB"===e.detail?.key?(this.setupFavorites(),this.setupHistory()):"toolsPromise"===e.detail?.key&&(this.setupHistory(),this.setupGenres())},this.addEventListener("click",this.handleActiveLinkClick),window.addEventListener("spa:router",this.handleRouterEvent),window.addEventListener("spa:storage",this.handleStorageEvent),this.updateActiveLinks(location.pathname),this.setupFavorites(),this.setupHistory(),this.setupGenres(),this.mediaQuery=window.matchMedia("(max-width: 600px)"),this.sidebarStateObserver=new MutationObserver(()=>{(this.mediaQuery.matches?!this.classList.contains("open"):this.classList.contains("collapsed"))&&this.closeAccordions()}),this.sidebarStateObserver.observe(this,{attributes:!0,attributeFilter:["class"]}),this.width=0,this.startX=0,this.startY=0,this.currentX=0,this.startTime=0,this.isDragging=!1,this.isHorizontal=!1,this.isOpen=!1,this.handleTouchStart=this.onTouchStart.bind(this),this.handleTouchMove=this.onTouchMove.bind(this),this.handleTouchEnd=this.onTouchEnd.bind(this),window.addEventListener("touchstart",this.handleTouchStart,{passive:!0}),window.addEventListener("touchmove",this.handleTouchMove,{passive:!1}),window.addEventListener("touchend",this.handleTouchEnd,{passive:!0}),window.addEventListener("touchcancel",this.handleTouchEnd,{passive:!0})}registerCollapse(e){this.collapses.includes(e)||(this.collapses.push(e),e.addEventListener("mouseenter",this.handleCollapseEnter),e.addEventListener("mouseleave",this.handleCollapseLeave),e.addEventListener("click",this.handleCollapsedIconClick,!0))}showFlyout(e){if(this.mediaQuery.matches||!this.classList.contains("collapsed"))return;clearTimeout(this.flyoutTimer),this.hideFlyout();const t=e.closest(".sidebar-section"),i=t?.querySelector(".sidebar-section-list");if(!t||!i)return;const s=e.getBoundingClientRect(),n=document.createElement("div");n.className="sidebar-flyout",n.setAttribute("role","region"),n.setAttribute("aria-label",t.getAttribute("aria-label")||"サイドバー"),n.innerHTML='<div class="sidebar-flyout-title"></div>',n.querySelector(".sidebar-flyout-title").textContent=t.getAttribute("aria-label")||"メニュー";const r=i.cloneNode(!0);r.classList.remove("sidebar-favorite-list","sidebar-history-list"),n.append(r);const a=window.spaRouter?.commonStorage,o=a?.get("createIcons"),l=a?.get("lucideIcons");o&&l&&o({icons:l,root:n}),n.addEventListener("mouseenter",()=>clearTimeout(this.flyoutTimer)),n.addEventListener("mouseleave",()=>this.scheduleFlyoutClose()),n.addEventListener("click",()=>{this.scheduleFlyoutClose(80)}),document.body.append(n);const c=n.offsetWidth,h=n.offsetHeight,d=Math.min(s.right+8,window.innerWidth-c-8),u=Math.max(12,Math.min(s.top,window.innerHeight-h-12));Object.assign(n.style,{left:`${Math.max(8,d)}px`,top:`${u}px`}),this.flyout=n}scheduleFlyoutClose(e=140){clearTimeout(this.flyoutTimer),this.flyoutTimer=setTimeout(()=>this.hideFlyout(),e)}hideFlyout(){clearTimeout(this.flyoutTimer),this.flyoutTimer=null,this.flyout?.remove(),this.flyout=null}closeAccordions(){this.collapses?.forEach(e=>{e.isOpen=!1})}updateActiveLinks(e=location.pathname){const t=new URL(e,location.origin).pathname.replace(/\/+$/,"")||"/";this.querySelectorAll("a[href]").forEach(e=>{(new URL(e.href,location.origin).pathname.replace(/\/+$/,"")||"/")===t?(e.setAttribute("aria-current","page"),e.setAttribute("aria-disabled","true"),e.tabIndex=-1):(e.removeAttribute("aria-current"),e.removeAttribute("aria-disabled"),e.removeAttribute("tabindex"))})}createSectionRenderer({list:e,store:t,registry:i,emptyClass:s,emptyText:n,timestampKey:r}){const a=new Map,o=new Map(Object.values(i?.tools||i||{}).map(e=>[String(e.id),e]));let l=e.querySelector("."+s);return async(i=location.pathname)=>{const c=await t.getAll();if(!this.isConnected)return;c.sort((e,t)=>(t[r]??0)-(e[r]??0));const h=new URL(i,location.origin).pathname.replace(/\/+$/,"")||"/",d=new Set(c.map(e=>String(e.id)));for(const[e,t]of a)d.has(e)||(t.remove(),a.delete(e));if(!c.length)return l||(l=document.createElement("span"),l.className="sidebar-section-empty "+s),l.textContent=n,void(e.firstElementChild===l&&1===e.childElementCount||e.replaceChildren(l));l?.remove(),l=null,c.forEach((t,i)=>{const s=o.get(String(t.id))||{},n={...s,...t};for(const e of["key","title","description","url","icon"])!n[e]&&s[e]&&(n[e]=s[e]);const r=String(n.id);let l=a.get(r);if(!l){l=document.createElement("a");const e=document.createElement("span");e.className="sidebar-item-icon",e.setAttribute("aria-hidden","true");const t=document.createElement("span");t.className="sidebar-item-title",l.append(e,t),a.set(r,l)}const c=new URL(n.url,location.origin).pathname.replace(/\/+$/,"")||"/",d=n.title||n.key||"名称未設定",u=n.description||d,p=l.querySelector(".sidebar-item-icon"),m=l.querySelector(".sidebar-item-title");l.getAttribute("href")!==n.url&&(l.href=n.url),l.title!==u&&(l.title=u),m.textContent!==d&&(m.textContent=d);let b="";if("string"==typeof n.icon){const e=n.icon.trim(),t=e.match(/^<i[ ]+data-lucide=["']([^"']+)["'][ ]*><\/i>$/);b=t?t[1]:e}if(b){const e=document.createElement("i");e.setAttribute("data-lucide",b),p.replaceChildren(e),p.hidden=!1}else p.replaceChildren(),p.hidden=!0;c===h?(l.setAttribute("aria-current","page"),l.setAttribute("aria-disabled","true"),l.tabIndex=-1):(l.removeAttribute("aria-current"),l.removeAttribute("aria-disabled"),l.removeAttribute("tabindex"));const v=e.children[i];v!==l&&e.insertBefore(l,v||null)});const u=window.spaRouter?.commonStorage,p=u?.get("createIcons"),m=u?.get("lucideIcons");p&&m&&p({icons:m,root:e})}}async setupFavorites(){const e=window.spaRouter?.commonStorage;if(!e||!this.favoriteList||this.favoriteUnsubscribe||this.favoriteInitializing)return;if(!e.get("LibDB"))return;this.favoriteInitializing=!0;const t=++this.favoriteInitToken;try{const i=e.get("getDatabase");if(!i)return;const s=await i();if(t!==this.favoriteInitToken||!this.isConnected)return;const[n,r]=await Promise.all([Promise.resolve(s.store("favorite")),e.get("toolsPromise")]);if(t!==this.favoriteInitToken||!this.isConnected)return;const a=this.createSectionRenderer({list:this.favoriteList,store:n,registry:r,emptyClass:"sidebar-favorite-empty",emptyText:"お気に入りはまだありません。\n気に入ったツールを追加すると、ここに表示されます。",timestampKey:"addedAt"});this.renderFavorites=a,this.favoriteUnsubscribe=s.on("change",e=>{e.stores?.includes("favorite")&&a().catch(e=>{console.error("[sidebar] お気に入り一覧の更新に失敗しました。",e)})}),await a()}catch(e){t===this.favoriteInitToken&&this.isConnected&&(this.favoriteList.textContent="お気に入りを読み込めませんでした"),console.error("[sidebar] お気に入りの初期化に失敗しました。",e)}finally{this.favoriteInitializing=!1}}async setupHistory(){const e=window.spaRouter?.commonStorage;if(!e||!this.historyList||this.historyUnsubscribe||this.historyInitializing)return;if(!e.get("LibDB")||!e.get("toolsPromise"))return;this.historyInitializing=!0;const t=++this.historyInitToken;try{const i=e.get("getDatabase");if(!i)return;const[s,n]=await Promise.all([i(),e.get("toolsPromise")]);if(t!==this.historyInitToken||!this.isConnected)return;const r=s.store("history"),a=this.createSectionRenderer({list:this.historyList,store:r,registry:n,emptyClass:"sidebar-history-empty",emptyText:"履歴はまだありません。\nツールを開くと、ここに表示されます。",timestampKey:"visitedAt"});this.renderHistory=a,this.historyUnsubscribe=s.on("change",e=>{e.stores?.includes("history")&&a().catch(e=>{console.error("[sidebar] 履歴一覧の更新に失敗しました。",e)})}),await this.recordHistory(location.pathname,n,s),await a()}catch(e){t===this.historyInitToken&&this.isConnected&&(this.historyList.textContent="履歴を読み込めませんでした"),console.error("[sidebar] 履歴の初期化に失敗しました。",e)}finally{this.historyInitializing=!1}}async recordHistory(e,t,i){if(!e)return;const s=window.spaRouter?.commonStorage;if(s)try{const[n,r]=await Promise.all([t?Promise.resolve(t):s.get("toolsPromise"),i?Promise.resolve(i):s.get("getDatabase")()]),a=new URL(e,location.origin).pathname.replace(/\/+$/,"")||"/",o=Object.entries(n?.tools||n||{}).map(([e,t])=>({key:e,...t})).find(e=>(new URL(e.url,location.origin).pathname.replace(/\/+$/,"")||"/")===a);if(!o)return;const l=r.store("history");await l.put({id:o.id,key:o.key||o.id,title:o.title,description:o.description,url:o.url,icon:o.icon,visitedAt:Date.now()});const c=await l.getAll();c.sort((e,t)=>(t.visitedAt??0)-(e.visitedAt??0)),await Promise.all(c.slice(30).map(e=>l.delete(e.id))),await(this.renderHistory?.())}catch(e){console.error("[sidebar] 履歴の保存に失敗しました。",e)}}async setupGenres(){const e=window.spaRouter?.commonStorage,t=e?.get("toolsPromise");if(!e||!t||!this.genresEl)return;const i=(this.genresInitToken||0)+1;this.genresInitToken=i;try{const s=await t;if(i!==this.genresInitToken||!this.isConnected)return;const n=s?.tools||{},r=s?.genres||{},a=new Map;Object.entries(n).forEach(([e,t])=>{Array.isArray(t.genres)&&t.genres.forEach(i=>{"string"==typeof i&&i.trim()&&(a.has(i)||a.set(i,[]),a.get(i).push({key:e,...t}))})});const o=document.createDocumentFragment();a.forEach((e,t)=>{const i=r[t]||{},s=i.label||t,n=i.icon||"folder",a=document.createElement("section");a.className="sidebar-section",a.setAttribute("aria-label",s);const l=document.createElement("ui-collapse");l.setAttribute("label",s),l.setAttribute("duration","240ms"),l.setAttribute("easing","ease");const c=document.createElement("span");c.slot="label",c.className="label-icon";const h=document.createElement("i");h.setAttribute("data-lucide",n),h.setAttribute("aria-hidden","true"),c.append(h);const d=document.createElement("span");d.slot="label",d.className="label-text",d.textContent=s;const u=document.createElement("nav");u.className="sidebar-section-list",u.setAttribute("aria-label",s),e.forEach(e=>{const t=document.createElement("a");t.href=e.url;const i=document.createElement("span");if(i.className="sidebar-item-icon",i.setAttribute("aria-hidden","true"),"string"==typeof e.icon&&e.icon.trim()){const t=document.createElement("i"),s=e.icon.trim().match(/^<i[ ]+data-lucide=["']([^"']+)["'][ ]*><\/i>$/);t.setAttribute("data-lucide",s?s[1]:e.icon.trim()),i.append(t)}else i.hidden=!0;const s=document.createElement("span");s.className="sidebar-item-title",s.textContent=e.title||e.key||"名称未設定",t.title=e.description||s.textContent,t.append(i,s),u.append(t)}),l.append(c,d,u),a.append(l),o.append(a)}),this.genresEl.querySelectorAll("ui-collapse").forEach(e=>{e.removeEventListener("mouseenter",this.handleCollapseEnter),e.removeEventListener("mouseleave",this.handleCollapseLeave),e.removeEventListener("click",this.handleCollapsedIconClick,!0),this.collapses=this.collapses.filter(t=>t!==e)}),this.genresEl.replaceChildren(o),this.genresEl.querySelectorAll("ui-collapse").forEach(e=>this.registerCollapse(e));const l=e.get("createIcons"),c=e.get("lucideIcons");l&&c&&l({icons:c,root:this.genresEl}),this.updateActiveLinks()}catch(e){i===this.genresInitToken&&this.isConnected&&(this.genresEl.textContent="ジャンルを読み込めませんでした"),console.error("[sidebar] ジャンル一覧の初期化に失敗しました。",e)}}isInsideHorizontalScrollArea(e){let t=e instanceof Element?e:e?.parentElement;for(;t&&t!==document.documentElement;){const e=getComputedStyle(t),i=/^(auto|scroll|overlay)$/.test(e.overflowX),s=t.scrollWidth>t.clientWidth+1;if(i&&s&&t.scrollLeft>1)return!0;t=t.parentElement}return!1}onTouchStart(e){if("false"===this.getAttribute("data-sidebar-swipe")||!this.mediaQuery.matches||1!==e.touches.length)return;const t=e.touches[0];this.width=this.offsetWidth,this.isOpen=this.classList.contains("open");const i=!this.isOpen&&t.clientX<=.3*window.innerWidth&&!this.isInsideHorizontalScrollArea(e.target),s=this.isOpen;(i||s)&&(this.startX=t.clientX,this.startY=t.clientY,this.currentX=t.clientX,this.startTime=performance.now(),this.isDragging=!0,this.isHorizontal=!1,this.style.transition="none")}onTouchMove(e){if(!this.isDragging||1!==e.touches.length)return;const t=e.touches[0],i=t.clientX-this.startX,s=t.clientY-this.startY;if(!this.isHorizontal){const e=.02*this.width;if(Math.abs(i)<e&&Math.abs(s)<e)return;if(Math.abs(s)>Math.abs(i))return this.isDragging=!1,void(this.style.transition="");this.isHorizontal=!0}this.currentX=t.clientX;const n=this.isOpen?0:-this.width,r=Math.max(-this.width,Math.min(0,n+i));this.style.transform=`translateX(${r}px)`,this.isHorizontal&&e.cancelable&&e.preventDefault()}onTouchEnd(e){if(!this.isDragging)return;this.isDragging=!1;const t=this.currentX-this.startX,i=t/Math.max(1,performance.now()-this.startTime),s=.3*this.width;let n=this.isOpen;t>s||i>.5?n=!0:(t<-s||i<-.5)&&(n=!1),this.style.transition="",this.style.transform="",this.classList.toggle("open",n),this.isOpen=n}disconnectedCallback(){this.sidebarStateObserver?.disconnect(),this.favoriteInitToken++,this.historyInitToken++,this.genresInitToken=(this.genresInitToken||0)+1,this.favoriteUnsubscribe?.(),this.historyUnsubscribe?.(),this.favoriteUnsubscribe=null,this.historyUnsubscribe=null,this.renderFavorites=null,this.renderHistory=null,this.sidebarAside?.removeEventListener("click",this.handleRailClick),this.collapses?.forEach(e=>{e.removeEventListener("mouseenter",this.handleCollapseEnter),e.removeEventListener("mouseleave",this.handleCollapseLeave),e.removeEventListener("click",this.handleCollapsedIconClick,!0)}),this.hideFlyout(),this.removeEventListener("click",this.handleActiveLinkClick),window.removeEventListener("spa:router",this.handleRouterEvent),window.removeEventListener("spa:storage",this.handleStorageEvent),window.removeEventListener("touchstart",this.handleTouchStart),window.removeEventListener("touchmove",this.handleTouchMove),window.removeEventListener("touchend",this.handleTouchEnd),window.removeEventListener("touchcancel",this.handleTouchEnd)}}customElements.define("app-sidebar",Side);
+class Side extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = `
+<style>
+.sidebar {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--bg-2);
+  border-right: 1px solid var(--border-color);
+}
+.sidebar-search {
+  padding: 0 16px 16px;
+}
+.sidebar-flyout {
+  position: fixed;
+  z-index: 1100;
+  width: 260px;
+  max-width: calc(100vw - 84px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-2);
+  color: var(--text-primary);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
+
+.sidebar-flyout-title {
+  margin: 2px 8px 8px;
+  color: var(--text-primary);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.sidebar-flyout .sidebar-section-list {
+  max-height: none;
+}
+
+@media (min-width: 601px) {
+  app-sidebar.collapsed .sidebar-search,
+  app-sidebar.collapsed .sidebar footer {
+    display: none;
+  }
+
+  app-sidebar.collapsed .sidebar-sections {
+    overflow: visible;
+  }
+
+  app-sidebar.collapsed .sidebar {
+    padding: 24px 0;
+  }
+
+  app-sidebar.collapsed .sidebar-section {
+    padding: 4px 6px;
+  }
+}
+
+.sidebar-sections {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar-section {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 16px;
+}
+
+.sidebar-sections > hr {
+  height: 1px;
+  margin: 12px 16px 16px;
+  border: 0;
+  background: var(--border-color);
+}
+
+.sidebar-section-list {
+  display: grid;
+  gap: .2rem;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar-section-list a {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  overflow: hidden;
+  padding: .35rem .65rem;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: .9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color .18s ease, color .18s ease;
+}
+
+.sidebar-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+  line-height: 0;
+}
+
+.sidebar-item-icon svg {
+  display: block;
+  width: .9rem;
+  height: .9rem;
+  flex: none;
+}
+
+.sidebar-item-icon[hidden] {
+  display: none;
+}
+
+.sidebar-item-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-section-list a:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+
+.sidebar a[aria-current="page"] {
+  color: var(--text-primary);
+  font-weight: bold;
+  cursor: default;
+  pointer-events: none;
+}
+
+.sidebar-section-list a[aria-current="page"] {
+  background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
+}
+
+.sidebar-section-empty {
+  color: var(--text-tertiary);
+  font-size: .85rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.sidebar footer {
+  margin-top: auto;
+  padding-top: 20px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  justify-items: center;
+  width: 100%;
+}
+.sidebar footer a {
+  color: var(--text-tertiary);
+  text-decoration: none;
+  font-size: .85rem;
+}
+.sidebar footer a:hover {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+  .sidebar {
+    background: var(--bg-2);
+  }
+}
+</style>
+<aside class="sidebar">
+  <div class="sidebar-search"><ui-search></ui-search></div>
+  <div class="sidebar-sections">
+    <section class="sidebar-section" aria-label="お気に入り">
+      <ui-collapse label="お気に入り" duration="240ms" easing="ease">
+        <span slot="label" class="label-icon"><i data-lucide="heart" aria-hidden="true"></i></span><span slot="label" class="label-text">お気に入り</span>
+        <nav class="sidebar-section-list sidebar-favorite-list" aria-live="polite">
+          <span class="sidebar-section-empty sidebar-favorite-empty">お気に入りを読み込み中...</span>
+        </nav>
+      </ui-collapse>
+    </section>
+
+    <section class="sidebar-section" aria-label="履歴">
+      <ui-collapse label="履歴" duration="240ms" easing="ease">
+        <span slot="label" class="label-icon"><i data-lucide="history" aria-hidden="true"></i></span><span slot="label" class="label-text">履歴</span>
+        <nav class="sidebar-section-list sidebar-history-list" aria-live="polite">
+          <span class="sidebar-section-empty sidebar-history-empty">履歴を読み込み中...</span>
+        </nav>
+      </ui-collapse>
+    </section>
+
+    <hr>
+    <div id="genres"></div>
+  </div>
+
+  <footer>
+    <a href="/terms/">利用規約</a>
+    <a href="/privacy/">プライバシーポリシー</a>
+    <a href="/sitemap/">サイトマップ</a>
+  </footer>
+</aside>
+    `;
+
+    this.favoriteList = this.querySelector('.sidebar-favorite-list');
+    this.historyList = this.querySelector('.sidebar-history-list');
+
+    this.genresEl = this.querySelector('#genres');
+
+    this.sidebarAside = this.querySelector('.sidebar');
+    this.flyout = null;
+    this.flyoutTimer = null;
+    this.handleRailClick = (event) => {
+      if (!this.matches('.collapsed') || this.mediaQuery?.matches) return;
+      if (event.target.closest('ui-collapse')) return;
+      this.classList.remove('collapsed');
+    };
+    this.sidebarAside.addEventListener('click', this.handleRailClick);
+
+    this.collapses = [];
+    this.handleCollapseEnter = (event) => this.showFlyout(event.currentTarget);
+    this.handleCollapseLeave = () => this.scheduleFlyoutClose();
+    this.handleCollapsedIconClick = (event) => {
+      if (!this.mediaQuery?.matches && this.classList.contains('collapsed')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    this.querySelectorAll('ui-collapse').forEach((collapse) => this.registerCollapse(collapse));
+    this.favoriteInitToken = 0;
+    this.historyInitToken = 0;
+    this.favoriteUnsubscribe = null;
+    this.historyUnsubscribe = null;
+    this.favoriteInitializing = false;
+    this.historyInitializing = false;
+    this.handleActiveLinkClick = (event) => {
+      const link = event.target.closest('a[aria-current="page"]');
+      if (link && this.contains(link)) event.preventDefault();
+    };
+    this.handleRouterEvent = (event) => {
+      const type = event.detail?.type;
+      if (type === 'setup-ok') {
+        this.setupFavorites();
+        this.setupHistory();
+        this.setupGenres();
+      } else if (type === 'after') {
+        const path = event.detail?.to || location.pathname;
+        this.updateActiveLinks(path);
+        this.renderFavorites?.(path);
+        this.renderHistory?.(path);
+        this.recordHistory(path);
+      }
+    };
+    this.handleStorageEvent = (event) => {
+      if (event.detail?.key === 'LibDB') {
+        this.setupFavorites();
+        this.setupHistory();
+      } else if (event.detail?.key === 'toolsPromise') {
+        this.setupHistory();
+        this.setupGenres();
+      }
+    };
+    this.addEventListener('click', this.handleActiveLinkClick);
+    window.addEventListener('spa:router', this.handleRouterEvent);
+    window.addEventListener('spa:storage', this.handleStorageEvent);
+    this.updateActiveLinks(location.pathname);
+    this.setupFavorites();
+    this.setupHistory();
+    this.setupGenres();
+
+    this.mediaQuery = window.matchMedia('(max-width: 600px)');
+    this.sidebarStateObserver = new MutationObserver(() => {
+      const closed = this.mediaQuery.matches
+        ? !this.classList.contains('open')
+        : this.classList.contains('collapsed');
+      if (closed) this.closeAccordions();
+    });
+    this.sidebarStateObserver.observe(this, { attributes: true, attributeFilter: ['class'] });
+
+    this.width = 0;
+    this.startX = 0;
+    this.startY = 0;
+    this.currentX = 0;
+    this.startTime = 0;
+
+    this.isDragging = false;
+    this.isHorizontal = false;
+    this.isOpen = false;
+
+    this.handleTouchStart = this.onTouchStart.bind(this);
+    this.handleTouchMove = this.onTouchMove.bind(this);
+    this.handleTouchEnd = this.onTouchEnd.bind(this);
+
+    window.addEventListener('touchstart', this.handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', this.handleTouchMove, { passive: false });
+    window.addEventListener('touchend', this.handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', this.handleTouchEnd, { passive: true });
+  }
+
+  registerCollapse(collapse) {
+    if (this.collapses.includes(collapse)) return;
+    this.collapses.push(collapse);
+    collapse.addEventListener('mouseenter', this.handleCollapseEnter);
+    collapse.addEventListener('mouseleave', this.handleCollapseLeave);
+    collapse.addEventListener('click', this.handleCollapsedIconClick, true);
+  }
+
+  showFlyout(collapse) {
+    if (this.mediaQuery.matches || !this.classList.contains('collapsed')) return;
+
+    clearTimeout(this.flyoutTimer);
+    this.hideFlyout();
+
+    const section = collapse.closest('.sidebar-section');
+    const sourceList = section?.querySelector('.sidebar-section-list');
+    if (!section || !sourceList) return;
+
+    const rect = collapse.getBoundingClientRect();
+    const flyout = document.createElement('div');
+    flyout.className = 'sidebar-flyout';
+    flyout.setAttribute('role', 'region');
+    flyout.setAttribute('aria-label', section.getAttribute('aria-label') || 'サイドバー');
+    flyout.innerHTML = '<div class="sidebar-flyout-title"></div>';
+    flyout.querySelector('.sidebar-flyout-title').textContent =
+      section.getAttribute('aria-label') || 'メニュー';
+
+    const list = sourceList.cloneNode(true);
+    list.classList.remove('sidebar-favorite-list', 'sidebar-history-list');
+    flyout.append(list);
+
+    const storage = window.spaRouter?.commonStorage;
+    const createIcons = storage?.get('createIcons');
+    const icons = storage?.get('lucideIcons');
+    if (createIcons && icons) createIcons({ icons, root: flyout });
+
+    flyout.addEventListener('mouseenter', () => clearTimeout(this.flyoutTimer));
+    flyout.addEventListener('mouseleave', () => this.scheduleFlyoutClose());
+    flyout.addEventListener('click', () => {
+      this.scheduleFlyoutClose(80);
+    });
+
+    document.body.append(flyout);
+    const width = flyout.offsetWidth;
+    const height = flyout.offsetHeight;
+    const left = Math.min(rect.right + 8, window.innerWidth - width - 8);
+    const top = Math.max(12, Math.min(rect.top, window.innerHeight - height - 12));
+    Object.assign(flyout.style, {
+      left: `${Math.max(8, left)}px`,
+      top: `${top}px`
+    });
+
+    this.flyout = flyout;
+  }
+
+  scheduleFlyoutClose(delay = 140) {
+    clearTimeout(this.flyoutTimer);
+    this.flyoutTimer = setTimeout(() => this.hideFlyout(), delay);
+  }
+
+  hideFlyout() {
+    clearTimeout(this.flyoutTimer);
+    this.flyoutTimer = null;
+    this.flyout?.remove();
+    this.flyout = null;
+  }
+
+  closeAccordions() {
+    this.collapses?.forEach((collapse) => {
+      collapse.isOpen = false;
+    });
+  }
+
+  updateActiveLinks(path = location.pathname) {
+    const currentPath = new URL(path, location.origin).pathname.replace(/\/+$/, '') || '/';
+
+    this.querySelectorAll('a[href]').forEach((link) => {
+      const linkPath = new URL(link.href, location.origin).pathname.replace(/\/+$/, '') || '/';
+      if (linkPath === currentPath) {
+        link.setAttribute('aria-current', 'page');
+        link.setAttribute('aria-disabled', 'true');
+        link.tabIndex = -1;
+      } else {
+        link.removeAttribute('aria-current');
+        link.removeAttribute('aria-disabled');
+        link.removeAttribute('tabindex');
+      }
+    });
+  }
+
+  createSectionRenderer({ list, store, registry, emptyClass, emptyText, timestampKey }) {
+    const nodes = new Map();
+    const metadataById = new Map(Object.values(registry?.tools || registry || {}).map((tool) => [String(tool.id), tool]));
+    let emptyMessage = list.querySelector('.' + emptyClass);
+
+    return async (path = location.pathname) => {
+      const saved = await store.getAll();
+      if (!this.isConnected) return;
+
+      saved.sort((a, b) => (b[timestampKey] ?? 0) - (a[timestampKey] ?? 0));
+      const currentPath = new URL(path, location.origin).pathname.replace(/\/+$/, '') || '/';
+      const activeIds = new Set(saved.map((item) => String(item.id)));
+
+      for (const [id, link] of nodes) {
+        if (!activeIds.has(id)) {
+          link.remove();
+          nodes.delete(id);
+        }
+      }
+
+      if (!saved.length) {
+        if (!emptyMessage) {
+          emptyMessage = document.createElement('span');
+          emptyMessage.className = 'sidebar-section-empty ' + emptyClass;
+        }
+        emptyMessage.textContent = emptyText;
+        if (list.firstElementChild !== emptyMessage || list.childElementCount !== 1) {
+          list.replaceChildren(emptyMessage);
+        }
+        return;
+      }
+
+      emptyMessage?.remove();
+      emptyMessage = null;
+
+      saved.forEach((savedItem, index) => {
+        const metadata = metadataById.get(String(savedItem.id)) || {};
+        const item = { ...metadata, ...savedItem };
+        for (const key of ['key', 'title', 'description', 'url', 'icon']) {
+          if (!item[key] && metadata[key]) item[key] = metadata[key];
+        }
+        const id = String(item.id);
+        let link = nodes.get(id);
+        if (!link) {
+          link = document.createElement('a');
+          const icon = document.createElement('span');
+          icon.className = 'sidebar-item-icon';
+          icon.setAttribute('aria-hidden', 'true');
+          const title = document.createElement('span');
+          title.className = 'sidebar-item-title';
+          link.append(icon, title);
+          nodes.set(id, link);
+        }
+
+        const itemPath = new URL(item.url, location.origin).pathname.replace(/\/+$/, '') || '/';
+        const title = item.title || item.key || '名称未設定';
+        const description = item.description || title;
+        const icon = link.querySelector('.sidebar-item-icon');
+        const titleElement = link.querySelector('.sidebar-item-title');
+
+        if (link.getAttribute('href') !== item.url) link.href = item.url;
+        if (link.title !== description) link.title = description;
+        if (titleElement.textContent !== title) titleElement.textContent = title;
+
+        let iconName = '';
+        if (typeof item.icon === 'string') {
+          const value = item.icon.trim();
+          const match = value.match(/^<i[ ]+data-lucide=["']([^"']+)["'][ ]*><\/i>$/);
+          iconName = match ? match[1] : value;
+        }
+
+        if (iconName) {
+          const iconElement = document.createElement('i');
+          iconElement.setAttribute('data-lucide', iconName);
+          icon.replaceChildren(iconElement);
+          icon.hidden = false;
+        } else {
+          icon.replaceChildren();
+          icon.hidden = true;
+        }
+
+        if (itemPath === currentPath) {
+          link.setAttribute('aria-current', 'page');
+          link.setAttribute('aria-disabled', 'true');
+          link.tabIndex = -1;
+        } else {
+          link.removeAttribute('aria-current');
+          link.removeAttribute('aria-disabled');
+          link.removeAttribute('tabindex');
+        }
+
+        const current = list.children[index];
+        if (current !== link) list.insertBefore(link, current || null);
+      });
+
+      const storage = window.spaRouter?.commonStorage;
+      const createIcons = storage?.get('createIcons');
+      const icons = storage?.get('lucideIcons');
+      if (createIcons && icons) createIcons({ icons, root: list });
+    };
+  }
+
+  async setupFavorites() {
+    const storage = window.spaRouter?.commonStorage;
+    if (!storage || !this.favoriteList || this.favoriteUnsubscribe || this.favoriteInitializing) return;
+    if (!storage.get('LibDB')) return;
+
+    this.favoriteInitializing = true;
+    const token = ++this.favoriteInitToken;
+
+    try {
+      const getDatabase = storage.get('getDatabase');
+      if (!getDatabase) return;
+
+      const db = await getDatabase();
+      if (token !== this.favoriteInitToken || !this.isConnected) return;
+
+      const [favorites, registry] = await Promise.all([
+        Promise.resolve(db.store('favorite')),
+        storage.get('toolsPromise')
+      ]);
+      if (token !== this.favoriteInitToken || !this.isConnected) return;
+
+      const render = this.createSectionRenderer({
+        list: this.favoriteList,
+        store: favorites,
+        registry,
+        emptyClass: 'sidebar-favorite-empty',
+        emptyText: 'お気に入りはまだありません。\n気に入ったツールを追加すると、ここに表示されます。',
+        timestampKey: 'addedAt'
+      });
+
+      this.renderFavorites = render;
+      this.favoriteUnsubscribe = db.on('change', (event) => {
+        if (event.stores?.includes('favorite')) {
+          render().catch((error) => {
+            console.error('[sidebar] お気に入り一覧の更新に失敗しました。', error);
+          });
+        }
+      });
+      await render();
+    } catch (error) {
+      if (token === this.favoriteInitToken && this.isConnected) {
+        this.favoriteList.textContent = 'お気に入りを読み込めませんでした';
+      }
+      console.error('[sidebar] お気に入りの初期化に失敗しました。', error);
+    } finally {
+      this.favoriteInitializing = false;
+    }
+  }
+
+  async setupHistory() {
+    const storage = window.spaRouter?.commonStorage;
+    if (!storage || !this.historyList || this.historyUnsubscribe || this.historyInitializing) return;
+    if (!storage.get('LibDB') || !storage.get('toolsPromise')) return;
+
+    this.historyInitializing = true;
+    const token = ++this.historyInitToken;
+
+    try {
+      const getDatabase = storage.get('getDatabase');
+      if (!getDatabase) return;
+
+      const [db, registry] = await Promise.all([
+        getDatabase(),
+        storage.get('toolsPromise')
+      ]);
+      if (token !== this.historyInitToken || !this.isConnected) return;
+
+      const history = db.store('history');
+      const render = this.createSectionRenderer({
+        list: this.historyList,
+        store: history,
+        registry,
+        emptyClass: 'sidebar-history-empty',
+        emptyText: '履歴はまだありません。\nツールを開くと、ここに表示されます。',
+        timestampKey: 'visitedAt'
+      });
+
+      this.renderHistory = render;
+      this.historyUnsubscribe = db.on('change', (event) => {
+        if (event.stores?.includes('history')) {
+          render().catch((error) => {
+            console.error('[sidebar] 履歴一覧の更新に失敗しました。', error);
+          });
+        }
+      });
+
+      await this.recordHistory(location.pathname, registry, db);
+      await render();
+    } catch (error) {
+      if (token === this.historyInitToken && this.isConnected) {
+        this.historyList.textContent = '履歴を読み込めませんでした';
+      }
+      console.error('[sidebar] 履歴の初期化に失敗しました。', error);
+    } finally {
+      this.historyInitializing = false;
+    }
+  }
+
+  async recordHistory(path, suppliedRegistry, suppliedDb) {
+    if (!path) return;
+    const storage = window.spaRouter?.commonStorage;
+    if (!storage) return;
+
+    try {
+      const [registry, db] = await Promise.all([
+        suppliedRegistry ? Promise.resolve(suppliedRegistry) : storage.get('toolsPromise'),
+        suppliedDb ? Promise.resolve(suppliedDb) : storage.get('getDatabase')()
+      ]);
+      const pathname = new URL(path, location.origin).pathname.replace(/\/+$/, '') || '/';
+      const tool = Object.entries(registry?.tools || registry || {}).map(([key, item]) => ({ key, ...item }))
+        .find((item) => (new URL(item.url, location.origin).pathname.replace(/\/+$/, '') || '/') === pathname);
+      if (!tool) return;
+
+      const history = db.store('history');
+      await history.put({
+        id: tool.id,
+        key: tool.key || tool.id,
+        title: tool.title,
+        description: tool.description,
+        url: tool.url,
+        icon: tool.icon,
+        visitedAt: Date.now()
+      });
+
+      const saved = await history.getAll();
+      saved.sort((a, b) => (b.visitedAt ?? 0) - (a.visitedAt ?? 0));
+      await Promise.all(saved.slice(30).map((item) => history.delete(item.id)));
+      await this.renderHistory?.();
+    } catch (error) {
+      console.error('[sidebar] 履歴の保存に失敗しました。', error);
+    }
+  }
+
+  async setupGenres() {
+    const storage = window.spaRouter?.commonStorage;
+    const toolsPromise = storage?.get('toolsPromise');
+    if (!storage || !toolsPromise || !this.genresEl) return;
+
+    const token = (this.genresInitToken || 0) + 1;
+    this.genresInitToken = token;
+
+    try {
+      const registry = await toolsPromise;
+      if (token !== this.genresInitToken || !this.isConnected) return;
+
+      const tools = registry?.tools || {};
+      const genreConfigs = registry?.genres || {};
+      const genres = new Map();
+      Object.entries(tools).forEach(([key, tool]) => {
+        if (!Array.isArray(tool.genres)) return;
+
+        tool.genres.forEach((genre) => {
+          if (typeof genre !== 'string' || !genre.trim()) return;
+          if (!genres.has(genre)) genres.set(genre, []);
+          genres.get(genre).push({ key, ...tool });
+        });
+      });
+
+      const fragment = document.createDocumentFragment();
+
+      genres.forEach((tools, genre) => {
+        const genreConfig = genreConfigs[genre] || {};
+        const label = genreConfig.label || genre;
+        const genreIcon = genreConfig.icon || 'folder';
+        const section = document.createElement('section');
+        section.className = 'sidebar-section';
+        section.setAttribute('aria-label', label);
+
+        const collapse = document.createElement('ui-collapse');
+        collapse.setAttribute('label', label);
+        collapse.setAttribute('duration', '240ms');
+        collapse.setAttribute('easing', 'ease');
+
+        const labelIcon = document.createElement('span');
+        labelIcon.slot = 'label';
+        labelIcon.className = 'label-icon';
+        const iconElement = document.createElement('i');
+        iconElement.setAttribute('data-lucide', genreIcon);
+        iconElement.setAttribute('aria-hidden', 'true');
+        labelIcon.append(iconElement);
+
+        const labelText = document.createElement('span');
+        labelText.slot = 'label';
+        labelText.className = 'label-text';
+        labelText.textContent = label;
+
+        const list = document.createElement('nav');
+        list.className = 'sidebar-section-list';
+        list.setAttribute('aria-label', label);
+
+        tools.forEach((tool) => {
+          const link = document.createElement('a');
+          link.href = tool.url;
+
+          const icon = document.createElement('span');
+          icon.className = 'sidebar-item-icon';
+          icon.setAttribute('aria-hidden', 'true');
+
+          if (typeof tool.icon === 'string' && tool.icon.trim()) {
+            const iconElement = document.createElement('i');
+            const match = tool.icon.trim().match(/^<i[ ]+data-lucide=["']([^"']+)["'][ ]*><\/i>$/);
+            iconElement.setAttribute('data-lucide', match ? match[1] : tool.icon.trim());
+            icon.append(iconElement);
+          } else {
+            icon.hidden = true;
+          }
+
+          const title = document.createElement('span');
+          title.className = 'sidebar-item-title';
+          title.textContent = tool.title || tool.key || '名称未設定';
+
+          link.title = tool.description || title.textContent;
+          link.append(icon, title);
+          list.append(link);
+        });
+
+        collapse.append(labelIcon, labelText, list);
+        section.append(collapse);
+        fragment.append(section);
+      });
+
+      this.genresEl.querySelectorAll('ui-collapse').forEach((collapse) => {
+        collapse.removeEventListener('mouseenter', this.handleCollapseEnter);
+        collapse.removeEventListener('mouseleave', this.handleCollapseLeave);
+        collapse.removeEventListener('click', this.handleCollapsedIconClick, true);
+        this.collapses = this.collapses.filter((item) => item !== collapse);
+      });
+      this.genresEl.replaceChildren(fragment);
+      this.genresEl.querySelectorAll('ui-collapse').forEach((collapse) => this.registerCollapse(collapse));
+
+      const createIcons = storage.get('createIcons');
+      const icons = storage.get('lucideIcons');
+      if (createIcons && icons) createIcons({ icons, root: this.genresEl });
+
+      this.updateActiveLinks();
+    } catch (error) {
+      if (token === this.genresInitToken && this.isConnected) {
+        this.genresEl.textContent = 'ジャンルを読み込めませんでした';
+      }
+      console.error('[sidebar] ジャンル一覧の初期化に失敗しました。', error);
+    }
+  }
+
+  isInsideHorizontalScrollArea(target) {
+    let element = target instanceof Element ? target : target?.parentElement;
+
+    while (element && element !== document.documentElement) {
+      const style = getComputedStyle(element);
+      const allowsHorizontalScroll = /^(auto|scroll|overlay)$/.test(style.overflowX);
+      const canScrollHorizontally = element.scrollWidth > element.clientWidth + 1;
+
+      // Only block opening while this scroll area can still move further left.
+      if (allowsHorizontalScroll && canScrollHorizontally && element.scrollLeft > 1) {
+        return true;
+      }
+
+      element = element.parentElement;
+    }
+
+    return false;
+  }
+
+  onTouchStart(e) {
+    if (
+      this.getAttribute('data-sidebar-swipe') === 'false' ||
+      !this.mediaQuery.matches ||
+      e.touches.length !== 1
+    ) return;
+
+    const touch = e.touches[0];
+
+    this.width = this.offsetWidth;
+    this.isOpen = this.classList.contains('open');
+
+    const canOpen = !this.isOpen &&
+      touch.clientX <= window.innerWidth * 0.3 &&
+      !this.isInsideHorizontalScrollArea(e.target);
+
+    // Closing can start anywhere, including inside horizontally scrollable areas.
+    const canClose = this.isOpen;
+
+    if (!canOpen && !canClose) return;
+
+    this.startX = touch.clientX;
+    this.startY = touch.clientY;
+    this.currentX = touch.clientX;
+    this.startTime = performance.now();
+
+    this.isDragging = true;
+    this.isHorizontal = false;
+
+    this.style.transition = 'none';
+  }
+
+  onTouchMove(e) {
+    if (!this.isDragging || e.touches.length !== 1) return;
+
+    const touch = e.touches[0];
+
+    const diffX = touch.clientX - this.startX;
+    const diffY = touch.clientY - this.startY;
+
+    if (!this.isHorizontal) {
+      const threshold = this.width * 0.02;
+
+      if (
+        Math.abs(diffX) < threshold &&
+        Math.abs(diffY) < threshold
+      ) return;
+
+      if (Math.abs(diffY) > Math.abs(diffX)) {
+        this.isDragging = false;
+        this.style.transition = '';
+        return;
+      }
+
+      this.isHorizontal = true;
+    }
+
+    this.currentX = touch.clientX;
+
+    const base = this.isOpen ? 0 : -this.width;
+
+    const moveX = Math.max(
+      -this.width,
+      Math.min(0, base + diffX)
+    );
+
+    this.style.transform = `translateX(${moveX}px)`;
+
+    if (this.isHorizontal && e.cancelable) {
+      e.preventDefault();
+    }
+  }
+
+  onTouchEnd(e) {
+    if (!this.isDragging) return;
+
+    this.isDragging = false;
+
+    const diffX = this.currentX - this.startX;
+    const elapsed = Math.max(1, performance.now() - this.startTime);
+    const velocity = diffX / elapsed;
+
+    const threshold = this.width * 0.3;
+
+    let shouldOpen = this.isOpen;
+
+    if (diffX > threshold || velocity > 0.5) {
+      shouldOpen = true;
+    } else if (diffX < -threshold || velocity < -0.5) {
+      shouldOpen = false;
+    }
+
+    this.style.transition = '';
+    this.style.transform = '';
+
+    this.classList.toggle('open', shouldOpen);
+    this.isOpen = shouldOpen;
+  }
+
+  disconnectedCallback() {
+    this.sidebarStateObserver?.disconnect();
+    this.favoriteInitToken++;
+    this.historyInitToken++;
+    this.genresInitToken = (this.genresInitToken || 0) + 1;
+    this.favoriteUnsubscribe?.();
+    this.historyUnsubscribe?.();
+    this.favoriteUnsubscribe = null;
+    this.historyUnsubscribe = null;
+    this.renderFavorites = null;
+    this.renderHistory = null;
+    this.sidebarAside?.removeEventListener('click', this.handleRailClick);
+    this.collapses?.forEach((collapse) => {
+      collapse.removeEventListener('mouseenter', this.handleCollapseEnter);
+      collapse.removeEventListener('mouseleave', this.handleCollapseLeave);
+      collapse.removeEventListener('click', this.handleCollapsedIconClick, true);
+    });
+    this.hideFlyout();
+    this.removeEventListener('click', this.handleActiveLinkClick);
+    window.removeEventListener('spa:router', this.handleRouterEvent);
+    window.removeEventListener('spa:storage', this.handleStorageEvent);
+    window.removeEventListener('touchstart', this.handleTouchStart);
+    window.removeEventListener('touchmove', this.handleTouchMove);
+    window.removeEventListener('touchend', this.handleTouchEnd);
+    window.removeEventListener('touchcancel', this.handleTouchEnd);
+  }
+}
+
+customElements.define('app-sidebar', Side);

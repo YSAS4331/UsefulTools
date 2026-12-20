@@ -1,1 +1,95 @@
-import{initEditors,loadEditor2}from"/assets/scripts/editor2.js";const $=(t,e=document)=>e.querySelector(t);let cleanup=null;const sortObjectKeys=t=>Array.isArray(t)?t.map(sortObjectKeys):t&&"object"==typeof t?Object.fromEntries(Object.keys(t).sort((t,e)=>t.localeCompare(e,"en")).map(e=>[e,sortObjectKeys(t[e])])):t,init=async()=>{cleanup?.();const t=$("#tool.json-formatter");if(!t)return;try{await loadEditor2()}catch(e){const r=$("#json-status",t);return r&&(r.textContent="Editor2の読み込みに失敗しました: "+e.message,r.setAttribute("state","error")),void console.error("[json-formatter] Editor2の読み込みに失敗しました。",e)}if(!t.isConnected)return;const e=$("#json-input",t),r=$("#json-output",t),n=$("#json-status",t),s=$("#format-json",t),o=$("#minify-json",t),i=$("#sort-keys",t),a=new AbortController,{signal:c}=a,l=await initEditors([e,r]),u=t=>{const s=e.value.trim();if(!s)return r.value="",n.textContent="JSONを入力してください。",void n.removeAttribute("state");try{let o=JSON.parse(s);i.checked&&(o=sortObjectKeys(o)),r.value=JSON.stringify(o,null,t?0:!1===e.editorSettings?.indent?.insertSpaces?"\t":e.editorSettings?.indent?.tabSize??2),r.refresh(),n.textContent=t?"JSONを圧縮しました。":"JSONを整形しました。",n.setAttribute("state","success")}catch(t){r.value="",r.refresh(),n.textContent="JSONの構文エラー: "+t.message,n.setAttribute("state","error")}};s.addEventListener("click",()=>u(!1),{signal:c}),o.addEventListener("click",()=>u(!0),{signal:c}),e.addEventListener("keydown",t=>{(t.ctrlKey||t.metaKey)&&"Enter"===t.key&&(t.preventDefault(),u(!1))},{signal:c}),cleanup=()=>{a.abort(),l()}},unmount=()=>{cleanup?.(),cleanup=null};export{init,unmount};
+import { initEditors, loadEditor2 } from "/assets/scripts/editor2.js";
+
+const $ = (selector, root = document) => root.querySelector(selector);
+let cleanup = null;
+
+const sortObjectKeys = value => {
+  if (Array.isArray(value)) return value.map(sortObjectKeys);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value).sort((a, b) => a.localeCompare(b, "en"))
+        .map(key => [key, sortObjectKeys(value[key])])
+    );
+  }
+  return value;
+};
+
+const init = async () => {
+  cleanup?.();
+  const root = $("#tool.json-formatter");
+  if (!root) return;
+
+  try {
+    await loadEditor2();
+  } catch (error) {
+    const status = $("#json-status", root);
+    if (status) {
+      status.textContent = "Editor2の読み込みに失敗しました: " + error.message;
+      status.setAttribute("state", "error");
+    }
+    console.error("[json-formatter] Editor2の読み込みに失敗しました。", error);
+    return;
+  }
+  if (!root.isConnected) return;
+
+  const input = $("#json-input", root);
+  const output = $("#json-output", root);
+  const status = $("#json-status", root);
+  const formatButton = $("#format-json", root);
+  const minifyButton = $("#minify-json", root);
+  const sortSwitch = $("#sort-keys", root);
+
+  const controller = new AbortController();
+  const {signal} = controller;
+
+  const editorCleanup = await initEditors([input, output]);
+  const getIndent = () => input.editorSettings?.indent?.insertSpaces === false
+    ? "\t"
+    : input.editorSettings?.indent?.tabSize ?? 2;
+
+  const transform = compact => {
+    const source = input.value.trim();
+    if (!source) {
+      output.value = "";
+      status.textContent = "JSONを入力してください。";
+      status.removeAttribute("state");
+      return;
+    }
+
+    try {
+      let value = JSON.parse(source);
+      if (sortSwitch.checked) value = sortObjectKeys(value);
+      output.value = JSON.stringify(value, null, compact ? 0 : getIndent());
+      output.refresh();
+      status.textContent = compact ? "JSONを圧縮しました。" : "JSONを整形しました。";
+      status.setAttribute("state", "success");
+    } catch (error) {
+      output.value = "";
+      output.refresh();
+      status.textContent = "JSONの構文エラー: " + error.message;
+      status.setAttribute("state", "error");
+    }
+  };
+
+  formatButton.addEventListener("click", () => transform(false), {signal});
+  minifyButton.addEventListener("click", () => transform(true), {signal});
+
+  input.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      transform(false);
+    }
+  }, {signal});
+
+  cleanup = () => {
+    controller.abort();
+    editorCleanup();
+  };
+};
+
+const unmount = () => {
+  cleanup?.();
+  cleanup = null;
+};
+
+export {init, unmount};

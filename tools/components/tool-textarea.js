@@ -1,1 +1,35 @@
-class ToolTextarea extends HTMLElement{connectedCallback(){if(this.shadowRoot)return;this.attachShadow({mode:"open"}).innerHTML="\n      <style>\n        :host { display: block; min-width: 0; }\n        ::slotted(textarea) {\n          box-sizing: border-box;\n          display: block;\n          width: 100%;\n          min-width: 0;\n          min-height: 6rem;\n          padding: .65rem .75rem;\n          border: 1px solid var(--border-color);\n          border-radius: var(--radius-md, 8px);\n          background: var(--surface);\n          color: var(--text-primary);\n          font: inherit;\n          line-height: 1.5;\n          resize: vertical;\n        }\n        ::slotted(textarea:focus-visible) {\n          outline: 2px solid var(--accent-strong);\n          outline-offset: 1px;\n          border-color: var(--accent);\n        }\n        ::slotted(textarea:disabled) { opacity: .5; cursor: not-allowed; }\n      </style>\n      <slot></slot>\n    "}}customElements.get("tool-textarea")||customElements.define("tool-textarea",ToolTextarea);
+class ToolTextarea extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>
+        :host { display: block; min-width: 0; }
+        ::slotted(textarea) {
+          box-sizing: border-box;
+          display: block;
+          width: 100%;
+          min-width: 0;
+          min-height: 6rem;
+          padding: .65rem .75rem;
+          border: 1px solid var(--border-color);
+          border-radius: var(--radius-md, 8px);
+          background: var(--surface);
+          color: var(--text-primary);
+          font: inherit;
+          line-height: 1.5;
+          resize: vertical;
+        }
+        ::slotted(textarea:focus-visible) {
+          outline: 2px solid var(--accent-strong);
+          outline-offset: 1px;
+          border-color: var(--accent);
+        }
+        ::slotted(textarea:disabled) { opacity: .5; cursor: not-allowed; }
+      </style>
+      <slot></slot>
+    `;
+  }
+}
+
+if (!customElements.get("tool-textarea")) customElements.define("tool-textarea", ToolTextarea);

@@ -1,1 +1,28 @@
-class ToolToolbar extends HTMLElement{connectedCallback(){if(this.shadowRoot)return;this.attachShadow({mode:"open"}).innerHTML="\n      <style>\n        :host {\n          display: flex;\n          align-items: center;\n          flex-wrap: wrap;\n          gap: var(--tool-toolbar-gap, .5rem);\n          min-width: 0;\n        }\n        :host([scrollable]) {\n          flex-wrap: nowrap;\n          overflow-x: auto;\n          overscroll-behavior-inline: contain;\n          scrollbar-width: none;\n        }\n        :host([scrollable])::-webkit-scrollbar { display: none; }\n        ::slotted(*) { flex: 0 0 auto; }\n      </style>\n      <slot></slot>\n    "}}customElements.get("tool-toolbar")||customElements.define("tool-toolbar",ToolToolbar);
+class ToolToolbar extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>
+        :host {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: var(--tool-toolbar-gap, .5rem);
+          min-width: 0;
+        }
+        :host([scrollable]) {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          overscroll-behavior-inline: contain;
+          scrollbar-width: none;
+        }
+        :host([scrollable])::-webkit-scrollbar { display: none; }
+        ::slotted(*) { flex: 0 0 auto; }
+      </style>
+      <slot></slot>
+    `;
+  }
+}
+
+if (!customElements.get("tool-toolbar")) customElements.define("tool-toolbar", ToolToolbar);

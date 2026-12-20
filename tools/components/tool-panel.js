@@ -1,1 +1,30 @@
-class ToolPanel extends HTMLElement{connectedCallback(){if(this.shadowRoot)return;this.attachShadow({mode:"open"}).innerHTML="\n      <style>\n        :host {\n          display: flex;\n          flex-direction: column;\n          min-width: 0;\n          gap: var(--tool-panel-gap, 1rem);\n          padding: var(--tool-panel-padding, 1rem);\n          border: 1px solid var(--border-color);\n          border-radius: var(--radius-lg, 12px);\n          background: var(--surface);\n          color: var(--text-primary);\n        }\n        :host([flat]) {\n          padding: 0;\n          border: 0;\n          border-radius: 0;\n          background: transparent;\n        }\n      </style>\n      <slot></slot>\n    "}}customElements.get("tool-panel")||customElements.define("tool-panel",ToolPanel);
+class ToolPanel extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>
+        :host {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          gap: var(--tool-panel-gap, 1rem);
+          padding: var(--tool-panel-padding, 1rem);
+          border: 1px solid var(--border-color);
+          border-radius: var(--radius-lg, 12px);
+          background: var(--surface);
+          color: var(--text-primary);
+        }
+        :host([flat]) {
+          padding: 0;
+          border: 0;
+          border-radius: 0;
+          background: transparent;
+        }
+      </style>
+      <slot></slot>
+    `;
+  }
+}
+
+if (!customElements.get("tool-panel")) customElements.define("tool-panel", ToolPanel);

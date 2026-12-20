@@ -1,1 +1,267 @@
-const $=(e,t=document)=>t.querySelector(e);let cleanup=null;const DIGITS="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",FRACTION_DIGITS=16;function getBasePrefix(e){switch(e){case 2:return"0B";case 8:return"0O";case 10:return"0D";case 16:return"0X";default:return""}}const parseValue=(e,t)=>{let r=e.trim().replace(/\s+/g,"").replaceAll("_","").toUpperCase();if(!r)throw new Error("数値を入力してください。");let a=1n;"+"!==r[0]&&"-"!==r[0]||("-"===r[0]&&(a=-1n),r=r.slice(1));const s=getBasePrefix(t);s&&r.startsWith(s)&&(r=r.slice(s.length));const n=r.split(".");if(!r||n.length>2||n.some(e=>!e))throw new Error("数値または小数点の位置を確認してください。");const l=e=>{let r=0n;for(const a of e){const e=DIGITS.indexOf(a);if(e<0||e>=t)throw new Error("「"+a+"」は"+t+"進数では使用できません。");r=r*BigInt(t)+BigInt(e)}return r};return{sign:a,integer:l(n[0]),numerator:2===n.length?l(n[1]):0n,denominator:2===n.length?BigInt(t)**BigInt(n[1].length):1n}},integerToBase=(e,t)=>{if(0n===e)return"0";let r="";const a=BigInt(t);for(;e>0n;)r=DIGITS[Number(e%a)]+r,e/=a;return r},convertValue=(e,t)=>{const{sign:r,integer:a,numerator:s,denominator:n}=e,l=integerToBase(a,t);if(0n===s)return(r<0n&&0n!==a?"-":"")+l;let o=s,i="";const c=BigInt(t);for(let e=0;e<16&&0n!==o;e++)o*=c,i+=DIGITS[Number(o/n)],o%=n;return(r<0n?"-":"")+l+(i?"."+i:"")+(0n!==o?"…":"")},formatValue=(e,t,r)=>{if(!e||!r)return e;const a=/^[+-]/.test(e)?e[0]:"";let s=a?e.slice(1):e;const n=getBasePrefix(t),l=n&&s.toUpperCase().startsWith(n),o=l?s.slice(0,n.length):"";l&&(s=s.slice(n.length));const[i,c]=s.split(".");return a+o+i.replace(/\B(?=(\w{4})+(?!\w))/g," ")+(void 0===c?"":"."+c.replace(/(.{4})/g,"$1 ").trim())},init=()=>{cleanup?.();const e=$("#tool.base-converter");if(!e)return;const t=$("#results-list",e),r=$("#conversion-message",e),a=$("#add-base-select",e),s=$("#add-base-button",e),n=$("#group-digits",e),l=new AbortController,{signal:o}=l,i=[2,3,8,10,16,36],c=e=>'<i data-lucide="'+e+'"></i>',u=()=>window.spaRouter?.commonStorage?.get("createIcons")?.({icons:window.spaRouter?.commonStorage?.get("lucideIcons")}),d=()=>{t.innerHTML=i.map(e=>'<div class="result-row" data-base="'+e+'"><label class="result-base" for="base-value-'+e+'">'+e+'進数</label><tool-input><input class="result-value" id="base-value-'+e+'" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="数値を入力" aria-label="'+e+'進数の数値"></tool-input><button class="copy-button" type="button" data-action="copy" aria-label="'+e+'進数をコピー" title="コピー" disabled>'+c("copy")+'</button><button class="remove-button" type="button" data-action="remove" aria-label="'+e+'進数を削除" title="削除">'+c("x")+"</button></div>").join(""),[...a.options].forEach(e=>{e.disabled=i.includes(Number(e.value))}),s.disabled=a.selectedOptions[0]?.disabled??!0,u()},p=e=>{const a=e.closest(".result-row");if(!a)return;const s=Number(a.dataset.base);try{const l=parseValue(e.value,s);t.querySelectorAll(".result-row").forEach(e=>{if(e===a)return;const t=$(".result-value",e);t.value=formatValue(convertValue(l,Number(e.dataset.base)),Number(e.dataset.base),n.checked),t.classList.remove("is-error"),$('[data-action="copy"]',e).disabled=!1}),e.classList.remove("is-error"),$('[data-action="copy"]',a).disabled=!e.value.trim(),r.textContent="",r.removeAttribute("state")}catch(s){t.querySelectorAll(".result-row").forEach(e=>{e!==a&&($(".result-value",e).value="",$('[data-action="copy"]',e).disabled=!0)}),e.classList.add("is-error"),$('[data-action="copy"]',a).disabled=!e.value.trim(),r.textContent=s.message,r.setAttribute("state","error")}};t.addEventListener("beforeinput",e=>{const t=e.target;if(!t.matches(".result-value")||e.isComposing||!e.inputType.startsWith("insert"))return;const r=e.data??e.dataTransfer?.getData("text/plain");if(null==r)return;const a=t.selectionStart??t.value.length,s=t.selectionEnd??a;((e,t)=>{let r=e.replace(/\s+/g,"").replaceAll("_","").toUpperCase();"+"!==r[0]&&"-"!==r[0]||(r=r.slice(1));const a=getBasePrefix(t);if(a&&a.startsWith(r)&&r.length<=a.length)return!0;a&&r.startsWith(a)&&(r=r.slice(a.length));let s=!1;for(let e=0;e<r.length;e++){const a=r[e];if("."===a){if(s)return!1;s=!0;continue}const n=DIGITS.indexOf(a);if(n<0||n>=t)return!1}return!0})(t.value.slice(0,a)+r+t.value.slice(s),Number(t.closest(".result-row").dataset.base))||e.preventDefault()},{signal:o}),t.addEventListener("focusout",e=>{const t=e.target;if(!t.matches(".result-value")||!t.value)return;const r=Number(t.closest(".result-row").dataset.base);t.value=formatValue(t.value.replace(/\s+/g,""),r,n.checked),p(t)},{signal:o}),n.addEventListener("change",()=>{const e=[...t.querySelectorAll(".result-row")].find(e=>$(".result-value",e).value.trim());e&&p($(".result-value",e))},{signal:o}),t.addEventListener("input",e=>{const t=e.target;t.matches(".result-value")&&p(t)},{signal:o}),s.addEventListener("click",()=>{const e=Number(a.value);if(!Number.isInteger(e)||e<2||e>36||i.includes(e))return;i.push(e),i.sort((e,t)=>e-t);const r=t.querySelector(".result-value:not(:placeholder-shown)"),s=r?.value||"",n=r?Number(r.closest(".result-row").dataset.base):null;if(d(),s&&n){const e=$('.result-row[data-base="'+n+'"] .result-value',t);e.value=s,p(e)}},{signal:o}),t.addEventListener("click",async e=>{const a=e.target.closest("button[data-action]");if(!a)return;const s=a.closest(".result-row"),n=Number(s.dataset.base);if("remove"===a.dataset.action){if(i.length<=1)return;i.splice(i.indexOf(n),1),d();const e=[...t.querySelectorAll(".result-row")].find(e=>$(".result-value",e).value);return void(e&&p($(".result-value",e)))}const l=$(".result-value",s).value;if(l)try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(l);else{const e=document.createElement("textarea");e.value=l,e.style.position="fixed",e.style.opacity="0",document.body.append(e),e.select();const t=document.execCommand("copy");if(e.remove(),!t)throw new Error("copy failed")}a.innerHTML=c("check"),a.classList.add("is-copied"),u(),window.setTimeout(()=>{a.isConnected&&(a.innerHTML=c("copy"),a.classList.remove("is-copied"),u())},1200)}catch{r.textContent="コピーできませんでした。入力欄からコピーしてください。",r.setAttribute("state","error")}},{signal:o}),d();const v=$('.result-row[data-base="10"] .result-value',t);v.value="255",p(v),cleanup=()=>l.abort()};export{init};
+const $ = (selector, root = document) => root.querySelector(selector);
+let cleanup = null;
+const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const FRACTION_DIGITS = 16;
+function getBasePrefix(base) {
+  switch (base) {
+    case 2: return "0B";
+    case 8: return "0O";
+    case 10: return "0D";
+    case 16: return "0X";
+    default: return "";
+  }
+}
+
+const parseValue = (input, base) => {
+  let value = input.trim().replace(/\s+/g, "").replaceAll("_", "").toUpperCase();
+  if (!value) throw new Error("数値を入力してください。");
+  let sign = 1n;
+  if (value[0] === "+" || value[0] === "-") {
+    if (value[0] === "-") sign = -1n;
+    value = value.slice(1);
+  }
+  const prefix = getBasePrefix(base);
+  if (prefix && value.startsWith(prefix)) value = value.slice(prefix.length);
+  const parts = value.split(".");
+  if (!value || parts.length > 2 || parts.some(part => !part)) {
+    throw new Error("数値または小数点の位置を確認してください。");
+  }
+  const parseDigits = part => {
+    let result = 0n;
+    for (const char of part) {
+      const digit = DIGITS.indexOf(char);
+      if (digit < 0 || digit >= base) {
+        throw new Error("「" + char + "」は" + base + "進数では使用できません。");
+      }
+      result = result * BigInt(base) + BigInt(digit);
+    }
+    return result;
+  };
+  const integer = parseDigits(parts[0]);
+  const numerator = parts.length === 2 ? parseDigits(parts[1]) : 0n;
+  const denominator = parts.length === 2 ? BigInt(base) ** BigInt(parts[1].length) : 1n;
+  return {sign, integer, numerator, denominator};
+};
+
+const integerToBase = (value, base) => {
+  if (value === 0n) return "0";
+  let result = "";
+  const radix = BigInt(base);
+  while (value > 0n) {
+    result = DIGITS[Number(value % radix)] + result;
+    value /= radix;
+  }
+  return result;
+};
+
+const convertValue = (parsed, targetBase) => {
+  const {sign, integer, numerator, denominator} = parsed;
+  const whole = integerToBase(integer, targetBase);
+  if (numerator === 0n) return (sign < 0n && integer !== 0n ? "-" : "") + whole;
+  let remainder = numerator, fraction = "";
+  const radix = BigInt(targetBase);
+  for (let i = 0; i < FRACTION_DIGITS && remainder !== 0n; i++) {
+    remainder *= radix;
+    fraction += DIGITS[Number(remainder / denominator)];
+    remainder %= denominator;
+  }
+  return (sign < 0n ? "-" : "") + whole + (fraction ? "." + fraction : "") + (remainder !== 0n ? "…" : "");
+};
+
+const formatValue = (value, base, enabled) => {
+  if (!value || !enabled) return value;
+  const sign = /^[+-]/.test(value) ? value[0] : "";
+  let body = sign ? value.slice(1) : value;
+  const prefix = getBasePrefix(base);
+  const hasPrefix = prefix && body.toUpperCase().startsWith(prefix);
+  const head = hasPrefix ? body.slice(0, prefix.length) : "";
+  if (hasPrefix) body = body.slice(prefix.length);
+  const [integer, fraction] = body.split(".");
+  const groupedInteger = integer.replace(/\B(?=(\w{4})+(?!\w))/g, " ");
+  const groupedFraction = fraction === undefined ? "" : "." + fraction.replace(/(.{4})/g, "$1 ").trim();
+  return sign + head + groupedInteger + groupedFraction;
+};
+
+const init = () => {
+  cleanup?.();
+  const root = $("#tool.base-converter");
+  if (!root) return;
+  const results = $("#results-list", root);
+  const message = $("#conversion-message", root);
+  const addSelect = $("#add-base-select", root);
+  const addButton = $("#add-base-button", root);
+  const groupDigits = $("#group-digits", root);
+  const controller = new AbortController();
+  const {signal} = controller;
+  const bases = [2, 3, 8, 10, 16, 36];
+  const makeIcon = name => '<i data-lucide="' + name + '"></i>';
+  const refreshIcons = () => window.spaRouter?.commonStorage?.get("createIcons")?.({
+    icons: window.spaRouter?.commonStorage?.get("lucideIcons")
+  });
+
+  const renderRows = () => {
+    results.innerHTML = bases.map(base =>
+      '<div class="result-row" data-base="' + base + '">' +
+        '<label class="result-base" for="base-value-' + base + '">' + base + '進数</label>' +
+        '<tool-input><input class="result-value" id="base-value-' + base + '" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="数値を入力" aria-label="' + base + '進数の数値"></tool-input>' +
+        '<button class="copy-button" type="button" data-action="copy" aria-label="' + base + '進数をコピー" title="コピー" disabled>' + makeIcon("copy") + '</button>' +
+        '<button class="remove-button" type="button" data-action="remove" aria-label="' + base + '進数を削除" title="削除">' + makeIcon("x") + '</button>' +
+      '</div>'
+    ).join("");
+    [...addSelect.options].forEach(option => {
+      option.disabled = bases.includes(Number(option.value));
+    });
+    addButton.disabled = addSelect.selectedOptions[0]?.disabled ?? true;
+    refreshIcons();
+  };
+
+  const updateFrom = (input) => {
+    const row = input.closest(".result-row");
+    if (!row) return;
+    const sourceBase = Number(row.dataset.base);
+    try {
+      const parsed = parseValue(input.value, sourceBase);
+      results.querySelectorAll(".result-row").forEach(targetRow => {
+        if (targetRow === row) return;
+        const targetInput = $(".result-value", targetRow);
+        targetInput.value = formatValue(convertValue(parsed, Number(targetRow.dataset.base)), Number(targetRow.dataset.base), groupDigits.checked);
+        targetInput.classList.remove("is-error");
+        $('[data-action="copy"]', targetRow).disabled = false;
+      });
+      input.classList.remove("is-error");
+      $('[data-action="copy"]', row).disabled = !input.value.trim();
+      message.textContent = "";
+      message.removeAttribute("state");
+    } catch (error) {
+      results.querySelectorAll(".result-row").forEach(targetRow => {
+        if (targetRow === row) return;
+        $(".result-value", targetRow).value = "";
+        $('[data-action="copy"]', targetRow).disabled = true;
+      });
+      input.classList.add("is-error");
+      $('[data-action="copy"]', row).disabled = !input.value.trim();
+      message.textContent = error.message;
+      message.setAttribute("state", "error");
+    }
+  };
+
+  const isAllowedValue = (value, base) => {
+    let normalized = value.replace(/\s+/g, "").replaceAll("_", "").toUpperCase();
+    if (normalized[0] === "+" || normalized[0] === "-") normalized = normalized.slice(1);
+    const prefix = getBasePrefix(base);
+    if (prefix && prefix.startsWith(normalized) && normalized.length <= prefix.length) return true;
+    if (prefix && normalized.startsWith(prefix)) normalized = normalized.slice(prefix.length);
+    let decimalPoint = false;
+    for (let index = 0; index < normalized.length; index++) {
+      const char = normalized[index];
+      if (char === ".") {
+        if (decimalPoint) return false;
+        decimalPoint = true;
+        continue;
+      }
+      const digit = DIGITS.indexOf(char);
+      if (digit < 0 || digit >= base) return false;
+    }
+    return true;
+  };
+
+  results.addEventListener("beforeinput", event => {
+    const input = event.target;
+    if (!input.matches(".result-value") || event.isComposing || !event.inputType.startsWith("insert")) return;
+    const inserted = event.data ?? event.dataTransfer?.getData("text/plain");
+    if (inserted == null) return;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const nextValue = input.value.slice(0, start) + inserted + input.value.slice(end);
+    if (!isAllowedValue(nextValue, Number(input.closest(".result-row").dataset.base))) {
+      event.preventDefault();
+    }
+  }, {signal});
+
+  results.addEventListener("focusout", event => {
+    const input = event.target;
+    if (!input.matches(".result-value") || !input.value) return;
+    const base = Number(input.closest(".result-row").dataset.base);
+    input.value = formatValue(input.value.replace(/\s+/g, ""), base, groupDigits.checked);
+    updateFrom(input);
+  }, {signal});
+
+  groupDigits.addEventListener("change", () => {
+    const source = [...results.querySelectorAll(".result-row")].find(row => $(".result-value", row).value.trim());
+    if (source) updateFrom($(".result-value", source));
+  }, {signal});
+
+  results.addEventListener("input", event => {
+    const input = event.target;
+    if (!input.matches(".result-value")) return;
+    updateFrom(input);
+  }, {signal});
+
+  addButton.addEventListener("click", () => {
+    const base = Number(addSelect.value);
+    if (!Number.isInteger(base) || base < 2 || base > 36 || bases.includes(base)) return;
+    bases.push(base);
+    bases.sort((a, b) => a - b);
+    const previous = results.querySelector(".result-value:not(:placeholder-shown)");
+    const previousValue = previous?.value || "";
+    const previousBase = previous ? Number(previous.closest(".result-row").dataset.base) : null;
+    renderRows();
+    if (previousValue && previousBase) {
+      const newInput = $('.result-row[data-base="' + previousBase + '"] .result-value', results);
+      newInput.value = previousValue;
+      updateFrom(newInput);
+    }
+  }, {signal});
+
+  results.addEventListener("click", async event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const row = button.closest(".result-row");
+    const base = Number(row.dataset.base);
+    if (button.dataset.action === "remove") {
+      if (bases.length <= 1) return;
+      bases.splice(bases.indexOf(base), 1);
+      renderRows();
+      const firstFilled = [...results.querySelectorAll(".result-row")].find(item => $(".result-value", item).value);
+      if (firstFilled) updateFrom($(".result-value", firstFilled));
+      return;
+    }
+    const value = $(".result-value", row).value;
+    if (!value) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const copyInput = document.createElement("textarea");
+        copyInput.value = value;
+        copyInput.style.position = "fixed";
+        copyInput.style.opacity = "0";
+        document.body.append(copyInput);
+        copyInput.select();
+        const copied = document.execCommand("copy");
+        copyInput.remove();
+        if (!copied) throw new Error("copy failed");
+      }
+      button.innerHTML = makeIcon("check");
+      button.classList.add("is-copied");
+      refreshIcons();
+      window.setTimeout(() => {
+        if (!button.isConnected) return;
+        button.innerHTML = makeIcon("copy");
+        button.classList.remove("is-copied");
+        refreshIcons();
+      }, 1200);
+    } catch {
+      message.textContent = "コピーできませんでした。入力欄からコピーしてください。";
+      message.setAttribute("state", "error");
+    }
+  }, {signal});
+
+  renderRows();
+  const decimalInput = $('.result-row[data-base="10"] .result-value', results);
+  decimalInput.value = "255";
+  updateFrom(decimalInput);
+  cleanup = () => controller.abort();
+};
+
+export {init};

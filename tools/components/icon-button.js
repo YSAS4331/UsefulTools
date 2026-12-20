@@ -1,1 +1,68 @@
-class IconButton extends HTMLElement{static get observedAttributes(){return["disabled","type","label","aria-label","aria-pressed","title"]}constructor(){super(),this.attachShadow({mode:"open"})}connectedCallback(){this.shadowRoot.hasChildNodes()||(this.shadowRoot.innerHTML='\n        <style>\n          :host { display: inline-flex; flex: none; width: var(--icon-button-size, 2.25rem); height: var(--icon-button-size, 2.25rem); color: inherit; }\n          button {\n            display: grid;\n            place-items: center;\n            width: var(--icon-button-size, 2.25rem);\n            height: var(--icon-button-size, 2.25rem);\n            padding: 0;\n            border: 1px solid transparent;\n            border-radius: var(--radius-md, 8px);\n            background: transparent;\n            color: var(--text-secondary);\n            font: inherit;\n            cursor: pointer;\n            transition: background-color 120ms ease, color 120ms ease;\n          }\n          button:hover:not(:disabled) {\n            background: var(--surface-muted);\n            color: var(--text-primary);\n          }\n          button:focus-visible {\n            outline: 2px solid var(--accent-strong);\n            outline-offset: 2px;\n          }\n          button:disabled { opacity: .4; cursor: not-allowed; }\n          ::slotted(svg), ::slotted(i) { width: var(--icon-button-icon-size, 1rem); height: var(--icon-button-icon-size, 1rem); fill: var(--icon-button-icon-fill, none); }\n          @media (prefers-reduced-motion: reduce) { button { transition: none; } }\n        </style>\n        <button part="button"><slot></slot></button>\n      ',this._button=this.shadowRoot.querySelector("button")),this.sync()}attributeChangedCallback(){this.sync()}get disabled(){return this.hasAttribute("disabled")}set disabled(t){this.toggleAttribute("disabled",Boolean(t))}sync(){if(!this._button)return;this._button.disabled=this.hasAttribute("disabled"),this._button.type=["submit","reset"].includes(this.getAttribute("type"))?this.getAttribute("type"):"button";const t=this.getAttribute("aria-label")||this.getAttribute("label");t?this._button.setAttribute("aria-label",t):this._button.removeAttribute("aria-label");for(const t of["aria-pressed","title"])this.hasAttribute(t)?this._button.setAttribute(t,this.getAttribute(t)):this._button.removeAttribute(t)}}customElements.get("icon-button")||customElements.define("icon-button",IconButton);
+class IconButton extends HTMLElement {
+  static get observedAttributes() {
+    return ["disabled", "type", "label", "aria-label", "aria-pressed", "title"];
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  connectedCallback() {
+    if (!this.shadowRoot.hasChildNodes()) {
+      this.shadowRoot.innerHTML = `
+        <style>
+          :host { display: inline-flex; flex: none; width: var(--icon-button-size, 2.25rem); height: var(--icon-button-size, 2.25rem); color: inherit; }
+          button {
+            display: grid;
+            place-items: center;
+            width: var(--icon-button-size, 2.25rem);
+            height: var(--icon-button-size, 2.25rem);
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: var(--radius-md, 8px);
+            background: transparent;
+            color: var(--text-secondary);
+            font: inherit;
+            cursor: pointer;
+            transition: background-color 120ms ease, color 120ms ease;
+          }
+          button:hover:not(:disabled) {
+            background: var(--surface-muted);
+            color: var(--text-primary);
+          }
+          button:focus-visible {
+            outline: 2px solid var(--accent-strong);
+            outline-offset: 2px;
+          }
+          button:disabled { opacity: .4; cursor: not-allowed; }
+          ::slotted(svg), ::slotted(i) { width: var(--icon-button-icon-size, 1rem); height: var(--icon-button-icon-size, 1rem); fill: var(--icon-button-icon-fill, none); }
+          @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+        </style>
+        <button part="button"><slot></slot></button>
+      `;
+      this._button = this.shadowRoot.querySelector("button");
+    }
+    this.sync();
+  }
+
+  attributeChangedCallback() { this.sync(); }
+
+  get disabled() { return this.hasAttribute("disabled"); }
+  set disabled(value) { this.toggleAttribute("disabled", Boolean(value)); }
+
+  sync() {
+    if (!this._button) return;
+    this._button.disabled = this.hasAttribute("disabled");
+    this._button.type = ["submit", "reset"].includes(this.getAttribute("type")) ? this.getAttribute("type") : "button";
+    const label = this.getAttribute("aria-label") || this.getAttribute("label");
+    if (label) this._button.setAttribute("aria-label", label);
+    else this._button.removeAttribute("aria-label");
+    for (const attribute of ["aria-pressed", "title"]) {
+      if (this.hasAttribute(attribute)) this._button.setAttribute(attribute, this.getAttribute(attribute));
+      else this._button.removeAttribute(attribute);
+    }
+  }
+}
+
+if (!customElements.get("icon-button")) customElements.define("icon-button", IconButton);
