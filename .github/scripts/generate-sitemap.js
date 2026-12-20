@@ -17,10 +17,22 @@ function escapeXml(value) {
     .replace(/'/g, "&apos;");
 }
 
+const EXCLUDED_DIRECTORIES = new Set([
+  ".git",
+  ".github",
+  "build",
+  "lab",
+  "node_modules",
+]);
+
 function collectHtmlFiles(directory) {
   const files = [];
 
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isDirectory() && EXCLUDED_DIRECTORIES.has(entry.name)) {
+      continue;
+    }
+
     const fullPath = path.join(directory, entry.name);
 
     if (entry.isDirectory()) {
