@@ -28,10 +28,10 @@ jobs:
 
       - name: Sync Lab source
         run: |
-          cp -a lab/assets/. assets/
-          cp -a lab/components/. components/
-          cp -a lab/managers/. managers/
-          cp -a lab/tools/. tools/
+          rsync -a --delete --exclude='analytics.json' lab/assets/ assets/
+          rsync -a --delete lab/components/ components/
+          rsync -a --delete lab/managers/ managers/
+          rsync -a --delete lab/tools/ tools/
 
       - name: Setup Python
         uses: actions/setup-python@v5
