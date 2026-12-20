@@ -1,4 +1,4 @@
-name: Deploy Lab to Production
+name: Deploy Production
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '.deploy-trigger'
+      - '.github/workflows/deploy.yml'
 
 permissions:
   contents: read
@@ -22,20 +23,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Checkout Lab
-        uses: actions/checkout@v4
-        with:
-          repository: YSAS4331/UsefulTools-Lab
-          ref: main
-          path: lab
-
-      - name: Sync Lab source into deployment workspace
-        run: |
-          rsync -a --delete --exclude='analytics.json' lab/assets/ assets/
-          rsync -a --delete lab/components/ components/
-          rsync -a --delete lab/managers/ managers/
-          rsync -a --delete lab/tools/ tools/
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -69,7 +56,7 @@ jobs:
           SITE_URL: https://ysas4331.pages.dev
         run: |
           mkdir build
-          rsync -a --exclude='.git/' --exclude='.github/' --exclude='lab/' --exclude='build/' ./ build/
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='build/' ./ build/
 
           node .github/scripts/generate-structured-data.js build
 
