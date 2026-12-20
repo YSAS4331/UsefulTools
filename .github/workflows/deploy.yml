@@ -1,41 +1,48 @@
-name: Build & Deploy to Cloudflare Pages
+name: Promote Lab to Production
 
 on:
-  push:
-    branches:
-      - dev
-  schedule:
-    - cron: '17 15 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
+jobs:
+  promote:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout production repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Checkout Lab
+        uses: actions/checkout@v4
+        with:
+          repository: YSAS4331/UsefulTools-Lab
+          ref: main
+          path: lab
+
+      - name: Sync Lab source
+        run: |
+          cp -a lab/assets/. assets/
+          cp -a lab/components/. components/
+          cp -a lab/managers/. managers/
+          cp -a lab/tools/. tools/
+
       - name: Setup Python
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
 
-      - name: Fetch analytics
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: Fetch Cloudflare Analytics
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          FORCE_ANALYTICS: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          FORCE_ANALYTICS: '1'
         run: python .github/scripts/analytics.py
 
       - name: Setup Node.js
@@ -43,37 +50,34 @@ jobs:
         with:
           node-version: 22
 
-      - name: Cache global npm modules
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-minify-${{ hashFiles('**/deploy.yml') }}
-
-      - name: Install minify tools
+      - name: Install build tools
         run: npm install -g html-minifier-terser terser clean-css-cli
 
-      - name: Generate homepage
-        run: node .github/scripts/generate-homepage.js
-
-      - name: Commit generated homepage
+      - name: Generate production pages
+        env:
+          SITE_URL: https://ysas4331.pages.dev
         run: |
-          if ! git diff --quiet -- codes/index.html codes/assets/analytics.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add codes/index.html codes/assets/analytics.json
-            git commit -m "Update generated homepage [skip ci]"
-            git push origin HEAD:dev
+          node .github/scripts/generate-homepage.js
+          node .github/scripts/generate-sitemap.js
+
+      - name: Commit promoted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets components managers tools index.html sitemap.xml
+          if ! git diff --cached --quiet; then
+            git commit -m "Promote Lab to production"
+            git push origin HEAD:main
+          else
+            echo "No source changes to commit."
           fi
 
       - name: Build
         env:
           SITE_URL: https://ysas4331.pages.dev
         run: |
-          node .github/scripts/generate-sitemap.js
-
           mkdir build
-          cp -r codes/* build/
-          rm -f build/assets/analytics.json
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='lab/' --exclude='build/' ./ build/
 
           node .github/scripts/generate-structured-data.js build
 
