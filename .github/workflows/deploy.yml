@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - '.deploy-trigger'
+      - '.never-trigger-deploy'
 
 permissions:
   contents: read
